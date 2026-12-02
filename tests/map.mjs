@@ -1,6 +1,7 @@
 // 지도 모델(순수): 폴더 나무·연쇄·조건·변수 선을 제대로 모으는지
 import test from "node:test"; import assert from "node:assert/strict";
-import { mapModel, varsIn } from "../src/ui/map.js";
+import { mapModel, varsIn, setChain, ruledView, userLua } from "../src/ui/map.js";
+import { ruleOf } from "../vendor/atelier/src/engine/lorerules.js";
 const k = { lore: "globalLore", regex: "customscript", trig: "triggerscript" };
 const L = (rid, name, parent, rule, content = "", x = {}) => ({ key: name, comment: name, content, mode: "normal", ...x, extentions: { da_rid: rid, ...(parent ? { da_parent: parent } : {}), ...(rule ? { da_rule: rule } : {}) } });
 test("변수 읽기·쓰기 찾기", () => { assert.deepEqual(varsIn('{{getvar::a}} {{setvar::b::1}} getChatVar(id, "c") setChatVar(id,"d",1)'), { r: ["a", "c"], w: ["b", "d"] }); });
@@ -11,8 +12,20 @@ test("폴더 중첩과 선", () => {
   const M = mapModel(o, k);
   assert.equal(M.top.length, 1); assert.equal(M.top[0].name, "게헨나"); assert.equal(M.top[0].subs[0].name, "선도부"); assert.equal(M.top[0].subs[0].kids.length, 2); assert.equal(M.top[0].kids[0].name, "이오리");
   assert.equal(M.free[0].state, "off"); assert.equal(M.nodes[1].group, "부");
-  assert.deepEqual(M.edges.filter((e) => e.kind === "chain"), [{ kind: "chain", from: "l2", to: "l3", label: "60%" }]);
+  assert.deepEqual(M.edges.filter((e) => e.kind === "chain").map(({ from, to, label, both }) => ({ from, to, label, both })), [{ from: "l2", to: "l3", label: "60%", both: undefined }]);
   assert.ok(M.edges.some((e) => e.kind === "without" && e.from === "l2" && e.to === "l4"));
   const v = M.vars.find((x) => x.name === "호감"); assert.deepEqual([v.r.sort(), v.w], [["l2", "r0"], ["lua"]]);
   assert.ok(M.vars.some((x) => x.name === "긴장" && x.w[0] === "l2"));
+});
+
+test("연쇄 잇기: 규칙 없는 항목에 규칙을 붙이고 쌍방·끊기, Dusk 엔진 Lua를 넣고 뺀다", () => {
+  const o = { globalLore: [{ key: "가", comment: "가", content: "본문A", mode: "normal" }, { key: "나", comment: "나", content: "본문B", mode: "normal" }], triggerscript: [{ effect: [{ type: "triggerlua", code: "function onStart(id) end" }] }] };
+  setChain(o, k, 0, 1, { ab: 100, ba: null });
+  assert.ok(ruleOf(o.globalLore[0]) && ruleOf(o.globalLore[1])); assert.match(o.globalLore[1].content, /^@@activate/); assert.equal(ruledView(o.globalLore[1]).content, "본문B");
+  assert.equal(o.triggerscript.length, 2); assert.ok(userLua(o.triggerscript), "사용자 Lua는 맨 앞에 그대로");
+  setChain(o, k, 0, 1, { ab: 40, ba: 70 }); let M = mapModel(o, k), e = M.edges.find((x) => x.kind === "chain");
+  assert.ok(e.both); assert.equal(e.label, "40% ⇄ 70%");
+  const v = ruledView(o.globalLore[0]); v.content = "새 본문"; assert.equal(ruledView(o.globalLore[0]).content, "새 본문"); assert.match(o.globalLore[0].content, /\{\{#if \{\{getvar::da_/);
+  v.alwaysActive = true; assert.deepEqual(ruleOf(o.globalLore[0]).cond, []); v.alwaysActive = false; assert.deepEqual(ruleOf(o.globalLore[0]).cond, [{ t: "keys" }]);
+  setChain(o, k, 0, 1, { ab: null, ba: null }); M = mapModel(o, k); assert.equal(M.edges.filter((x) => x.kind === "chain").length, 0);
 });

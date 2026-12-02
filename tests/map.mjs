@@ -72,3 +72,12 @@ test("지도 직접 편집: 종류별 노드·그룹, 묶기·풀기·지우기"
   removeItems(o, k, [o.globalLore.findIndex((x) => x.extentions?.da_rid === rid)]); assert.deepEqual(o.globalLore[0].extentions.da_rule.chain, [], "지운 항목을 가리키던 연쇄 정리");
   const f2 = newGroup(o, k, "setting", { name: "세계" }); newNode(o, k, "setting", { parent: f2 }); removeItems(o, k, [o.globalLore.findIndex((x) => x.extentions?.da_folder?.id === f2)], { withKids: true }); assert.equal(o.globalLore.length, 2);
 });
+import { resolveOverlaps } from "../src/ui/map.js";
+test("겹침 풀기: 옮긴 것은 그대로, 겹친 것은 밀어냄", () => {
+  const items = [{ key: "a", x: 0, y: 0, w: 198, h: 66 }, { key: "b", x: 44, y: 22, w: 198, h: 66 }, { key: "c", x: 0, y: 110, w: 198, h: 66 }];
+  const mv = resolveOverlaps(items, ["b"]); assert.equal(mv.b, undefined);
+  const after = items.map((q) => ({ ...q, ...(mv[q.key] ?? {}) })), hit = (p, q) => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.equal(hit(after[i], after[j]), false, JSON.stringify(after));
+  for (const q of after) assert.equal(q.y % GRID, 0);
+  assert.ok(resolveOverlaps([{ key: "L", x: 0, y: 0, w: 500, h: 300 }, { key: "R", x: 400, y: 0, w: 200, h: 200 }], ["L"], "x").R.x >= 522);
+});

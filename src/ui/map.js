@@ -92,6 +92,17 @@ export function setParent(o, k, i, fid) {
   return true;
 }
 export const GRID = 22;
+// 겹침 풀기 (순수): fixed(방금 옮기거나 키운 것)는 그대로 두고, 겹치는 것을 아래(dir "y") 또는 오른쪽(dir "x")으로 민다.
+// items: [{ key, x, y, w, h }] → 바뀐 것만 { key: {x, y} }
+export function resolveOverlaps(items, fixed = [], dir = "y", gap = GRID) {
+  const F = new Set(fixed), placed = items.filter((a) => F.has(a.key)).map((a) => ({ ...a })), out = {};
+  const hit = (a, b) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  for (const a0 of items.filter((a) => !F.has(a.key)).sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const a = { ...a0 }; for (let n = 0; n < 500; n++) { const b = placed.find((q) => hit(a, q)); if (!b) break; if (dir === "x") a.x = Math.ceil((b.x + b.w + gap) / GRID) * GRID; else a.y = Math.ceil((b.y + b.h + gap) / GRID) * GRID; }
+    placed.push(a); if (a.x !== a0.x || a.y !== a0.y) out[a.key] = { x: a.x, y: a.y };
+  }
+  return out;
+}
 const snap = (v) => Math.round(v / GRID) * GRID;
 // 처음 배치 (순수): 모든 것을 격자 칸 단위로 놓는다. 노드 9×3칸, 상자 머리 2칸, 여백 1칸.
 // 폴더는 한 줄에 노드 2개, 세계 열은 4개, 오른쪽 열(꾸미기·동작·변수)은 1개씩.
@@ -127,7 +138,7 @@ export function mapEl(ctx) {
   const box = (f, d = 0, hue = null) => { const shut = fold.has(f.id), on = lit(f), c = f.x.extentions?.da_folder?.color; hue ??= HUES[M.top.indexOf(f) % HUES.length] ?? 265;
     const kind = GKIND[f.kind] ?? "";
     return h("div", { class: `fb d${d}${shut ? " shut" : ""}${picked.has("f:" + f.fid) ? " picked" : ""}`, "data-id": f.id, "data-key": "f:" + f.fid, "data-box": "folder", style: c ? `--fc:${c}` : `--fc:hsl(${hue} 55% 55%)` },
-    h("button", { class: "fh", "aria-expanded": String(!shut), onclick: () => { shut ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, ic("back"), h("i", { class: "fdot" }), h("b", {}, f.name), kind ? h("span", { class: "fkind" }, kind) : null, h("span", { class: "cnt" + (on ? " lit" : "") }, on ? `${on}/${count(f)}` : String(count(f)))),
+    h("div", { class: "fh", onclick: (e) => { e.stopPropagation(); if (el.classList.contains("dragging")) return; const k = "f:" + f.fid; if (e.shiftKey || e.metaKey || e.ctrlKey) togglePick(k); else setPick([k]); } }, h("button", { class: "fold", "aria-expanded": String(!shut), "aria-label": shut ? "펼치기" : "접기", onclick: (e) => { e.stopPropagation(); shut ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, ic("back")), h("i", { class: "fdot" }), h("b", {}, f.name), kind ? h("span", { class: "fkind" }, kind) : null, h("span", { class: "cnt" + (on ? " lit" : "") }, on ? `${on}/${count(f)}` : String(count(f)))),
     shut ? null : h("div", { class: "fk" }, f.subs.map((x) => box(x, d + 1, hue)), f.kids.map(node))); };
   const lane = (key, title, n, icon, kids, cls = "") => h("section", { class: "lane " + cls, "data-key": "L:" + key, "data-box": "lane" }, h("h3", {}, ic(icon), title, n != null ? h("small", {}, String(n)) : null), h("div", { class: "lk" }, kids));
   const varNode = (v) => h("button", { "data-key": v.id, class: `nd var${v.id === sel ? " sel" : ""}${near.has(v.id) ? " near" : ""}`, "data-id": v.id, onclick: (e) => { e.stopPropagation(); ctx.pick({ id: v.id, t: "var" }); } }, h("span", { class: "nm" }, "$" + v.name), h("span", { class: "sub" }, [v.init != null ? `처음 ${v.init || "빈 값"}` : "", `읽음 ${v.r.length} · 씀 ${v.w.length}`].filter(Boolean).join(" · ")));
@@ -142,14 +153,20 @@ export function mapEl(ctx) {
   const fit = () => { const r = el.getBoundingClientRect(); let w = 0, hh = 0; for (const x of inner.querySelectorAll(":scope > [data-key], :scope > .lanes > [data-key]")) { w = Math.max(w, x.offsetLeft + x.offsetWidth + (x.parentElement === inner ? 0 : x.parentElement.offsetLeft)); hh = Math.max(hh, x.offsetTop + x.offsetHeight + (x.parentElement === inner ? 0 : x.parentElement.offsetTop)); } w = w || inner.scrollWidth; hh = hh || inner.scrollHeight; vp.z = Math.max(0.25, Math.min(1, (r.width - 20) / w, (r.height - 20) / hh)); vp.x = Math.max(10, (r.width - w * vp.z) / 2); vp.y = 10; apply(); requestAnimationFrame(wire); };
   const apply = () => { inner.style.transform = `translate(${vp.x}px,${vp.y}px) scale(${vp.z})`; el.style.backgroundSize = `${GRID * vp.z}px ${GRID * vp.z}px`; el.style.backgroundPosition = `${vp.x}px ${vp.y}px`; const z = el.querySelector(".zoom button:nth-child(2)"); if (z) z.textContent = Math.round(vp.z * 100) + "%"; };
   const zoomBy = (f, cx, cy) => { const r = el.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const z = Math.min(2.5, Math.max(0.25, vp.z * f)); vp.x = cx - ((cx - vp.x) * z) / vp.z; vp.y = cy - ((cy - vp.y) * z) / vp.z; vp.z = z; apply(); };
-  el.onwheel = (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) { const r = el.getBoundingClientRect(); zoomBy(Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top); } else { vp.x -= e.deltaX; vp.y -= e.deltaY; apply(); } };
+  // 마우스 휠은 한 칸이 120 단위(wheelDelta)이고 가로 움직임이 없다 → 확대·축소. 트랙패드는 잘게 오고 가로도 온다 → 이동.
+  // 트랙패드 핀치는 브라우저가 ctrlKey를 붙여 보낸다 → 확대·축소.
+  const isMouseWheel = (e) => e.deltaMode === 1 || (e.deltaX === 0 && e.wheelDeltaY && Math.abs(e.wheelDeltaY) % 120 === 0);
+  el.onwheel = (e) => { e.preventDefault(); const r = el.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY / 120), e.clientX - r.left, e.clientY - r.top);
+    else if (isMouseWheel(e) && !e.shiftKey) zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
+    else { vp.x -= e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX; vp.y -= e.shiftKey && !e.deltaX ? 0 : e.deltaY; apply(); } };
   // 화면 옮기기: 휠·트랙패드, 가운데 단추 끌기, 스페이스를 누른 채 끌기. 빈 곳을 왼쪽으로 끌면 고르기 상자.
   let drag = null, space = false, band = null;
   const onKey = (e) => { if (e.code === "Space" && !e.target.closest?.("input,textarea")) { space = e.type === "keydown"; el.classList.toggle("grab", space); if (space) e.preventDefault(); } };
   addEventListener("keydown", onKey); addEventListener("keyup", onKey);
   el.onpointerdown = (e) => {
     if (e.button === 1 || (e.button === 0 && space)) { e.preventDefault(); drag = { x: e.clientX - vp.x, y: e.clientY - vp.y, moved: false }; el.setPointerCapture(e.pointerId); return; }
-    if (e.button !== 0 || e.target.closest("button,.rz,.lane>h3,.epop,.zoom,.legend")) return;
+    if (e.button !== 0 || e.target.closest("button,.rz,.fh,.lane>h3,.epop,.zoom,.legend,.pbar")) return;
     e.preventDefault(); const r = el.getBoundingClientRect(); band = { x0: e.clientX, y0: e.clientY, add: e.shiftKey || e.metaKey || e.ctrlKey, base: new Set(picked), el: h("div", { class: "band" }) }; el.append(band.el); el.setPointerCapture(e.pointerId); band.r = r; };
   el.onpointermove = (e) => {
     if (drag) { drag.moved = true; vp.x = e.clientX - drag.x; vp.y = e.clientY - drag.y; apply(); el.classList.add("panning"); return; }
@@ -235,14 +252,18 @@ export function mapEl(ctx) {
         else { const sib = kids(x.parentElement.closest("[data-box]") ?? inner).filter((y) => y !== x).map((y) => L[y.dataset.key]).filter((q) => q && q.p === p); v = { x: GRID, y: snap(Math.max(GRID * 2, ...sib.map((q) => q.y + q.h + GRID))), w: v?.w ?? a?.w ?? 9 * GRID, h: v?.h ?? a?.h ?? 3 * GRID }; }
         v.p = p; L[k] = v; changed = true; }
       x.style.left = v.x + "px"; x.style.top = v.y + "px"; x.style.width = v.w + "px"; x.style.height = x.classList.contains("shut") ? 2 * GRID + "px" : v.h + "px"; }
-    // 2) 상자는 안에 든 것이 다 들어가게 늘린다 (줄이지는 않는다)
-    for (const b of [...inner.querySelectorAll("[data-box]")].reverse()) { if (b.classList.contains("shut")) continue; const v = L[b.dataset.key]; let mw = 0, mh = 0; for (const c of kids(b)) { const q = L[c.dataset.key]; if (!q) continue; mw = Math.max(mw, q.x + (c.offsetWidth || q.w) + GRID / 2); mh = Math.max(mh, q.y + (c.offsetHeight || q.h) + GRID / 2); } if (mw > v.w || mh > v.h) { v.w = Math.max(v.w, snap(mw + GRID / 2)); v.h = Math.max(v.h, snap(mh + GRID / 2)); b.style.width = v.w + "px"; b.style.height = v.h + "px"; changed = true; } }
+    // 2) 상자 안에서 겹친 것은 밀어내고(방금 옮긴 것은 그대로), 상자는 안에 든 것이 다 들어가게 늘린다 (안쪽 상자부터)
+    const fixed = ctx.fixed ?? [], sizeOf = (c) => { const q = L[c.dataset.key]; return { key: c.dataset.key, x: q.x, y: q.y, w: c.offsetWidth || q.w, h: c.offsetHeight || q.h }; };
+    const settle = (box, dir) => { const cs = kids(box).filter((c) => L[c.dataset.key] && !c.classList.contains("ghost")), mv = resolveOverlaps(cs.map(sizeOf), fixed, dir);
+      for (const c of cs) { const m = mv[c.dataset.key]; if (!m) continue; Object.assign(L[c.dataset.key], m); c.style.left = m.x + "px"; c.style.top = m.y + "px"; changed = true; } };
+    for (const b of [...inner.querySelectorAll("[data-box]")].reverse()) { if (!b.classList.contains("shut")) settle(b, "y"); if (b.classList.contains("shut")) continue; const v = L[b.dataset.key]; let mw = 0, mh = 0; for (const c of kids(b)) { const q = L[c.dataset.key]; if (!q) continue; mw = Math.max(mw, q.x + (c.offsetWidth || q.w) + GRID / 2); mh = Math.max(mh, q.y + (c.offsetHeight || q.h) + GRID / 2); } if (mw > v.w || mh > v.h) { v.w = Math.max(v.w, snap(mw + GRID / 2)); v.h = Math.max(v.h, snap(mh + GRID / 2)); b.style.width = v.w + "px"; b.style.height = v.h + "px"; changed = true; } }
+    settle(inner, "x"); ctx.fixed = null;
     if (changed) ctx.saveLayout?.();
   }
   // 끌기·크기: 노드는 몸통, 상자는 머리(폴더 머리·열 제목), 크기는 오른쪽 아래 모서리
   inner.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target.closest(".pt")) return; const rz = e.target.closest(".rz");
-    const it = rz ? rz.parentElement : e.target.closest(".nd[data-key]") ?? e.target.closest(".fh,.lane>h3")?.closest("[data-key]"); if (!it || it.classList.contains("ghost")) return;
+    if (e.target.closest(".fold")) return; const it = rz ? rz.parentElement : e.target.closest(".nd[data-key]") ?? e.target.closest(".fh,.lane>h3")?.closest("[data-key]"); if (!it || it.classList.contains("ghost")) return;
     e.stopPropagation(); closePop(); const k = it.dataset.key, v = L[k]; if (!v) return; const sx = e.clientX, sy = e.clientY, o = { ...v }; let moved = false;
     // 고른 것 중 하나를 끌면 고른 것 전부를 같이 옮긴다 (각자 자기 상자 안에서, 상자는 안 바꾼다)
     const group = !rz && picked.has(k) && picked.size > 1 ? [...picked].filter((q) => q !== k && L[q]).map((q) => ({ q, el: inner.querySelector(`[data-key="${CSS.escape(q)}"]`), o: { ...L[q] } })).filter((g) => g.el) : [];
@@ -255,9 +276,9 @@ export function mapEl(ctx) {
       if (tgt && tgt !== cur) { // 다른 상자로: 놓은 자리를 새 상자 기준으로 바꾸고, 로어북이면 실제 폴더도 옮긴다
         const r = it.getBoundingClientRect(), pb = tgt.getBoundingClientRect(); v.x = Math.max(0, snap((r.left - pb.left) / vp.z)); v.y = Math.max(GRID, snap((r.top - pb.top) / vp.z)); v.p = tgt.dataset.key;
         const fid = tgt.dataset.key.startsWith("f:") ? tgt.dataset.key.slice(2) : null, n = M.nodes.find((x) => keyOfNode(x) === k), f = [...M.folders.values()].find((x) => "f:" + x.fid === k);
-        ctx.saveLayout?.(); if (n || f) return ctx.reparent?.(n ? n.i : f.i, fid);
+        ctx.fixed = [k]; ctx.saveLayout?.(); if (n || f) return ctx.reparent?.(n ? n.i : f.i, fid);
       }
-      ctx.saveLayout?.(); freeLayout(); wire(); };
+      ctx.fixed = [k, ...group.map((g) => g.q)]; ctx.saveLayout?.(); freeLayout(); wire(); };
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   });
   // 놓을 수 있는 상자: 로어북·폴더 → 세계 열이나 폴더(자기 안 빼고), 나머지 → 원래 열
@@ -288,7 +309,12 @@ export function mapEl(ctx) {
   el.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea")) return; const lore = [...picked].filter((q) => q.startsWith("n:") || q.startsWith("f:"));
     if ((e.key === "Delete" || e.key === "Backspace") && lore.length) { e.preventDefault(); ctx.act("remove", { keys: lore }); }
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && lore.length) { e.preventDefault(); const r = pbar.getBoundingClientRect(); groupMenu(r.left + 40, r.bottom + 4); }
-    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); setPick([...inner.querySelectorAll('[data-key^="n:"]')].map((x) => x.dataset.key)); } });
+    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); setPick([...inner.querySelectorAll('[data-key^="n:"],[data-key^="f:"]')].map((x) => x.dataset.key)); }
+    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && lore.length) { e.preventDefault(); ctx.act("dupmany", { keys: lore }); }
+    else if (e.key === "Escape" && picked.size) { e.preventDefault(); setPick([]); }
+    else if (e.key.startsWith("Arrow") && lore.length && !e.metaKey && !e.ctrlKey) { e.preventDefault(); const st = GRID * (e.shiftKey ? 4 : 1), dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
+      for (const q of lore) { const v = L[q], x = inner.querySelector(`[data-key="${CSS.escape(q)}"]`); if (!v || !x) continue; v.x = Math.max(0, v.x + dx); v.y = Math.max(GRID, v.y + dy); x.style.left = v.x + "px"; x.style.top = v.y + "px"; }
+      ctx.fixed = lore; ctx.saveLayout?.(); freeLayout(); wire(); } });
   el.addEventListener("pointerdown", () => el.focus({ preventScroll: true }));
   el.cleanup = () => { removeEventListener("keydown", onKey); removeEventListener("keyup", onKey); };
   setTimeout(bar);

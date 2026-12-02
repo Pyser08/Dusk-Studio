@@ -31,7 +31,7 @@ export function changeItems(d) {
 
 // 줄 단위 차이: [{ t: "=", s } | { t: "-", s } | { t: "+", s }]
 export function lineDiff(a, b) {
-  const A = String(a ?? "").split("\n"), B = String(b ?? "").split("\n"), n = A.length, m = B.length;
+  const A = a ? String(a).split("\n") : [], B = b ? String(b).split("\n") : [], n = A.length, m = B.length; // 빈 글은 줄 0개 (새로 생김·삭제에 빈 줄이 안 끼게)
   if (n * m > 4e6) return [...A.map((s) => ({ t: "-", s })), ...B.map((s) => ({ t: "+", s }))];
   const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);

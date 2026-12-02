@@ -2,14 +2,15 @@ import { E, makeApi, loadSecrets, saveSecrets, secrets, openStudio } from "./hos
 import { createAiBuild } from "../../vendor/atelier/src/dev/aibuild/controller.js";
 import { h, ic, B, I, box, ask, sure, menu, toast, grow, fail } from "./lib.js";
 import { lint, usedLore } from "./insight.js";
-import { previewEl } from "./preview.js";
+import { previewEl, hits } from "./preview.js";
+import { summarize, readItems, buildProposal } from "./mcp.js";
 import { nameChanged, newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
 import { ridOf, folderIdOf, parentOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { liveTail, liveTargets } from "./live.js";
 import { changeItems, diffView, explainMessages, readExplain, readAll } from "./review.js";
 import { mapEl, setChain, setParent, userLua, ensureRule, ruledView, syncRules } from "./map.js";
 // 화면: 홈(작품 모음) → 작업판(모든 요소가 카드) → 카드 하나를 크게 열기. 아래 입력줄로 말로 고치고, 오른쪽에서 시험한다.
-const S = { home: true, kind: "bot", i: 0, open: null, test: false, pane: "chat", sent: [], why: new Map(), pick: new Set(), filter: "all", q: "", ai: null, aiKey: "", busy: null, hist: [], at: -1, probe: "", view: "map", homeQ: "", homeF: "all", homeKind: "bot", mapSel: null, mapFold: new Set(), mapVp: { x: 24, y: 16, z: 1 }, mapProbe: "", mapPick: new Set(), pv: false, pvTab: "view", pvText: "", pvBig: false, pvPrev: null, live: null, rev: null, pvProp: false, autoApply: localStorage.getItem("dusk.autoApply") === "1" }, $ = {};
+const S = { home: true, kind: "bot", i: 0, open: null, test: false, pane: "chat", sent: [], why: new Map(), pick: new Set(), filter: "all", q: "", ai: null, aiKey: "", busy: null, hist: [], at: -1, probe: "", view: "map", homeQ: "", homeF: "all", homeKind: "bot", mapSel: null, mapFold: new Set(), mapVp: { x: 24, y: 16, z: 1 }, mapProbe: "", mapPick: new Set(), pv: false, pvTab: "view", pvText: "", pvBig: false, pvPrev: null, ext: null, exts: new Map(), live: null, rev: null, pvProp: false, autoApply: localStorage.getItem("dusk.autoApply") === "1" }, $ = {};
 const db = () => E().DBState.db, snap = (x) => E().snap(x), arrOf = () => (S.kind === "bot" ? db().characters : (db().modules ??= [])), cur = () => arrOf()[S.i], isM = () => S.kind === "module";
 let timer, saving = Promise.resolve();
 const write = () => (saving = saving.catch(() => {}).then(() => { const d = snap(db()); delete d.proxyKey; return duskHost.set("db.json", new TextEncoder().encode(JSON.stringify(d))); }));
@@ -70,7 +71,18 @@ const tileMenu = (a, o, kind, i) => menu(a, [{ t: "열기", icon: "edit", on: ()
 async function remove(kind, i) { const a = kind === "bot" ? db().characters : db().modules; if (!(await sure(`‘${a[i].name}’을(를) 삭제할까요? 되돌릴 수 없어요.`))) return; a.splice(i, 1); if (kind === "bot") E().checkCharOrder(); S.home = true; S.open = null; S.i = 0; dirty(); draw(); }
 function settings() { const a = secrets.api, ch = () => { applyApi(); saveSecrets().then((ok) => { const n = document.getElementById("sec"); if (!ok && n) n.textContent = "이 컴퓨터에선 암호화 저장을 쓸 수 없어 앱을 닫으면 키가 사라져요."; }); }, url = { openai: "https://api.openai.com/v1/chat/completions", anthropic: "https://api.anthropic.com/v1/messages", google: "https://generativelanguage.googleapis.com/v1beta/models" };
   const people = h("div"); const paint = () => people.replaceChildren(...(db().personas ??= []).map((p, i) => h("details", { class: "opt", open: i === db().selectedPersona }, h("summary", {}, p.name + (i === db().selectedPersona ? " · 사용 중" : "")), ck("이 페르소나로 시험", two(() => db().selectedPersona === i, (x) => { if (x) db().selectedPersona = i; per(); }), "v", () => { paint(); drawTest(); }), f("이름", p, "name", { then: per }), f("설명", p, "personaPrompt", { area: 1, then: per }))));
-  paint(); return box("설정", h("div", { class: "setbox" }, h("h4", {}, "AI 연결"), sel("형식", a, "format", [["openai", "OpenAI 호환"], ["anthropic", "Anthropic"], ["google", "Google"]], ch), f("주소", a, "url", { then: ch, hint: url[a.format ?? "openai"] }), h("div", { class: "row" }, f("모델", a, "model", { then: ch }), f("API 키", a, "key", { type: "password", then: ch })), h("p", { class: "mu", id: "sec" }, "키는 운영체제 보안 저장소로 암호화해 이 컴퓨터에만 둬요."), more("길이", h("div", { class: "row" }, f("최대 컨텍스트", a, "maxContext", { type: "number", then: ch }), f("최대 응답", a, "maxResponse", { type: "number", then: ch }))), h("h4", {}, "시험할 때의 나"), people, B("페르소나 추가", () => { db().personas.push({ name: "새 페르소나", icon: "", personaPrompt: "", id: E().v4() }); dirty(); paint(); }, "flat", "plus")), [["닫기", null]]).then(() => draw()); }
+  paint(); return box("설정", h("div", { class: "setbox" }, h("h4", {}, "AI 연결"), sel("형식", a, "format", [["openai", "OpenAI 호환"], ["anthropic", "Anthropic"], ["google", "Google"]], ch), f("주소", a, "url", { then: ch, hint: url[a.format ?? "openai"] }), h("div", { class: "row" }, f("모델", a, "model", { then: ch }), f("API 키", a, "key", { type: "password", then: ch })), h("p", { class: "mu", id: "sec" }, "키는 운영체제 보안 저장소로 암호화해 이 컴퓨터에만 둬요."), more("길이", h("div", { class: "row" }, f("최대 컨텍스트", a, "maxContext", { type: "number", then: ch }), f("최대 응답", a, "maxResponse", { type: "number", then: ch }))), h("h4", {}, "외부 에이전트 연결 (MCP)"), mcpBox(), h("h4", {}, "시험할 때의 나"), people, B("페르소나 추가", () => { db().personas.push({ name: "새 페르소나", icon: "", personaPrompt: "", id: E().v4() }); dirty(); paint(); }, "flat", "plus")), [["닫기", null]]).then(() => draw()); }
+// Claude Code·Claude 앱·Codex가 이 앱을 도구로 쓰게: 켜면 127.0.0.1에서만 받고, 토큰이 맞아야 한다
+function mcpBox() { const w = h("div", { class: "mcpbox" }); const copy = (t) => navigator.clipboard.writeText(t).then(() => toast("복사했어요"));
+  const snip = (title, text) => h("details", { class: "opt" }, h("summary", {}, title), h("div", { class: "snip" }, h("pre", {}, text), B("복사", () => copy(text), "flat", "copy")));
+  const paint = async () => { const st = await duskMcp.state(), on = st.on;
+    w.replaceChildren(h("label", { class: "ck" }, h("input", { type: "checkbox", checked: on, onchange: async (e) => { await duskMcp.set(e.target.checked); paint(); } }), on ? `켜짐 · ${st.url}` : "꺼짐 — 켜면 API 키 없이 Claude Code·Claude 앱·Codex에서 이 앱을 쓸 수 있어요"),
+      on ? [h("p", { class: "mu small" }, "외부 에이전트는 읽기와 수정안 내기만 할 수 있고, 적용은 여기서 직접 눌러요. 토큰은 이 컴퓨터의 다른 프로그램이 함부로 붙지 못하게 하는 열쇠예요."),
+        snip("Claude Code", `claude mcp add --transport http dusk ${st.url} --header "Authorization: Bearer ${st.token}"`),
+        snip("Claude 데스크톱 앱 (claude_desktop_config.json)", JSON.stringify({ mcpServers: { dusk: { command: st.exec, args: [st.bridge], env: { ELECTRON_RUN_AS_NODE: "1", DUSK_MCP_URL: st.url, DUSK_MCP_TOKEN: st.token } } } }, null, 2)),
+        snip("Codex (~/.codex/config.toml)", `[mcp_servers.dusk]\ncommand = ${JSON.stringify(st.exec)}\nargs = [${JSON.stringify(st.bridge)}]\nenv = { ELECTRON_RUN_AS_NODE = "1", DUSK_MCP_URL = ${JSON.stringify(st.url)}, DUSK_MCP_TOKEN = ${JSON.stringify(st.token)} }`),
+        B("토큰 새로 만들기", async () => { if (await sure("토큰을 바꾸면 지금 연결해 둔 에이전트 설정도 새로 붙여 넣어야 해요. 바꿀까요?")) { await duskMcp.set(true, true); paint(); } }, "flat")] : null); };
+  if (globalThis.duskMcp) paint(); else w.textContent = "이 환경에서는 쓸 수 없어요."; return w; }
 // ---- 작업판 ----
 const K = () => F(S.kind), WHEN = [["editdisplay", "화면"], ["editoutput", "출력"], ["editinput", "입력"], ["editprocess", "요청"], ["edittrans", "번역"], ["disabled", "끔"]];
 const open = (t, i = 0) => { S.open = { t, i }; drawSheet(); aiHint(); };
@@ -187,6 +199,29 @@ const aiHint = () => { const [, t] = taskOf(); $.scope.textContent = t; $.ask.pl
 async function askAi(v) { if (!v.trim()) return; if (!secrets.api.url) { toast("먼저 AI를 연결해 주세요."); return settings(); } const a = await aiCtl(), [t] = taskOf(), one = ["lore", "regex"].includes(S.open?.t), old = taskOf()[1]; if (a.state.job) return; if (!a.TASKS[t]) throw new Error("모듈에서는 쓸 수 없는 작업이에요."); a.setTask(t); a.setScopeOnly(one); if (one) a.setSelected(t, S.open.i); a.setRequest(t, v); S.aiOpen = true; drawAi(); await a.sendRequest(); }
 const diffText = (x) => (typeof x === "string" ? x : x == null ? "" : JSON.stringify(x, null, 1));
 function diffEl(k, b, n) { if (Array.isArray(n) && ["globalLore", "customscript"].includes(k)) { const B0 = b ?? []; return n.map((x, i) => { const y = B0[i]; return JSON.stringify(x) === JSON.stringify(y) ? null : h("div", { class: "df" }, h("b", {}, (x.comment || x.key || "(이름 없음)") + (y ? "" : " · 새 카드")), y ? h("del", {}, clip(y.content ?? y.out, 300)) : null, h("ins", {}, clip(x.content ?? x.out, 600)), x.key && x.key !== y?.key ? h("small", {}, "키워드: " + x.key) : null); }).concat(n.length < B0.length ? h("p", { class: "bad" }, `카드 ${B0.length - n.length}개가 줄어요.`) : []); } return h("div", { class: "df" }, h("b", {}, FN[k] ?? k), b?.length ? h("del", {}, clip(diffText(b), 300)) : null, h("ins", {}, diffText(n))); }
+// ---- 외부 에이전트 (MCP) ----
+// 에이전트가 무엇을 하는지 아래에 잠깐 보여 주고, 다룬 항목을 지도에서 깜빡인다
+function agentNote(client, text, names = []) { let n = document.querySelector(".agentnote"); if (!n) { n = h("div", { class: "agentnote" }); document.body.append(n); } n.replaceChildren(h("span", { class: "pulse" }), h("b", {}, client), h("span", {}, text)); n.classList.add("on"); clearTimeout($.an); $.an = setTimeout(() => n.classList.remove("on"), 4500);
+  const set = new Set(names); for (const x of document.querySelectorAll(".map .nd")) x.classList.toggle("live", set.has(x.querySelector(".nm")?.lastChild?.textContent ?? "")); setTimeout(() => { for (const x of document.querySelectorAll(".map .nd.live")) x.classList.remove("live"); }, 4500); }
+function workOf(id) { if (!id) { if (S.home || !cur()) throw new Error("앱에 열린 작품이 없어요. list_works로 id를 찾아 open_work로 여세요."); return { kind: S.kind, i: S.i, o: cur() }; }
+  let i = db().characters.findIndex((c) => c.chaId === id); if (i >= 0) return { kind: "bot", i, o: db().characters[i] }; i = (db().modules ?? []).findIndex((m) => m.id === id); if (i >= 0) return { kind: "module", i, o: db().modules[i] }; throw new Error("없는 작품 id: " + id); }
+const focusWork = (w) => { if (S.home || S.kind !== w.kind || S.i !== w.i) enter(w.kind, w.i); };
+async function mcpTool(name, a, client) {
+  if (name === "list_works") { agentNote(client, "작품 목록을 보는 중"); return [...db().characters.map((o) => ({ id: o.chaId, kind: "bot", name: o.name, lorebook: (o.globalLore ?? []).filter((x) => !folderIdOf(x)).length })), ...(db().modules ?? []).map((o) => ({ id: o.id, kind: "module", name: o.name, lorebook: (o.lorebook ?? []).filter((x) => !folderIdOf(x)).length }))]; }
+  const w = workOf(a.id), k = F(w.kind);
+  if (name === "open_work") { focusWork(w); agentNote(client, `‘${w.o.name}’을(를) 열었어요`); return summarize(w.o, k, w.kind); }
+  if (name === "get_work") { agentNote(client, `‘${w.o.name}’ 구조를 보는 중`); return summarize(w.o, k, w.kind); }
+  if (name === "read_items") { agentNote(client, "읽는 중: " + [...(a.names ?? []), ...(a.fields ?? [])].slice(0, 6).join(", "), a.names); return readItems(w.o, k, w.kind, a); }
+  if (name === "propose_changes") { focusWork(w); const P = buildProposal(w.o, k, w.kind, a); Object.assign(P, { id: E().v4().slice(0, 8), client, workKey: w.kind + ":" + (w.o.id ?? w.o.chaId), state: "pending" }); S.exts.set(P.id, P); S.ext = P; S.extHidden = false; S.aiOpen = true;
+    agentNote(client, `수정안 ${P.items.length}곳`, P.items.map((x) => x.name)); drawAi(); drawBoard(); drawPv(); return { proposal_id: P.id, state: "pending", items: P.items.map((x) => `${x.mark === "new" ? "새로" : x.mark === "del" ? "삭제" : "수정"} · ${x.name}`), message: "앱의 검토 화면에 띄웠어요. 사용자가 적용하거나 버릴 때까지 proposal_status로 확인할 수 있어요." }; }
+  if (name === "proposal_status") { const P = S.exts.get(a.proposal_id); if (!P) throw new Error("없는 수정안 id"); return { proposal_id: P.id, state: P.state }; }
+  if (w.kind !== "bot") throw new Error("이 도구는 봇에서만 써요");
+  if (name === "probe_keywords") { focusWork(w); const r = await probe(String(a.text ?? "")); agentNote(client, "키워드 시험: " + clip(a.text, 30), r.map((x) => x.name)); return { activated: r.map((x) => x.name) }; }
+  if (name === "preview") { focusWork(w); const c = w.o, t = String(a.text ?? ""), step = async (modes, x) => { const out = []; for (const m of modes) { const n = await E().processScript(c, x, m); out.push({ stage: m, changed: n !== x, regex: hits(c.customscript, m, x).map((h) => h.x.comment), text: n }); x = n; } return out; };
+    agentNote(client, "미리보기: " + clip(t, 30)); return { as_user_input: await step(["editinput", "editprocess"], t), as_model_output: await step(["editoutput", "editdisplay"], t), html: await E().ParseMarkdown(E().risuChatParser(t, { chara: c, chatID: -1, rmVar: true }), c, "normal", -1, { chatRole: "char" }) }; }
+  throw new Error("모르는 도구: " + name);
+}
+globalThis.duskMcp?.onCall(async ({ id, name, args, client }) => { try { duskMcp.reply(id, await mcpTool(name, args ?? {}, client || "외부 에이전트")); } catch (e) { duskMcp.reply(id, null, String(e?.message ?? e)); } });
 // ---- 작업 중계 + 수정안 검토 ----
 // AI가 쓰는 동안: 받은 글에서 지금 쓰는 칸과 항목 이름을 읽어 대화 창에 보여 주고, 지도 노드를 깜빡인다.
 globalThis.__duskLive = (text, done) => { S.live = { text, done, kind: S.explaining ? "explain" : "build" }; if (S.liveT) return; S.liveT = setTimeout(() => { S.liveT = null; drawLive(); }, 90); };
@@ -204,7 +239,15 @@ function reviewEl(rev, state) { const ex = rev.ex, pending = state === "ok";
     h("p", { class: "exsum" + (ex?.err ? " bad" : "") }, ex ? (ex.err ? "설명을 받지 못했어요: " + ex.err : ex.summary || "") : h("span", { class: "exlive mu" }, rev.exBusy ? "AI가 변경을 설명하는 중…" : "")),
     rev.items.map((it, n) => { const e = ex?.items.get(it.name); return h("details", { class: "rc m-" + it.mark, open: n < 3 }, h("summary", {}, h("span", { class: "mk m-" + it.mark }, MARK[it.mark]), h("small", { class: "mu" }, GROUP[it.group]), h("b", {}, it.name), it.group === "lore" || it.group === "regex" ? h("button", { class: "b flat go", onclick: (ev) => { ev.preventDefault(); const l = cur()[it.group === "lore" ? K().lore : K().regex] ?? [], i = l.findIndex((x) => (x.comment || x.key) === it.name); if (i >= 0) open(it.group, i); } }, "열기") : null),
       e ? h("div", { class: "why2" }, h("p", {}, e.what), e.why ? h("p", { class: "mu" }, e.why) : null) : null, diffView(it.before, it.after, { code: it.code || it.group === "regex" })); })]; }
-function drawAi() { const a = S.ai, st = a?.state; $.go.replaceChildren(ic(st?.job ? "stop" : "send")); $.go.setAttribute("aria-label", st?.job ? "AI 중지" : "AI에게 보내기");
+const workKey = () => S.kind + ":" + (cur()?.id ?? cur()?.chaId);
+function drawExt() { const P = S.ext; S.marks = Object.fromEntries(P.items.filter((x) => x.group === "lore" || x.group === "regex").map((x) => [x.name, x.mark])); $.talk.hidden = false;
+  $.talk.replaceChildren(h("div", { class: "th" }, h("span", { class: "agent" }, h("i"), P.client), h("b", { class: "grow" }, "수정안을 냈어요"), I("x", "닫기 (수정안은 남아요)", () => { S.aiOpen = false; S.extHidden = true; drawAi(); })),
+    h("div", { class: "tb" }, reviewEl({ items: P.items, ex: P.ex }, "ok")),
+    h("div", { class: "foot" }, B("적용", () => applyExt(P), "pri"), B("버리기", () => { P.state = "discarded"; S.ext = null; S.marks = null; drawAi(); drawBoard(); drawPv(); }, "flat"), h("span", { class: "grow" }), h("small", { class: "mu" }, "외부 에이전트는 직접 적용할 수 없어요"))); }
+function applyExt(P) { const o = cur(), now = JSON.stringify(Object.fromEntries(Object.keys(P.after).map((f) => [f, o[f]])));
+  if (now !== P.base) { P.state = "stale"; S.ext = null; S.marks = null; toast("그 사이 내용이 바뀌어 이 수정안은 쓸 수 없어요. 에이전트에게 다시 요청해 주세요.", { bad: true }); drawAi(); drawBoard(); return; }
+  change(`${P.client} 수정안을 적용했어요`, () => { for (const [f, v] of Object.entries(P.after)) o[f] = JSON.parse(JSON.stringify(v)); }); P.state = "applied"; S.ext = null; S.marks = null; drawAi(); drawBoard(); drawPv(); }
+function drawAi() { if (S.ext && S.ext.state === "pending" && S.ext.workKey === workKey() && !S.home && !S.extHidden) return drawExt(); const a = S.ai, st = a?.state; $.go.replaceChildren(ic(st?.job ? "stop" : "send")); $.go.setAttribute("aria-label", st?.job ? "AI 중지" : "AI에게 보내기");
   const c = st?.s.candidates.at(-1), cs = c ? a.candidateState(c) : null;
   if (c && cs === "ok" && S.rev?.id !== c.id) { S.rev = { id: c.id, items: changeItems(a.diff(c)), after: a.diff(c).after }; explain(S.rev); if (S.autoApply) { change("AI 제안을 바로 적용했어요", () => a.applyCandidate(c)); } setTimeout(() => { drawBoard(); drawPv(); }); }
   const rev = S.rev?.id === c?.id ? S.rev : null; S.marks = rev && cs === "ok" ? Object.fromEntries(rev.items.filter((x) => x.group === "lore" || x.group === "regex").map((x) => [x.name, x.mark])) : null;

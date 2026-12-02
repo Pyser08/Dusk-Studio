@@ -1,0 +1,26 @@
+import { Buffer } from 'buffer';
+(globalThis as any).Buffer ??= Buffer;
+import { DBState, selectedCharID, alertStore } from 'src/ts/stores.svelte';
+import { setDatabase, getDatabase, defaultSdDataFunc } from 'src/ts/storage/database.svelte';
+import { risuChatParser, ParseMarkdown } from 'src/ts/parser/parser.svelte';
+import { processScript, processScriptFull } from 'src/ts/process/scripts';
+import { loadLoreBookV3Prompt } from 'src/ts/process/lorebook.svelte';
+import { getModules, getModuleToggles, getModuleLorebooks, getModuleTriggers, getModuleRegexScripts, readModule, exportModuleLegacy } from 'src/ts/process/modules';
+import { runTrigger } from 'src/ts/process/triggers';
+import { runLuaEditTrigger, runScripted, runLuaButtonTrigger } from 'src/ts/process/scriptings';
+import { sendChat } from 'src/ts/process/index.svelte';
+import { requestChatData, requestChatDataMain } from 'src/ts/process/request/request';
+import { parseToggleSyntax } from 'src/ts/util';
+import { getChatVar, setChatVar, getGlobalChatVar } from 'src/ts/parser/chatVar.svelte';
+import { createBlankChar } from 'src/ts/characters';
+import { importCharacterProcess, exportCharacterCard } from 'src/ts/characterCards';
+import { get } from 'svelte/store';
+import { saveAsset, readImage, getFileSrc, downloadFile, VirtualWriter, checkCharOrder } from 'src/ts/globalApi.svelte';
+import { bodyIntercepterStore } from 'src/ts/stores.svelte';
+import { LLMFormat } from 'src/ts/model/modellist';
+import { v4 } from 'uuid';
+import { characterUpdateDialog, chooseCharacterUpdate } from 'src/ts/characterUpdateFlow.svelte';
+import { checkImportRecovery, retryImportRollback } from 'src/ts/importSession';
+// 리스바드 전용 장기기억(NARRATIVE)은 봇 제작·시험에 쓰지 않고 RisuAI에도 없으므로 원본 스위치로 끈다
+localStorage.setItem('risubard.experimentalNarrativeContext', 'false');
+(globalThis as any).duskEngine = { DBState, selectedCharID, alertStore, get, setDatabase, getDatabase, risuChatParser, processScript, processScriptFull, loadLoreBookV3Prompt, getModules, getModuleToggles, getModuleLorebooks, getModuleTriggers, getModuleRegexScripts, readModule, runTrigger, runLuaEditTrigger, runScripted, sendChat, requestChatData, requestChatDataMain, parseToggleSyntax, getChatVar, setChatVar, getGlobalChatVar, createBlankChar, importCharacterProcess, exportCharacterCard, ParseMarkdown, runLuaButtonTrigger, exportModuleLegacy, saveAsset, readImage, getFileSrc, downloadFile, VirtualWriter, checkCharOrder, checkImportRecovery, retryImportRollback, characterUpdateDialog, chooseCharacterUpdate, bodyIntercepterStore, LLMFormat, v4, snap: (x: any) => JSON.parse(JSON.stringify(x ?? null)) };

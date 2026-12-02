@@ -1,0 +1,105 @@
+import { trackAi, justStopped, stopError, aiTask, describeAi, activeTasks } from "./aistop.js";
+import { noteAux, auxTok, msgsText } from "./auxlog.js";
+import { extractRunAIText } from './airesponse.js';
+import { applyUserPrompts } from './customprompt.js';
+import { r64Messages } from '../data/risu64link.js';
+
+const isStream = (v) => v && typeof v === "object" && typeof v.getReader === "function";
+// 보조 모델이 {type:"streaming", result: ReadableStream}로 답하면 끝까지 읽어 한 문자열로 만든다.
+// 청크가 객체({키: 지금까지의 전체 글})면 마지막 값이 전체이고, 문자열이면 조각이므로 이어 붙인다.
+export async function drainStream(stream, signal) {
+  const reader = stream.getReader();
+  let text = "", whole = "";
+  try {
+    for (;;) {
+      if (signal?.aborted) { try { await reader.cancel(); } catch {} throw new Error("AI 작업을 취소했어요."); }
+      const { done, value } = await reader.read();
+      if (value != null) {
+        if (typeof value === "string") text += value;
+        else if (typeof value === "object") { const k = Object.keys(value)[0]; if (k != null && typeof value[k] === "string") whole = value[k]; }
+      }
+      if (done) break;
+    }
+  } finally { try { reader.releaseLock(); } catch {} }
+  return (whole || text).trim();
+}
+export async function settleResponse(res, signal) {
+  if (isStream(res)) return drainStream(res, signal);
+  if (res && typeof res === "object" && isStream(res.result) && (res.type === "streaming" || res.type === "success")) return drainStream(res.result, signal);
+  return res;
+}
+
+// 내 API 모델(pick.mode === "custom")은 data/modelhub.js가 등록한 실행기로 보낸다. 리스 보조 모델 경로는 그대로.
+// 내 프롬프트 공급자: () => {front, middle, back} | null. 모든 AI 호출 앞에서 같은 위치로 끼운다(customprompt.js).
+let promptProvider = null;
+export function setUserPromptProvider(fn) { promptProvider = fn; }
+export async function withUserPrompts(messages) {
+  try { return applyUserPrompts(messages, await promptProvider?.()); } catch { return messages; }
+}
+let customRunner = null;
+export function setCustomRunner(fn) { customRunner = fn; }
+// Dusk 프로바이더(1.9.3): '자체 AI 작업' 용도에 프로필을 지정했다면 보조 모델 대신 그 프로필로 보낸다. 내 API 모델·리스 메인 모델을 직접 고른 호출은 건드리지 않는다.
+let duskPicker = null, duskRunner = null;
+export function setDuskRoute(picker, runner) { duskPicker = picker; duskRunner = runner; }
+export async function duskPickFor(pick) {
+  if (pick?.mode === "dusk") return pick;
+  if (!duskPicker || pick?.noDusk || (pick?.mode && pick.mode !== "submodel")) return null;
+  try { return (await duskPicker()) ?? null; } catch { return null; }
+}
+
+// pick.timeoutSec(초)가 있으면 그 시간 안에 못 끝난 호출을 실패로 본다 (없으면 기다리기만 한다)
+function withTimeout(promise, sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return promise;
+  let t; return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`보조 모델 응답이 ${sec}초 제한시간을 넘었어요.`)), sec * 1000); })]).finally(() => clearTimeout(t));
+}
+// 모든 AI 작업은 생성 중지 버튼(engine/aistop.js)에 잡힌다: 누르면 바로 '생성을 중지했어요.' 오류
+export async function runAI(api, messages, pick, signal) {
+  if (justStopped()) throw stopError();
+  const t = trackAi(pick?.label ?? pick?.stage ?? "", signal);
+  try { return await t.race(runAIInner(api, messages, pick, t.signal)); }
+  finally { t.end(); }
+}
+// 이름 붙인 작업으로 부른다: 생성 중지 버튼에 '무슨 작업 중인지'가 보이고, 중지하면 같은 작업의 남은 호출도 바로 끊긴다
+export const runAITask = (label, api, messages, pick, signal) => aiTask(label, () => runAI(api, messages, pick, signal));
+async function runAIInner(api, messages, pick, signal) {
+  if (!pick?.noUserPrompts) messages = await withUserPrompts(messages);   // 장기기억 분석은 대상 채팅 기준으로 직접 끼운다
+  const dp = await duskPickFor(pick);
+  // 내 API·Dusk 프로바이더는 리스 runLLMModel을 거치지 않으므로 여기서 보조 호출 장부에 적는다(2.1.4)
+  const direct = async (p) => {
+    const label = describeAi(pick?.label ?? pick?.stage ?? "") || activeTasks().find((n) => n !== "AI 작업") || "보조 호출";
+    let res; try { res = await p; return res; }
+    finally { try { noteAux({ label, inTok: auxTok(msgsText(messages)), outTok: auxTok(typeof res === "string" ? res : extractRunAIText?.(res) ?? ""), real: false }); } catch { /* 무시 */ } }
+  };
+  // 리스 runLLMModel 경로는 main.js 래퍼에서 Risu64 난독화를 거치고, 직접 보내는 두 경로는 여기서 거친다
+  if (dp && duskRunner) return direct(r64Messages(api, messages).then((m) => duskRunner(api, m, dp, signal)));
+  if (pick?.mode === "custom") {
+    if (!customRunner) throw new Error("내 API 모델을 쓸 수 없어요 (모델 설정이 아직 준비되지 않았어요).");
+    return direct(r64Messages(api, messages).then((m) => customRunner(api, m, pick, signal)));
+  }
+  // 장기기억 기본값이던 ‘메모리 모델’(리스 하이파 요약용)은 직접 고른 경우(explicit)만 쓰고, 아니면 보조 모델로(키 없는 OpenAI로 가던 문제)
+  const mode0 = pick?.mode === "memory" && !pick.explicit ? "submodel" : pick?.mode;
+  const opts = { messages, mode: mode0 && mode0 !== "static" ? mode0 : "submodel", allowPlugins: true };
+  if (pick?.mode === "static" && pick.staticModel) opts.staticModel = pick.staticModel;
+
+  let last = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (signal?.aborted) throw stopError();
+    try {
+      const res = await withTimeout((async () => settleResponse(await api.runLLMModel(opts), signal))(), pick?.timeoutSec);
+      if (signal?.aborted) throw stopError();
+      const text = extractRunAIText(res) ?? "";
+      if (text) return text;
+      const detail = res && typeof res === "object"
+        ? [(res.type && res.type !== "success" ? res.type : ""), res.error, res.message, res.result].filter((v) => typeof v === "string" && v.trim()).join(": ").slice(0, 500)
+        : "";
+      last = new Error(detail || (res == null ? "RisuAI가 빈 응답을 반환했어요." : `응답 본문을 읽을 수 없어요 (형식: ${typeof res}, 상태: ${res?.type ?? "없음"}).`));
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      last = e;
+    }
+    if (attempt < 3) await new Promise((r) => setTimeout(r, 1200));
+  }
+  // 제보(11-18): 기본 경로는 리스 ‘보조 모델’이라, 메인 프로바이더만 설정했으면 키 없음 오류가 난다 → 고칠 곳을 알려 준다
+  if (last && opts.mode === "submodel" && /api key|authorization|unauthorized|401/i.test(String(last.message ?? ""))) last = new Error(`${last.message} · 이 작업은 리스의 ‘보조 모델’로 보내요. 리스 설정에서 보조 모델의 키를 넣거나, Dusk 모델 고르기에서 메인 모델·내 API를 골라 주세요.`);
+  throw last ?? new Error("AI 응답을 받지 못했어요.");
+}

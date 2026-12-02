@@ -1,0 +1,79 @@
+// v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.updateIndex)에, 흐름 반영은 flow.apply()로.
+// 화면은 지금 열린 채팅을 기본으로 쓴다(currentChat). 다른 봇은 chaId를 직접 넘기면 된다.
+import { readChar } from "./apiread.js";
+import { cacheGen } from "./dbcache.js";
+import { comboOf, memoryState, potCharOn, potState, scopeKeyOf, setMemoryForBot, setMemoryGlobal, setPotChar, setPotForBot, setPotGlobal } from "../engine/memoryswitch.js";
+import { chatKeyOf, legacyChatKeyOf } from "../engine/chatkey.js";
+
+// 지금 리스에서 열린 봇·채팅. 열린 채팅이 없으면 null.
+export async function currentChat(api) {
+  try {
+    const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
+    if (!(ci >= 0) || !(ti >= 0)) return null;
+    const c = await api.getCharacterFromIndex(ci);
+    if (!c?.chaId) return null;
+    const chat = c.chats?.[ti];
+    const out = { ci, ti, chaId: String(c.chaId), botName: c.name ?? "", chatId: chatKeyOf(chat, ti), chatName: chat?.name ?? "" };
+    Object.defineProperty(out, "legacyId", { value: legacyChatKeyOf(chat, ti), enumerable: false });   // 예전 키(옮기기용, 비교·저장에는 안 나옴)
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+// 열린 채팅 정보 캐시: 봇·채팅 위치(ci:ti)가 같으면 30초 동안 캐릭터 통째 복사(getCharacterFromIndex)를 다시 하지 않는다.
+// 탭을 오갈 때마다 수백 ms씩 리스 화면까지 멈추던 원인(1.8.3). 위치는 가벼운 호출로 매번 확인하고, 쓰기·창 열기 때(cacheGen) 비운다.
+const CUR_TTL = 30e3;
+export function createSwitches({ api, store, flow = null, now = () => Date.now() }) {
+  let curMemo = null, curByPos = null;
+  async function cachedCurrent(fresh = false) {
+    let ci, ti;
+    try { ci = await api.getCurrentCharacterIndex(); ti = await api.getCurrentChatIndex(); } catch { return null; }
+    if (!(ci >= 0) || !(ti >= 0)) return null;
+    const pos = `${ci}:${ti}`, g = cacheGen();
+    if (!fresh && curByPos && curByPos.pos === pos && curByPos.g === g && now() - curByPos.t < CUR_TTL) return curByPos.v;
+    const v = await currentChat({ getCurrentCharacterIndex: async () => ci, getCurrentChatIndex: async () => ti, getCharacterFromIndex: (i) => (fresh ? api.getCharacterFromIndex(i) : readChar(api, i, ti)) });   // 2.2.23 같이 읽기(fresh면 새로)
+    // 예전 키(chat.id) 폴더에 쌓인 기억을 지금 범위 키 폴더로 옮긴다(한 번만). 화면이 빈 폴더를 보던 문제(2.0.0)
+    if (v && v.legacyId && v.legacyId !== v.chatId) { try { await store.adoptFolder?.(v.chaId, v.legacyId, v.chatId); } catch { /* 옮기기 실패는 막지 않음 */ } }
+    curByPos = v ? { pos, g, t: now(), v } : null;
+    return v;
+  }
+  const applyFlow = async () => { try { await flow?.apply?.(); } catch { /* 흐름을 못 바꿔도 저장된 설정은 남는다 */ } };
+  return {
+    // 동시에 여러 곳이 부르면 하나로 합친다. 다시 읽기는 위 위치별 캐시가 막는다(1.8.3)
+    currentChat: ({ fresh = false } = {}) => (fresh ? cachedCurrent(true) : curMemo ??= cachedCurrent().finally(() => { curMemo = null; })),
+    // 홈 속도(1.8.3): 봇·채팅 위치가 직전과 같으면 채팅 통째 복사를 기다리지 않고 직전 값을 바로 준다(시간·세대 무시).
+    // 뒤에서 새로 확인해 봇/채팅이 달라졌으면 onChange(새 값)을 부른다(순서가 바뀌어 위치가 같은 다른 봇인 경우 대비). 직전 값이 없으면 평소처럼 읽는다.
+    async peekCurrent({ onChange } = {}) {
+      let ci, ti;
+      try { ci = await api.getCurrentCharacterIndex(); ti = await api.getCurrentChatIndex(); } catch { return null; }
+      if (!(ci >= 0) || !(ti >= 0)) return null;
+      const last = curByPos?.pos === `${ci}:${ti}` ? curByPos.v : null;
+      if (!last) return this.currentChat();
+      // 2.2.22 성능: 직전 확인이 10초 안이면 뒤에서 다시 통째로 읽지 않는다(큰 채팅은 캐릭터 한 번 읽는 데 수십 MB·수 초)
+      if (now() - curByPos.t < 10e3) return last;
+      cachedCurrent(true).then((v) => { if (v && (v.chaId !== last.chaId || v.chatId !== last.chatId || v.botName !== last.botName || v.chatName !== last.chatName)) onChange?.(v); }).catch(() => {});
+      return last;
+    },
+    // 한 봇의 스위치 상태: 기억 · 리수폿 · 조합(both|memory|pot|none)
+    async state(chaId) {
+      const idx = await store.getIndex();
+      return { memory: memoryState(idx, chaId), pot: potState(idx, chaId), combo: comboOf(idx, chaId) };
+    },
+    // 켜면 전체 기본도 함께 켜서 '이 채팅에서 바로 쓰이게' 한다. 끄면 이 봇만 끈다.
+    async setMemory(chaId, on) {
+      await store.updateIndex((idx) => { setMemoryForBot(idx, chaId, on); if (on) setMemoryGlobal(idx, true); });
+    },
+    // 리수폿 켜기·끄기는 언제나 모든 채팅 일괄(2.0.0 버그 4). chaId는 예전 호출과 맞추려고 받기만 한다.
+    async setPot(_chaId, on) { return this.setPotAll(on); },
+    // 전체 기본(모든 봇): 화면의 고급에서만 쓴다
+    async setMemoryEverywhere(on) { await store.updateIndex((idx) => setMemoryGlobal(idx, on)); },
+    // 리수폿 일괄: 모든 봇·채팅을 한꺼번에 켜고 끈다(봇별로 따로 끈 것도 지운다)
+    async setPotAll(on) { await store.updateIndex((idx) => { setPotGlobal(idx, on); if (!on) idx.settings.potMode = false; else idx.settings.potMode = true; idx.potBots = {}; }); await applyFlow(); },
+    async potAllOn() { const idx = await store.getIndex(); return potState(idx, "").on && !Object.values(idx.potBots ?? {}).some((v) => v === false); },
+    async setPotEverywhere(on) { await store.updateIndex((idx) => setPotGlobal(idx, on)); await applyFlow(); },
+    // 위키 인물(캐릭터)별 켜기/끄기: 범위는 이 봇의 이 채팅
+    async charOn(chaId, chatId, docId) { return potCharOn(await store.getIndex(), scopeKeyOf(chaId, chatId), docId); },
+    async setChar(chaId, chatId, docId, on) { await store.updateIndex((idx) => setPotChar(idx, scopeKeyOf(chaId, chatId), docId, on)); }
+  };
+}

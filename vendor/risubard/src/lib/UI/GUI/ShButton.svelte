@@ -1,0 +1,98 @@
+<script lang="ts" module>
+    // Sh button — vega-derived spec, sizes shifted +1 step for mixed
+    // desktop/mobile use (NodeOnly is also accessed via Tailscale on phones).
+    // See .agent/guide/ui.md "Sh* sizing scale" for the rationale and the
+    // coordination with ShInput / ShToggle / SelectInput.
+    export type ShButtonVariant = 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'success' | 'primary' | 'soft-primary' | 'binding' | 'link';
+    export type ShButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
+</script>
+
+<script lang="ts">
+    import type { Snippet } from 'svelte';
+    import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
+    import { cn } from 'src/lib/utils';
+
+    type Props = (HTMLButtonAttributes & HTMLAnchorAttributes) & {
+        variant?: ShButtonVariant;
+        size?: ShButtonSize;
+        href?: string;
+        className?: string;
+        children?: Snippet;
+    };
+
+    let {
+        variant = 'default',
+        size = 'default',
+        href,
+        className = '',
+        disabled,
+        type = 'button',
+        children,
+        ...rest
+    }: Props = $props();
+
+    // Layout + interaction base (identical for every variant/size).
+    // text-base: 16px constant across all viewports — avoids the 768px jump
+    // that the previous `text-base md:text-sm` rule introduced and keeps
+    // type alignment with sidebar legacy buttons. xs/sm sizes override below
+    // for dense areas. See .agent/guide/ui.md.
+    const base =
+        "risu-button-lift inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-base font-medium shrink-0 " +
+        "transition-colors select-none outline-none " +
+        "focus-visible:ring-2 focus-visible:ring-borderc/50 focus-visible:border-borderc " +
+        "disabled:opacity-50 disabled:pointer-events-none " +
+        "[&_svg]:shrink-0 [&_svg]:pointer-events-none";
+
+    const variantClasses: Record<ShButtonVariant, string> = {
+        default:     'bg-darkbutton text-textcolor border border-darkborderc hover:bg-selected',
+        outline:     'bg-transparent text-textcolor border border-darkborderc hover:bg-selected/30',
+        secondary:   'bg-darkbg text-textcolor border border-darkborderc hover:bg-selected',
+        ghost:       'bg-transparent text-textcolor border border-transparent hover:bg-selected/30',
+        destructive: 'bg-danger-bg text-danger border border-danger-border hover:bg-danger/15',
+        success:     'bg-success-bg text-success border border-success-border hover:bg-success/15',
+        primary:     'bg-primary text-accenttext border border-transparent hover:bg-primary/90',
+        'soft-primary': 'bg-binding text-binding-text border border-binding-border hover:bg-binding/80',
+        binding:     'bg-binding text-binding-text border border-binding-border hover:bg-binding/80',
+        link:        'bg-transparent text-borderc border-none underline-offset-4 hover:underline',
+    };
+
+    const sizeClasses: Record<ShButtonSize, string> = {
+        default:   'h-10 px-2.5',
+        xs:        'h-7 px-2 text-xs gap-1 [&_svg]:size-3',
+        sm:        'h-8 px-2.5 text-sm gap-1',
+        lg:        'h-11 px-2.5',
+        icon:      'size-10 p-0',
+        'icon-xs': 'size-7 p-0 [&_svg]:size-3',
+        'icon-sm': 'size-8 p-0',
+        'icon-lg': 'size-11 p-0',
+    };
+
+    const classes = $derived(cn(base, variantClasses[variant], sizeClasses[size], className));
+</script>
+
+{#if href}
+    <a
+        href={disabled ? undefined : href}
+        aria-disabled={disabled}
+        tabindex={disabled ? -1 : undefined}
+        class={classes}
+        data-slot="button"
+        data-skin-part="button"
+        data-skin-variant={variant}
+        {...rest}
+    >
+        {@render children?.()}
+    </a>
+{:else}
+    <button
+        {type}
+        {disabled}
+        class={classes}
+        data-slot="button"
+        data-skin-part="button"
+        data-skin-variant={variant}
+        {...rest}
+    >
+        {@render children?.()}
+    </button>
+{/if}

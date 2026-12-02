@@ -46,3 +46,14 @@ test("작업 중계·검토: 쓰는 중인 칸, 이름 찾기, 항목 나누기,
   assert.deepEqual(lineDiff("a\nb\nc", "a\nB\nc").map((o) => o.t), ["=", "-", "+", "="]);
   const ex = readExplain('설명: {"summary":"요약","items":[{"name":"[항목: 가 · 수정]","what":"무엇","why":"왜"}]}'); assert.equal(ex.summary, "요약"); assert.equal(ex.items.get("가").what, "무엇");
 });
+import { autoLayout, setParent, GRID } from "../src/ui/map.js";
+test("자유 배치: 처음 배치는 격자 칸, 폴더 옮기기", () => {
+  const o = { globalLore: [{ comment: "G", mode: "folder", key: "", extentions: { da_folder: { id: "g" } } }, { comment: "H", mode: "folder", key: "hk" }, { comment: "가", key: "가", content: "", extentions: { da_rid: "a", da_parent: "g" } }, { comment: "나", key: "나", content: "" }], customscript: [], triggerscript: [] };
+  const M = mapModel(o, k), L = autoLayout(M);
+  for (const v of Object.values(L)) for (const n of [v.x, v.y, v.w, v.h]) assert.equal(n % GRID, 0, JSON.stringify(v));
+  assert.equal(L["n:a"].p, "f:g"); assert.equal(L["f:g"].p, "L:world"); assert.equal(L["n:c:나"].p, "L:world");
+  assert.ok(setParent(o, k, 3, "g")); assert.equal(o.globalLore[3].extentions.da_parent, "g");
+  assert.ok(setParent(o, k, 3, "hk")); assert.equal(o.globalLore[3].folder, "hk"); assert.equal(o.globalLore[3].extentions.da_parent, undefined);
+  assert.ok(setParent(o, k, 3, null)); assert.equal(o.globalLore[3].folder, "");
+  assert.equal(setParent(o, k, 0, "g"), false, "폴더를 자기 안에 못 넣음");
+});

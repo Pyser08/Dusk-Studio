@@ -5,7 +5,7 @@ import { lint, usedLore } from "./insight.js";
 import { previewEl } from "./preview.js";
 import { liveTail, liveTargets } from "./live.js";
 import { changeItems, diffView, explainMessages, readExplain, readAll } from "./review.js";
-import { mapEl, setChain, userLua, ensureRule, ruledView, syncRules } from "./map.js";
+import { mapEl, setChain, setParent, userLua, ensureRule, ruledView, syncRules } from "./map.js";
 // 화면: 홈(작품 모음) → 작업판(모든 요소가 카드) → 카드 하나를 크게 열기. 아래 입력줄로 말로 고치고, 오른쪽에서 시험한다.
 const S = { home: true, kind: "bot", i: 0, open: null, test: false, pane: "chat", sent: [], why: new Map(), pick: new Set(), filter: "all", q: "", ai: null, aiKey: "", busy: null, hist: [], at: -1, probe: "", view: "cards", mapSel: null, mapFold: new Set(), mapVp: { x: 24, y: 16, z: 1 }, mapProbe: "", pv: false, pvTab: "view", pvText: "", pvBig: false, pvPrev: null, live: null, rev: null, pvProp: false, autoApply: localStorage.getItem("dusk.autoApply") === "1" }, $ = {};
 const db = () => E().DBState.db, snap = (x) => E().snap(x), arrOf = () => (S.kind === "bot" ? db().characters : (db().modules ??= [])), cur = () => arrOf()[S.i], isM = () => S.kind === "module";
@@ -87,12 +87,16 @@ const viewSw = () => h("div", { class: "seg", role: "group", "aria-label": "보�
 async function mapActive() { const o = cur(), lore = o[K().lore] ?? [], on = new Set(), why = new Map(); if (isM() || !bot() || bot() !== o) return { on, why };
   if (S.mapProbe.trim()) { try { for (const a of await probe(S.mapProbe)) lore.forEach((x, i) => { if ((x.comment || x.key) === a.name && x.mode !== "folder") { on.add(i); why.set(i, "시험 문장으로 켜짐"); } }); } catch (e) { console.warn(e); } return { on, why }; }
   const t = chat(), m = t?.message ?? [], w = S.why.get(t?.id + ":" + (m.length - 1)); for (const x of w ?? []) if (x.kind === "bot") { on.add(x.i); why.set(x.i, "마지막 답변에 쓰임"); } return { on, why }; }
-let mapTurn = 0;
-async function drawMap() { const o = cur(), me = ++mapTurn, act = await mapActive(); if (me !== mapTurn || S.view !== "map" || cur() !== o) return;
+let mapTurn = 0; const layouts = new Map();
+// 지도 위치는 카드 데이터가 아니라 앱 저장소에 둔다 (작품마다 layout:<종류>:<id>)
+const layoutKey = () => "layout:" + S.kind + ":" + (cur()?.id ?? cur()?.chaId);
+async function layoutOf() { const k = layoutKey(); if (!layouts.has(k)) { let v = {}; try { const r = await duskHost.get(k); if (r) v = JSON.parse(new TextDecoder().decode(r)); } catch {} layouts.set(k, v); } return layouts.get(k); }
+const saveLayout = () => { const k = layoutKey(), v = layouts.get(k); clearTimeout($.lt); $.lt = setTimeout(() => duskHost.set(k, new TextEncoder().encode(JSON.stringify(v ?? {}))).catch(fail), 300); };
+async function drawMap() { const o = cur(), me = ++mapTurn, act = await mapActive(), lay = await layoutOf(); if (me !== mapTurn || S.view !== "map" || cur() !== o) return;
   const probeIn = h("input", { type: "search", class: "bq", value: S.mapProbe, placeholder: isM() ? "모듈은 봇 시험에서 확인해요" : "시험 문장 — 적으면 켜지는 설정에 불이 들어와요", "aria-label": "지도 시험 문장", disabled: isM(), oninput: (e) => { S.mapProbe = e.target.value; clearTimeout($.mq); $.mq = setTimeout(() => { drawMap().then(() => { const i = $.board.querySelector(".mapbar .bq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }); }, 200); } });
   const pick = (n) => { if (!n) { S.mapSel = null; return S.open ? close() : drawBoard(); } S.mapSel = n.id; if (n.t === "var") { if (S.open) { S.open = null; drawSheet(); } return drawBoard(); } open(n.t, n.i); drawBoard(); };
-  const el = mapEl({ o, k: K(), sel: S.mapSel, fold: S.mapFold, autoFold: !S.mapFolded, view: S.mapVp, marks: S.marks, link: (ai, bi, dir) => change("", () => setChain(o, K(), ai, bi, dir)), get afterLink() { return S.afterLink; }, set afterLink(v) { S.afterLink = v; }, active: act.on, why: act.why, pick, redraw: drawBoard }); S.mapFolded = true;
-  $.board.replaceChildren(h("div", { class: "mapwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, o.name || "이름 없음"), viewSw(), probeIn, h("span", { class: "mu small" }, act.on.size ? `${act.on.size}개 켜짐` : "")), el)); }
+  const el = mapEl({ o, k: K(), sel: S.mapSel, fold: S.mapFold, autoFold: !S.mapFolded, view: S.mapVp, marks: S.marks, layout: lay, saveLayout, reparent: (i, fid) => change("폴더를 옮겼어요", () => { if (!setParent(o, K(), i, fid)) throw new Error("그 폴더로는 옮길 수 없어요"); }), link: (ai, bi, dir) => change("", () => setChain(o, K(), ai, bi, dir)), get afterLink() { return S.afterLink; }, set afterLink(v) { S.afterLink = v; }, active: act.on, why: act.why, pick, redraw: drawBoard }); S.mapFolded = true;
+  $.board.replaceChildren(h("div", { class: "mapwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, o.name || "이름 없음"), viewSw(), probeIn, h("span", { class: "mu small" }, act.on.size ? `${act.on.size}개 켜짐` : ""), h("span", { class: "grow" }), B("자동 정렬", async () => { if (!(await sure("노드와 상자 위치를 처음 배치로 되돌릴까요? 크기도 초기화돼요."))) return; for (const k of Object.keys(lay)) delete lay[k]; saveLayout(); drawBoard(); }, "flat")), el)); }
 // ---- 미리보기 창 ----
 let pvTurn = 0;
 async function drawPv() { if (!$.pv) return; const show = S.pv && !S.home; $.pv.hidden = !show; $.pvBtn?.setAttribute("aria-pressed", String(!!S.pv)); if (!show) return; const me = ++pvTurn;

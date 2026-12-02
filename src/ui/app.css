@@ -97,3 +97,10 @@ ins{background:#2fa36b2e;text-decoration:none;border-radius:3px}del{background:#
 .dl{display:flex;gap:6px;padding:0 10px;white-space:pre-wrap;overflow-wrap:anywhere}.dl i{font-style:normal;color:var(--mu);width:10px;flex:none;user-select:none}.dl.add{background:#2fa36b14}.dl.del{background:#d0473a12;color:color-mix(in srgb,var(--tx) 70%,var(--wa))}.dl.add mark{background:#2fa36b40;color:inherit;border-radius:2px}.dl.del mark{background:#d0473a33;color:inherit;border-radius:2px;text-decoration:line-through}.dl.skip{color:var(--mu);font-size:11.5px;padding:2px 26px;background:var(--soft)}
 .nd.m-chg{border-color:#d99020;box-shadow:0 0 0 2px #d9902033}.nd.m-new{border-color:#2fa36b}.nd.m-del{border-color:var(--wa);opacity:.7}.nd .pm{font-size:10.5px;border-radius:5px;padding:0 5px;font-weight:600}.nd.m-chg .pm{background:#d9902022;color:#b87410}.nd.m-del .pm{background:#d0473a1f;color:var(--wa)}
 .nd.ghost{border-style:dashed;background:transparent;opacity:.85}
+
+/* ---- 자유 배치 ---- */
+.mapin.free{display:block}.free [data-key]{position:absolute;margin:0;box-sizing:border-box;flex:none}.free .lanes,.free .lk,.free .fk{display:contents}.free .lane.wide{width:auto}.free .lane,.free .fb{min-width:0;overflow:visible}
+.free .nd{overflow:hidden;align-content:start}.free .nd .sub{white-space:normal}
+.rz{position:absolute;right:1px;bottom:1px;width:12px;height:12px;cursor:nwse-resize;opacity:0;z-index:4;background:linear-gradient(135deg,transparent 55%,var(--mu) 55%,var(--mu) 62%,transparent 62%,transparent 75%,var(--mu) 75%,var(--mu) 82%,transparent 82%)}
+[data-key]:hover>.rz{opacity:.8}.free .fh,.free .lane>h3{cursor:grab}.free .nd{cursor:grab}.map.dragging,.map.dragging *{cursor:grabbing!important}
+.moving{z-index:30!important;box-shadow:var(--sh)!important;opacity:.92}.dropin{outline:2px dashed var(--ac);outline-offset:2px}

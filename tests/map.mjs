@@ -29,3 +29,10 @@ test("연쇄 잇기: 규칙 없는 항목에 규칙을 붙이고 쌍방·끊기,
   v.alwaysActive = true; assert.deepEqual(ruleOf(o.globalLore[0]).cond, []); v.alwaysActive = false; assert.deepEqual(ruleOf(o.globalLore[0]).cond, [{ t: "keys" }]);
   setChain(o, k, 0, 1, { ab: null, ba: null }); M = mapModel(o, k); assert.equal(M.edges.filter((x) => x.kind === "chain").length, 0);
 });
+import { mid, hits } from "../src/ui/preview.js";
+test("미리보기: 바뀐 부분과 걸린 정규식", () => {
+  assert.deepEqual(mid("안녕 (OOC: 메모) 끝", "안녕  끝"), ["안녕 ", "", " 끝", "(OOC: 메모)"]);
+  const rx = [{ comment: "a", in: "\\[상태\\]", type: "editdisplay" }, { comment: "b", in: "x", type: "editoutput" }, { comment: "c", in: "(", type: "editdisplay" }];
+  assert.deepEqual(hits(rx, "editdisplay", "글 [상태]").map((x) => x.x.comment), ["a"]);
+  assert.equal(hits(rx, "editoutput", "글").length, 0);
+});

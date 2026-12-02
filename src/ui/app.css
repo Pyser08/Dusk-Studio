@@ -104,3 +104,11 @@ ins{background:#2fa36b2e;text-decoration:none;border-radius:3px}del{background:#
 .rz{position:absolute;right:1px;bottom:1px;width:12px;height:12px;cursor:nwse-resize;opacity:0;z-index:4;background:linear-gradient(135deg,transparent 55%,var(--mu) 55%,var(--mu) 62%,transparent 62%,transparent 75%,var(--mu) 75%,var(--mu) 82%,transparent 82%)}
 [data-key]:hover>.rz{opacity:.8}.free .fh,.free .lane>h3{cursor:grab}.free .nd{cursor:grab}.map.dragging,.map.dragging *{cursor:grabbing!important}
 .moving{z-index:30!important;box-shadow:var(--sh)!important;opacity:.92}.dropin{outline:2px dashed var(--ac);outline-offset:2px}
+
+/* ---- 지도 직접 편집 ---- */
+.band{position:absolute;z-index:8;border:1.5px solid var(--ac);background:color-mix(in srgb,var(--ac) 10%,transparent);border-radius:4px;pointer-events:none}
+.nd.picked,.fb.picked{outline:2.5px solid var(--ac);outline-offset:2px}.map.grab{cursor:grab}
+.pbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:6px;align-items:center;background:var(--pane);border:1px solid var(--ln);border-radius:12px;box-shadow:var(--sh);padding:5px 6px 5px 14px;font-size:13px}.pbar .b{padding:3px 10px}
+.kd{font-style:normal;font-size:10px;font-weight:600;border-radius:4px;padding:0 4px;margin-right:5px;vertical-align:1px}.k-person{background:#f2b8d640;color:#c04a86}.k-place{background:#9be3c840;color:#1f8a68}.k-system{background:#a4a7c940;color:#5b5f8a}.k-setting{background:#8ea2ff33;color:#4c62c9}
+@media(prefers-color-scheme:dark){.k-person{color:#f2b8d6}.k-place{color:#9be3c8}.k-system{color:#c7c9e6}.k-setting{color:#b3c0ff}}
+.map{user-select:none;-webkit-user-select:none}

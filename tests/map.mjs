@@ -57,3 +57,18 @@ test("자유 배치: 처음 배치는 격자 칸, 폴더 옮기기", () => {
   assert.ok(setParent(o, k, 3, null)); assert.equal(o.globalLore[3].folder, "");
   assert.equal(setParent(o, k, 0, "g"), false, "폴더를 자기 안에 못 넣음");
 });
+import { newNode, newGroup, groupItems, ungroup, removeItems, applyKind, setGroupKind } from "../src/ui/mapedit.js";
+test("지도 직접 편집: 종류별 노드·그룹, 묶기·풀기·지우기", () => {
+  const o = { globalLore: [], customscript: [], triggerscript: [] };
+  const p = newNode(o, k, "person", { name: "히나" }), s = newNode(o, k, "system", { name: "규칙" }), pl = newNode(o, k, "place", { name: "샬레" });
+  const L = o.globalLore; assert.equal(ruleOf(L[p]).whole, true); assert.deepEqual(ruleOf(L[s]).cond, []); assert.equal(L[s].alwaysActive, true); assert.equal(L[pl].comment, "[장소] 샬레"); assert.ok(L[pl].extentions.da_place);
+  assert.ok(o.triggerscript.some((t) => t.comment?.includes("Dusk")), "Dusk 엔진이 들어감");
+  const fid = groupItems(o, k, [p, s], "aff", "게헨나"); const g = o.globalLore.find((x) => x.extentions?.da_folder?.id === fid);
+  assert.equal(g.comment, "[소속] 게헨나"); assert.ok(g.extentions.da_folder.aff); assert.equal(o.globalLore[p].extentions.da_parent, fid);
+  setGroupKind(o, k, o.globalLore.indexOf(g), "system"); assert.equal(g.comment, "게헨나"); assert.equal(g.extentions.da_folder.aff, undefined);
+  applyKind(o.globalLore[p], "place"); assert.equal(o.globalLore[p].comment, "[장소] 히나"); applyKind(o.globalLore[p], "person"); assert.equal(o.globalLore[p].comment, "히나");
+  const rid = o.globalLore[s].extentions.da_rid; o.globalLore[p].extentions.da_rule.chain = [{ rid, prob: 100 }];
+  ungroup(o, k, o.globalLore.indexOf(g)); assert.equal(o.globalLore.some((x) => x.extentions?.da_folder), false); assert.equal(o.globalLore[0].extentions.da_parent, undefined);
+  removeItems(o, k, [o.globalLore.findIndex((x) => x.extentions?.da_rid === rid)]); assert.deepEqual(o.globalLore[0].extentions.da_rule.chain, [], "지운 항목을 가리키던 연쇄 정리");
+  const f2 = newGroup(o, k, "setting", { name: "세계" }); newNode(o, k, "setting", { parent: f2 }); removeItems(o, k, [o.globalLore.findIndex((x) => x.extentions?.da_folder?.id === f2)], { withKids: true }); assert.equal(o.globalLore.length, 2);
+});

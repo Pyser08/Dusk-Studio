@@ -3,11 +3,13 @@ import { createAiBuild } from "../../vendor/atelier/src/dev/aibuild/controller.j
 import { h, ic, B, I, box, ask, sure, menu, toast, grow, fail } from "./lib.js";
 import { lint, usedLore } from "./insight.js";
 import { previewEl } from "./preview.js";
+import { newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
+import { ridOf, folderIdOf, parentOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { liveTail, liveTargets } from "./live.js";
 import { changeItems, diffView, explainMessages, readExplain, readAll } from "./review.js";
 import { mapEl, setChain, setParent, userLua, ensureRule, ruledView, syncRules } from "./map.js";
 // 화면: 홈(작품 모음) → 작업판(모든 요소가 카드) → 카드 하나를 크게 열기. 아래 입력줄로 말로 고치고, 오른쪽에서 시험한다.
-const S = { home: true, kind: "bot", i: 0, open: null, test: false, pane: "chat", sent: [], why: new Map(), pick: new Set(), filter: "all", q: "", ai: null, aiKey: "", busy: null, hist: [], at: -1, probe: "", view: "cards", mapSel: null, mapFold: new Set(), mapVp: { x: 24, y: 16, z: 1 }, mapProbe: "", pv: false, pvTab: "view", pvText: "", pvBig: false, pvPrev: null, live: null, rev: null, pvProp: false, autoApply: localStorage.getItem("dusk.autoApply") === "1" }, $ = {};
+const S = { home: true, kind: "bot", i: 0, open: null, test: false, pane: "chat", sent: [], why: new Map(), pick: new Set(), filter: "all", q: "", ai: null, aiKey: "", busy: null, hist: [], at: -1, probe: "", view: "cards", mapSel: null, mapFold: new Set(), mapVp: { x: 24, y: 16, z: 1 }, mapProbe: "", mapPick: new Set(), pv: false, pvTab: "view", pvText: "", pvBig: false, pvPrev: null, live: null, rev: null, pvProp: false, autoApply: localStorage.getItem("dusk.autoApply") === "1" }, $ = {};
 const db = () => E().DBState.db, snap = (x) => E().snap(x), arrOf = () => (S.kind === "bot" ? db().characters : (db().modules ??= [])), cur = () => arrOf()[S.i], isM = () => S.kind === "module";
 let timer, saving = Promise.resolve();
 const write = () => (saving = saving.catch(() => {}).then(() => { const d = snap(db()); delete d.proxyKey; return duskHost.set("db.json", new TextEncoder().encode(JSON.stringify(d))); }));
@@ -38,7 +40,7 @@ const img = (p) => { const i = h("img", { alt: "", loading: "lazy" }); if (p) E(
 const two = (a, b) => ({ get v() { return a(); }, set v(x) { b(x); } });
 const bg = (o) => (o.image ? img(o.image) : h("span", { class: "ph" }, (o.name || "?").slice(0, 1)));
 // ---- 홈 ----
-function enter(kind, i, open = null) { S.kind = kind; S.i = i; S.home = false; S.open = open; S.filter = "all"; S.q = ""; S.pick.clear(); S.hist = []; S.at = -1; S.mapSel = null; S.mapFold = new Set(); S.mapFolded = false; S.mapVp = { x: 24, y: 16, z: 1 }; if (arrOf()[i] && syncRules(arrOf()[i], F(kind))) dirty(); if (kind === "bot") choose(); record(); draw(); document.querySelector(".board")?.scrollTo(0, 0); }
+function enter(kind, i, open = null) { S.kind = kind; S.i = i; S.home = false; S.open = open; S.filter = "all"; S.q = ""; S.pick.clear(); S.hist = []; S.at = -1; S.mapSel = null; S.mapPick = new Set(); S.mapFold = new Set(); S.mapFolded = false; S.mapVp = { x: 24, y: 16, z: 1 }; if (arrOf()[i] && syncRules(arrOf()[i], F(kind))) dirty(); if (kind === "bot") choose(); record(); draw(); document.querySelector(".board")?.scrollTo(0, 0); }
 const create = (kind, name) => { if (kind === "bot") { const c = E().createBlankChar(); c.name = name || "새 봇"; c.triggerscript = []; c.chats[0].fmIndex = -1; db().characters.push(c); E().checkCharOrder(); enter("bot", db().characters.length - 1); } else { (db().modules ??= []).push({ id: E().v4(), name: name || "새 모듈", description: "", lorebook: [], regex: [], trigger: [], assets: [] }); enter("module", db().modules.length - 1); } dirty(); };
 async function fromIdea(v) { if (!v.trim()) return create("bot"); if (!secrets.api.url) { toast("먼저 AI를 연결해 주세요."); return settings(); } create("bot", "새 봇"); await aiCtl(); await askAi(v); }
 function home() { const idea = h("textarea", { rows: 1, placeholder: "어떤 봇을 만들까요? 떠오르는 대로 적어 주세요.", "aria-label": "만들고 싶은 봇", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); fromIdea(idea.value).catch(fail); } } }); grow(idea, 240);
@@ -88,6 +90,37 @@ async function mapActive() { const o = cur(), lore = o[K().lore] ?? [], on = new
   if (S.mapProbe.trim()) { try { for (const a of await probe(S.mapProbe)) lore.forEach((x, i) => { if ((x.comment || x.key) === a.name && x.mode !== "folder") { on.add(i); why.set(i, "시험 문장으로 켜짐"); } }); } catch (e) { console.warn(e); } return { on, why }; }
   const t = chat(), m = t?.message ?? [], w = S.why.get(t?.id + ":" + (m.length - 1)); for (const x of w ?? []) if (x.kind === "bot") { on.add(x.i); why.set(x.i, "마지막 답변에 쓰임"); } return { on, why }; }
 let mapTurn = 0; const layouts = new Map();
+// 메뉴를 마우스 자리에
+function menuAt(cx, cy, items) { menu({ getBoundingClientRect: () => ({ left: cx, right: cx, top: cy, bottom: cy }), focus() {} }, items); const m = document.querySelector(".menu"); if (m) { const b = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(innerWidth - b.width - 8, cx)) + "px"; } }
+// 지도에서 직접 고치기: 노드·그룹 만들기, 묶기, 종류, 지우기… 모두 change()로 감싸 되돌리기(⌘Z)가 된다
+const C = 22, NODE = { w: 9 * C, h: 3 * C };
+async function mapAct(name, a, lay) {
+  const o = cur(), k = K(), lore = () => o[k.lore] ?? [];
+  const idx = (key) => key.startsWith("f:") ? lore().findIndex((e) => folderIdOf(e) === key.slice(2)) : key.startsWith("n:c:") ? lore().findIndex((e) => !folderIdOf(e) && (e.comment || e.key || "(이름 없음)").replace(/^\[장소\]\s*/, "") === key.slice(4)) : lore().findIndex((e) => ridOf(e) === key.slice(2));
+  const fidOf = (p) => (p?.startsWith("f:") ? p.slice(2) : null), keyOf = (e) => folderIdOf(e) ? "f:" + folderIdOf(e) : "n:" + (ridOf(e) || "c:" + (e.comment || e.key));
+  // 놓을 자리: 그룹 안이면 그 그룹 기준, 아니면 세계 열 기준
+  const place = (key, at, size = NODE) => { let { x, y, p } = at ?? {}; if (!p?.startsWith("f:") && p !== "L:world") { const w = lay["L:world"] ?? { x: 0, y: 0 }; x = (x ?? 0) - w.x; y = (y ?? 0) - w.y; p = "L:world"; } lay[key] = { x: Math.max(0, x ?? C), y: Math.max(2 * C, y ?? 2 * C), w: size.w, h: size.h, p }; saveLayout(); };
+  const groupAt = (p) => { const f = p?.startsWith("f:") ? lore().find((e) => folderIdOf(e) === p.slice(2)) : null; return f ? groupKindOf(f) : null; };
+  if (name === "node") { const kind = a.kind ?? defaultNodeKind(groupAt(a.at?.p)); let i; change(`${NODE_KINDS[kind][0]} 노드를 만들었어요`, () => { i = newNode(o, k, kind, { parent: fidOf(a.at?.p) }); place(keyOf(lore()[i]), a.at); }); S.mapSel = "l" + i; open("lore", i); S.open.fresh = 1; drawSheet(); return; }
+  if (name === "newgroup") { const n = await ask(GROUP_KINDS[a.kind][0] + " 이름", "새 " + GROUP_KINDS[a.kind][0]); if (!n) return; change("그룹을 만들었어요", () => { const fid = newGroup(o, k, a.kind, { parent: fidOf(a.at?.p), name: n }); place("f:" + fid, a.at, { w: 21 * C, h: 6 * C }); }); return; }
+  const ids = (a.keys ?? [a.key]).map(idx).filter((i) => i >= 0);
+  if (name === "group") { const n = await ask(GROUP_KINDS[a.kind][0] + " 이름", "새 " + GROUP_KINDS[a.kind][0]); if (!n) return;
+    const ks = a.keys.filter((q) => lay[q]), ps = new Set(ks.map((q) => lay[q].p)), same = ps.size === 1 ? [...ps][0] : null;
+    change(`${ids.length}개를 묶었어요`, () => { const fid = groupItems(o, k, ids, a.kind, n); if (!fid) return;
+      // 같은 상자에 있던 것들이면 지금 배치를 그대로 새 그룹 안으로 옮긴다
+      if (same) { const x0 = Math.min(...ks.map((q) => lay[q].x)), y0 = Math.min(...ks.map((q) => lay[q].y)), x1 = Math.max(...ks.map((q) => lay[q].x + lay[q].w)), y1 = Math.max(...ks.map((q) => lay[q].y + lay[q].h));
+        lay["f:" + fid] = { x: Math.max(0, x0 - C), y: Math.max(2 * C, y0 - 2 * C), w: x1 - x0 + 2 * C, h: y1 - y0 + 3 * C, p: same }; for (const q of ks) lay[q] = { ...lay[q], x: lay[q].x - x0 + C, y: lay[q].y - y0 + 2 * C, p: "f:" + fid }; }
+      else for (const q of ks) delete lay[q]; saveLayout(); }); S.mapPick.clear(); S.mapSel = null; return drawBoard(); }
+  if (name === "remove") { const groups = ids.filter((i) => folderIdOf(lore()[i])); if (a.withKids && !(await sure("그룹과 그 안의 것을 모두 지울까요? ⌘Z로 되돌릴 수 있어요."))) return;
+    change(`${ids.length}개를 지웠어요`, () => removeItems(o, k, ids, { withKids: !!a.withKids })); if (groups.length) for (const q of a.keys ?? []) delete lay[q]; S.mapPick.clear(); S.mapSel = null; if (S.open) close(); return; }
+  if (name === "kind") return change("종류를 바꿨어요", () => { for (const i of ids) if (!folderIdOf(lore()[i])) applyKind(lore()[i], a.kind); syncRules(o, k); });
+  if (name === "gkind") return change("그룹 종류를 바꿨어요", () => setGroupKind(o, k, ids[0], a.kind));
+  if (name === "enable") return change(a.on ? "켰어요" : "껐어요", () => setEnabled(o, k, ids.filter((i) => !folderIdOf(lore()[i])), a.on));
+  if (name === "rename") { const e = lore()[ids[0]]; if (!e) return; const n = await ask("이름", String(e.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "")); if (n) change("이름을 바꿨어요", () => rename(o, k, ids[0], n)); return; }
+  if (name === "dup") { change("복제했어요", () => { const j = duplicate(o, k, ids[0]); if (j < 0) return; const src = lay[a.key]; if (src) lay[keyOf(lore()[j])] = { ...src, x: src.x + src.w + C }; saveLayout(); }); return; }
+  if (name === "out") { const e = lore()[ids[0]], g = lore().find((x) => folderIdOf(x) === parentOf(e)); change("그룹에서 뺐어요", () => { setParent(o, k, ids[0], g ? parentOf(g) || null : null); delete lay[a.key]; saveLayout(); }); return; }
+  if (name === "ungroup") { const g = lore()[ids[0]], gl = lay[a.key]; change("그룹을 풀었어요", () => { const fid = folderIdOf(g); for (const e of lore()) if (parentOf(e) === fid) { const q = keyOf(e); if (lay[q] && gl) lay[q] = { ...lay[q], x: lay[q].x + gl.x, y: lay[q].y + gl.y, p: gl.p }; } ungroup(o, k, ids[0]); delete lay[a.key]; saveLayout(); }); return; }
+}
 // 지도 위치는 카드 데이터가 아니라 앱 저장소에 둔다 (작품마다 layout:<종류>:<id>)
 const layoutKey = () => "layout:" + S.kind + ":" + (cur()?.id ?? cur()?.chaId);
 async function layoutOf() { const k = layoutKey(); if (!layouts.has(k)) { let v = {}; try { const r = await duskHost.get(k); if (r) v = JSON.parse(new TextDecoder().decode(r)); } catch {} layouts.set(k, v); } return layouts.get(k); }
@@ -95,8 +128,8 @@ const saveLayout = () => { const k = layoutKey(), v = layouts.get(k); clearTimeo
 async function drawMap() { const o = cur(), me = ++mapTurn, act = await mapActive(), lay = await layoutOf(); if (me !== mapTurn || S.view !== "map" || cur() !== o) return;
   const probeIn = h("input", { type: "search", class: "bq", value: S.mapProbe, placeholder: isM() ? "모듈은 봇 시험에서 확인해요" : "시험 문장 — 적으면 켜지는 설정에 불이 들어와요", "aria-label": "지도 시험 문장", disabled: isM(), oninput: (e) => { S.mapProbe = e.target.value; clearTimeout($.mq); $.mq = setTimeout(() => { drawMap().then(() => { const i = $.board.querySelector(".mapbar .bq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }); }, 200); } });
   const pick = (n) => { if (!n) { S.mapSel = null; return S.open ? close() : drawBoard(); } S.mapSel = n.id; if (n.t === "var") { if (S.open) { S.open = null; drawSheet(); } return drawBoard(); } open(n.t, n.i); drawBoard(); };
-  const el = mapEl({ o, k: K(), sel: S.mapSel, fold: S.mapFold, autoFold: !S.mapFolded, view: S.mapVp, marks: S.marks, layout: lay, saveLayout, reparent: (i, fid) => change("폴더를 옮겼어요", () => { if (!setParent(o, K(), i, fid)) throw new Error("그 폴더로는 옮길 수 없어요"); }), link: (ai, bi, dir) => change("", () => setChain(o, K(), ai, bi, dir)), get afterLink() { return S.afterLink; }, set afterLink(v) { S.afterLink = v; }, active: act.on, why: act.why, pick, redraw: drawBoard }); S.mapFolded = true;
-  $.board.replaceChildren(h("div", { class: "mapwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, o.name || "이름 없음"), viewSw(), probeIn, h("span", { class: "mu small" }, act.on.size ? `${act.on.size}개 켜짐` : ""), h("span", { class: "grow" }), B("자동 정렬", async () => { if (!(await sure("노드와 상자 위치를 처음 배치로 되돌릴까요? 크기도 초기화돼요."))) return; for (const k of Object.keys(lay)) delete lay[k]; saveLayout(); drawBoard(); }, "flat")), el)); }
+  const el = mapEl({ o, k: K(), sel: S.mapSel, fold: S.mapFold, autoFold: !S.mapFolded, view: S.mapVp, marks: S.marks, layout: lay, saveLayout, unfocus: () => { S.mapSel = null; }, picked: S.mapPick, setPicked: (p) => { S.mapPick = p; }, menu: menuAt, act: (n, a) => mapAct(n, a, lay).catch(fail), reparent: (i, fid) => change("폴더를 옮겼어요", () => { if (!setParent(o, K(), i, fid)) throw new Error("그 폴더로는 옮길 수 없어요"); }), link: (ai, bi, dir) => change("", () => setChain(o, K(), ai, bi, dir)), get afterLink() { return S.afterLink; }, set afterLink(v) { S.afterLink = v; }, active: act.on, why: act.why, pick, redraw: drawBoard }); S.mapFolded = true;
+  $.board.querySelector(".map")?.cleanup?.(); $.board.replaceChildren(h("div", { class: "mapwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, o.name || "이름 없음"), viewSw(), probeIn, h("span", { class: "mu small" }, act.on.size ? `${act.on.size}개 켜짐` : ""), h("span", { class: "grow" }), B("자동 정렬", async () => { if (!(await sure("노드와 상자 위치를 처음 배치로 되돌릴까요? 크기도 초기화돼요."))) return; for (const k of Object.keys(lay)) delete lay[k]; saveLayout(); drawBoard(); }, "flat")), el)); }
 // ---- 미리보기 창 ----
 let pvTurn = 0;
 async function drawPv() { if (!$.pv) return; const show = S.pv && !S.home; $.pv.hidden = !show; $.pvBtn?.setAttribute("aria-pressed", String(!!S.pv)); if (!show) return; const me = ++pvTurn;

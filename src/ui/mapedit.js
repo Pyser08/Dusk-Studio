@@ -1,0 +1,83 @@
+// 지도에서 직접 만들고 고치기 (순수 함수: 로어북 배열을 바로 바꾼다. 화면은 app.js의 change()로 감싼다)
+// 데이터 규약은 Dusk Atelier와 같다: 폴더 da_folder{id,color,aff?}, 소속 이름 앞 [소속], 장소 이름 앞 [장소] + da_place{links}.
+// 새로 정한 것: 노드 종류 extentions.da_kind, 그룹 종류 da_folder.kind
+import { defaultRule, defaultAff, nativeContent, ruleOf, ridOf, folderIdOf, parentOf, AFF_PREFIX, PLACE_PREFIX } from "../../vendor/atelier/src/engine/lorerules.js";
+import { newId } from "../../vendor/atelier/src/engine/util.js";
+import { setParent, syncRules } from "./map.js";
+
+export const NODE_KINDS = { person: ["인물", "이름이 나오면 켜져요 (이름 경계: '마리'가 '히마리'에 안 걸림)"], setting: ["설정", "키워드가 나오면 켜져요"], place: ["장소", "장소 항목 (그 장소가 켜지면 연결된 소속도)"], system: ["시스템", "항상 켜져요 (규칙·지시문)"] };
+export const GROUP_KINDS = { group: ["그룹", "묶어 두기만 해요"], aff: ["소속 그룹", "구성원 중 하나가 나오면 소속 정보도 켜져요"], setting: ["설정 그룹", "세계관·설정 모음"], system: ["시스템 그룹", "규칙·지시문 모음"] };
+const SWATCH = ["#8ea2ff", "#c4b1ff", "#f2b8d6", "#f5c26b", "#9be3c8", "#8fd3ff", "#f58ea3", "#a4a7c9"]; // 아틀리에 FOLDER_SWATCHES와 같다
+const base = () => ({ key: "", secondkey: "", insertorder: 100, content: "", mode: "normal", alwaysActive: false, selective: false, useRegex: false });
+const plainName = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "");
+export const kindOf = (e) => e?.extentions?.da_kind || (e?.extentions?.da_place ? "place" : "");
+export const groupKindOf = (e) => e?.extentions?.da_folder?.kind || (e?.extentions?.da_folder?.aff ? "aff" : "group");
+// 그룹 안에서 만들 때 기본 노드 종류
+export const defaultNodeKind = (gk) => ({ aff: "person", setting: "setting", system: "system" })[gk] ?? "setting";
+
+function ruleFor(kind, e) {
+  const r = { ...defaultRule(), scan: Math.max(1, Number(e?.scanDepth) || 4) };
+  if (kind === "person") r.whole = true;
+  if (kind === "system") r.cond = [];
+  return r;
+}
+// 노드 종류 바꾸기: 규칙·이름 앞말·장소 표시를 맞춘다
+export function applyKind(e, kind) {
+  const x = (e.extentions ??= {}); if (!x.da_rid) x.da_rid = newId();
+  const old = ruleOf(e), body = old ? null : e.content ?? "", name = plainName(e);
+  let r = old ? { ...x.da_rule } : ruleFor(kind, e);
+  if (old) { const rest = (r.cond ?? []).filter((c) => c.t !== "keys"); r.cond = kind === "system" ? rest : (r.cond ?? []).some((c) => c.t === "keys") ? r.cond : [{ t: "keys" }, ...rest]; if (kind === "person") r.whole = true; }
+  x.da_rule = r; x.da_kind = kind; e.alwaysActive = kind === "system";
+  if (kind === "place") { x.da_place ??= { links: [] }; e.comment = PLACE_PREFIX + name; } else { delete x.da_place; e.comment = name; }
+  e.content = nativeContent(old ? e.content : body, r, x.da_rid);
+  return e;
+}
+// 새 노드 → 넣은 자리(번호)
+export function newNode(o, k, kind = "setting", { parent = null, name } = {}) {
+  const lore = (o[k.lore] ??= []), e = { ...base(), comment: name || "새 " + NODE_KINDS[kind][0], extentions: {} };
+  applyKind(e, kind); lore.push(e); if (parent) setParent(o, k, lore.length - 1, parent); syncRules(o, k);
+  return lore.length - 1;
+}
+// 새 그룹 → 폴더 id
+export function newGroup(o, k, kind = "group", { parent = null, name } = {}) {
+  const lore = (o[k.lore] ??= []), id = newId(), n = lore.filter((x) => x.extentions?.da_folder?.id).length, aff = kind === "aff";
+  const e = { ...base(), comment: (aff ? AFF_PREFIX : "") + (name || "새 " + GROUP_KINDS[kind][0]), extentions: { da_folder: { id, color: SWATCH[n % SWATCH.length], kind, ...(aff ? { aff: defaultAff() } : {}) } } };
+  if (aff) { const rid = newId(), rule = { ...defaultRule(), on: true }; e.extentions.da_rid = rid; e.extentions.da_rule = rule; e.content = nativeContent("", rule, rid); }
+  lore.push(e); if (parent) setParent(o, k, lore.length - 1, parent); syncRules(o, k);
+  return id;
+}
+export function setGroupKind(o, k, i, kind) {
+  const e = o[k.lore]?.[i], f = e?.extentions?.da_folder; if (!f) return false; const name = plainName(e); f.kind = kind;
+  if (kind === "aff") { f.aff ??= defaultAff(); e.comment = AFF_PREFIX + name; if (!ruleOf(e)) { const rid = e.extentions.da_rid ||= newId(), rule = { ...defaultRule(), on: true }; e.extentions.da_rule = rule; e.content = nativeContent("", rule, rid); } }
+  else { delete f.aff; e.comment = name; if (ruleOf(e) && !e.content?.replace(/@@\w+.*|\{\{[^}]*\}\}|\s/g, "")) { delete e.extentions.da_rule; e.content = ""; } }
+  syncRules(o, k); return true;
+}
+// 고른 것들을 새 그룹으로 묶는다. 그룹은 첫 항목이 있던 곳에 생긴다 → 새 폴더 id
+export function groupItems(o, k, indices, kind = "group", name) {
+  const lore = o[k.lore] ?? [], items = indices.map((i) => lore[i]).filter(Boolean); if (!items.length) return null;
+  const parent = parentOf(items[0]) || null, fid = newGroup(o, k, kind, { parent, name });
+  for (const e of items) setParent(o, k, lore.indexOf(e), fid);
+  syncRules(o, k); return fid;
+}
+// 그룹 풀기: 안의 것들을 그룹이 있던 곳으로 꺼내고 그룹만 지운다
+export function ungroup(o, k, i) {
+  const lore = o[k.lore] ?? [], g = lore[i], fid = folderIdOf(g); if (!fid) return false; const up = parentOf(g) || null;
+  for (const e of [...lore]) if (e !== g && parentOf(e) === fid) setParent(o, k, lore.indexOf(e), up);
+  lore.splice(lore.indexOf(g), 1); syncRules(o, k); return true;
+}
+// 지우기: 그룹은 안의 것까지(withKids) 또는 그룹만. 지운 항목을 가리키던 연쇄·조건도 정리한다
+export function removeItems(o, k, indices, { withKids = false } = {}) {
+  const lore = o[k.lore] ?? [], gone = new Set(indices.map((i) => lore[i]).filter(Boolean));
+  for (const g of [...gone]) { const fid = folderIdOf(g); if (!fid) continue; const kids = lore.filter((e) => parentOf(e) === fid); if (withKids) { const walk = (f) => { for (const e of lore) if (parentOf(e) === f && !gone.has(e)) { gone.add(e); if (folderIdOf(e)) walk(folderIdOf(e)); } }; walk(fid); } else for (const e of kids) if (!gone.has(e)) setParent(o, k, lore.indexOf(e), parentOf(g) || null); }
+  const rids = new Set([...gone].map(ridOf).filter(Boolean));
+  o[k.lore] = lore.filter((e) => !gone.has(e));
+  for (const e of o[k.lore]) { const r = e.extentions?.da_rule; if (!r) continue; r.chain = (r.chain ?? []).filter((c) => !rids.has(c.rid)); r.cond = (r.cond ?? []).filter((c) => !(c.rid && rids.has(c.rid))); }
+  syncRules(o, k); return gone.size;
+}
+export function duplicate(o, k, i) {
+  const lore = o[k.lore] ?? [], e = lore[i]; if (!e || folderIdOf(e)) return -1; const c = JSON.parse(JSON.stringify(e)), r = ruleOf(c);
+  c.comment = (c.comment ?? "") + " 사본"; if (c.extentions?.da_rid) { c.extentions.da_rid = newId(); if (r) c.content = nativeContent(c.content, c.extentions.da_rule, c.extentions.da_rid); }
+  lore.splice(i + 1, 0, c); syncRules(o, k); return i + 1;
+}
+export function rename(o, k, i, name) { const e = o[k.lore]?.[i]; if (!e) return; const m = String(e.comment ?? "").match(/^\[(소속|장소)\]\s*/); e.comment = (m ? m[0] : "") + name; }
+export function setEnabled(o, k, indices, on) { for (const i of indices) { const e = o[k.lore]?.[i]; if (e) e.enabled = on; } }

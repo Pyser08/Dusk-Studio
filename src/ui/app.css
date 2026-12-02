@@ -120,3 +120,13 @@ ins{background:#2fa36b2e;text-decoration:none;border-radius:3px}del{background:#
 @keyframes glow{50%{box-shadow:0 0 0 1.5px var(--dusk2),0 0 10px 1px color-mix(in srgb,var(--dusk2) 50%,transparent),0 0 22px 5px color-mix(in srgb,var(--dusk1) 28%,transparent)}}
 .fh{cursor:pointer}.fh .fold{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;padding:0}.fh .fold:hover{background:var(--soft)}.fh .fold svg{transform:rotate(-90deg);width:14px;height:14px;color:var(--mu)}.fb.shut .fh .fold svg{transform:rotate(180deg)}
 @media(prefers-reduced-motion:reduce){.nd.picked,.fb.picked,.nd.live,.pulse{animation:none}}
+
+/* 고르기 상자: 보라 · 노드 색 · 고르면 그 색으로 빛남 */
+.band{border:1.5px solid #8b5cf6;border-image:none;border-radius:6px;background:rgba(139,92,246,.12);box-shadow:0 0 0 1px rgba(139,92,246,.15),0 0 18px rgba(139,92,246,.18)}
+.nd.hc{border-left-color:var(--nc)!important;background:color-mix(in srgb,var(--nc) 7%,var(--pane));border-color:color-mix(in srgb,var(--nc) 28%,var(--ln))}
+.nd.s-active{border-left-width:3px}.nd.s-active .dot{box-shadow:0 0 0 3px #2fa36b44}
+.nd.picked{--g:var(--nc,#8b5cf6);border-color:var(--g)!important;box-shadow:0 0 0 1.5px var(--g),0 0 14px 2px color-mix(in srgb,var(--g) 60%,transparent),0 0 28px 6px color-mix(in srgb,var(--g) 28%,transparent)!important;animation:glowc 2.4s ease-in-out infinite}
+.fb.picked{--g:var(--fc);border-color:var(--g)!important;box-shadow:0 0 0 1.5px var(--g),0 0 16px 3px color-mix(in srgb,var(--g) 55%,transparent),0 0 32px 8px color-mix(in srgb,var(--g) 25%,transparent)!important;animation:glowc 2.4s ease-in-out infinite}
+@keyframes glowc{50%{box-shadow:0 0 0 1.5px var(--g),0 0 8px 1px color-mix(in srgb,var(--g) 45%,transparent),0 0 18px 4px color-mix(in srgb,var(--g) 18%,transparent)}}
+.cpop{min-width:0;transform:none}.sws{display:grid;grid-template-columns:repeat(6,24px);gap:7px}.sw{width:24px;height:24px;border-radius:50%;background:var(--c);border:2px solid var(--pane);box-shadow:0 0 0 1px var(--ln);padding:0}.sw:hover{transform:scale(1.12)}
+.sw.custom{background:conic-gradient(#f08a5d,#f2c14e,#3fbf9b,#4fb3e8,#8b5cf6,#ef6f8a,#f08a5d);position:relative;overflow:hidden;cursor:pointer}.sw.custom input{position:absolute;inset:0;opacity:0;cursor:pointer}

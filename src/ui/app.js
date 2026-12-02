@@ -117,6 +117,10 @@ async function mapAct(name, a, lay) {
   if (name === "gkind") return change("그룹 종류를 바꿨어요", () => setGroupKind(o, k, ids[0], a.kind));
   if (name === "enable") return change(a.on ? "켰어요" : "껐어요", () => setEnabled(o, k, ids.filter((i) => !folderIdOf(lore()[i])), a.on));
   if (name === "rename") { const e = lore()[ids[0]]; if (!e) return; const n = await ask("이름", String(e.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "")); if (n) change("이름을 바꿨어요", () => rename(o, k, ids[0], n)); return; }
+  // 색: Dusk 그룹은 아틀리에와 같은 칸(da_folder.color, 되돌리기 가능), 노드와 리스 기본 폴더는 배치 저장소(c)
+  if (name === "color") { const dusk = a.keys.filter((q) => q.startsWith("f:")).map(idx).filter((i) => i >= 0 && lore()[i].extentions?.da_folder);
+    const rest = a.keys.filter((q) => !(q.startsWith("f:") && lore()[idx(q)]?.extentions?.da_folder)); for (const q of rest) { lay[q] ??= {}; if (a.color) lay[q].c = a.color; else delete lay[q].c; } saveLayout();
+    if (dusk.length) change("그룹 색을 바꿨어요", () => { for (const i of dusk) { if (a.color) lore()[i].extentions.da_folder.color = a.color; else delete lore()[i].extentions.da_folder.color; } }); else drawBoard(); return; }
   if (name === "dupmany") { change(`${ids.length}개를 복제했어요`, () => { const fresh = []; for (const e of ids.map((i) => lore()[i]).filter((e) => e && !folderIdOf(e))) { const j = duplicate(o, k, lore().indexOf(e)), src = lay[keyOf(e)], nk = keyOf(lore()[j]); if (src) lay[nk] = { ...src, x: src.x + C, y: src.y + C }; fresh.push(nk); } S.mapPick = new Set(fresh); S.mapFixed = fresh; saveLayout(); }); return; }
   if (name === "dup") { change("복제했어요", () => { const j = duplicate(o, k, ids[0]); if (j < 0) return; const src = lay[a.key]; if (src) lay[keyOf(lore()[j])] = { ...src, x: src.x + src.w + C }; saveLayout(); }); return; }
   if (name === "out") { const e = lore()[ids[0]], g = lore().find((x) => folderIdOf(x) === parentOf(e)); change("그룹에서 뺐어요", () => { setParent(o, k, ids[0], g ? parentOf(g) || null : null); delete lay[a.key]; saveLayout(); }); return; }

@@ -57,3 +57,15 @@ section h2 .add{font-size:13px;font-weight:400;padding:3px 8px}.chips{display:fl
 .epop{position:absolute;z-index:9;transform:translate(-50%,-50%);background:var(--pane);border:1px solid var(--ln);border-radius:12px;box-shadow:var(--sh);padding:8px;display:grid;gap:8px;cursor:default;min-width:250px}
 .epop .seg button{white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}.epop .row2{display:flex;gap:12px;align-items:center;font-size:12.5px}.epop .row2 .bad{margin-left:auto;padding:3px 8px}
 .pp{display:inline-flex;align-items:center;gap:2px;margin-left:4px;color:var(--tx)}.pp input{width:58px!important;padding:3px 6px!important}
+
+/* 지도 다듬기: 상태는 왼쪽 띠로, 폴더는 색으로, 고른 것 말고는 흐리게 */
+.lane{background:var(--pane);box-shadow:0 1px 2px #00000008}.lane h3{display:flex;gap:6px;align-items:center;font-size:12px;letter-spacing:.02em;margin:2px 2px 10px}.lane h3 svg{width:15px;height:15px}.lane h3 small{background:var(--soft);border-radius:99px;padding:0 7px;font-weight:500}
+.nd{border-left:3px solid var(--ln);padding-left:10px}.nd.s-active{border-left-color:#2fa36b}.nd.s-always{border-left-color:#3d7be0}.nd.s-idle{border-left-color:var(--ln)}
+.nd .keys{display:flex;gap:4px;align-items:center}.nd .keys i{font-style:normal;background:var(--soft);border-radius:5px;padding:0 5px;color:var(--mu);max-width:80px;overflow:hidden;text-overflow:ellipsis}
+.fb{--fc:var(--ac);border:1px solid color-mix(in srgb,var(--fc) 30%,var(--ln));background:color-mix(in srgb,var(--fc) 5%,var(--bg));border-radius:14px}.fb.d1,.fb.d2,.fb.d3{background:color-mix(in srgb,var(--fc) 4%,var(--pane))}
+.fh b{font-size:13.5px}.fdot{width:8px;height:8px;border-radius:3px;background:var(--fc);flex:none}.fkind{font-size:10.5px;color:var(--fc);border:1px solid color-mix(in srgb,var(--fc) 40%,transparent);border-radius:5px;padding:0 5px}
+.fh .cnt{margin-left:auto;font-size:11.5px;color:var(--mu);background:var(--soft);border-radius:99px;padding:0 8px}.fh .cnt.lit{background:#2fa36b22;color:#2fa36b;font-weight:600}
+.map.focus .nd:not(.sel):not(.near){opacity:.38}.map.focus .fb{border-color:var(--ln)}.map.focus .wires .w:not(.hot){opacity:.18}
+.wires .w.hov{stroke-width:2.8;opacity:1!important}
+@media(prefers-color-scheme:dark){.nd{box-shadow:none}.fb{background:color-mix(in srgb,var(--fc) 7%,var(--bg))}.map{background-image:radial-gradient(#ffffff10 1px,transparent 1px)}}
+.zoom .fit{border-left:1px solid var(--ln);font-size:12.5px}

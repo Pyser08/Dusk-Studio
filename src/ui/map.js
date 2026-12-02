@@ -89,20 +89,25 @@ export function mapEl(ctx) {
   const near = new Set(sel ? M.edges.filter((e) => e.from === sel || e.to === sel).flatMap((e) => [e.from, e.to]) : []);
   const node = (n) => h("button", { class: `nd s-${n.state}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}${n.rule ? " ruled" : ""}`, "data-id": n.id, title: [STATE[n.state], ctx.why?.get(n.i), n.group && `택일 그룹: ${n.group}`].filter(Boolean).join("\n"), onclick: (e) => { e.stopPropagation(); ctx.pick(n); } },
     n.t === "lore" ? h("span", { class: "pt", title: "끌어서 다른 설정에 놓으면 연쇄", onpointerdown: (e) => startLink(e, n) }) : null, h("span", { class: "dot" }), h("span", { class: "nm" }, n.name), n.group ? h("span", { class: "grp" }, n.group) : null,
-    n.keys?.length ? h("span", { class: "sub" }, n.keys.slice(0, 3).join(", ") + (n.keys.length > 3 ? "…" : "")) : n.sub ? h("span", { class: "sub" }, n.sub) : n.tag ? h("span", { class: "sub" }, n.tag) : null);
+    n.keys?.length && n.state !== "always" ? h("span", { class: "sub keys" }, n.keys.slice(0, 3).map((x) => h("i", {}, x)), n.keys.length > 3 ? `+${n.keys.length - 3}` : null) : n.state === "always" ? h("span", { class: "sub" }, "항상 전해요") : n.sub ? h("span", { class: "sub" }, n.sub) : n.tag ? h("span", { class: "sub" }, n.tag) : null);
   const count = (f) => f.kids.length + f.subs.reduce((s, x) => s + count(x), 0), lit = (f) => f.kids.filter((n) => n.state === "active").length + f.subs.reduce((s, x) => s + lit(x), 0);
-  const box = (f, d = 0) => { const shut = fold.has(f.id), on = lit(f); return h("div", { class: `fb d${d % 3}${shut ? " shut" : ""}`, "data-id": f.id },
-    h("button", { class: "fh", "aria-expanded": String(!shut), onclick: () => { shut ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, ic("back"), h("b", {}, f.name), h("small", {}, `${count(f)}` + (on ? ` · ${on} 켜짐` : ""))),
-    shut ? null : h("div", { class: "fk" }, f.subs.map((x) => box(x, d + 1)), f.kids.map(node))); };
-  const lane = (title, kids, cls = "") => h("section", { class: "lane " + cls }, h("h3", {}, title), h("div", { class: "lk" }, kids));
+  const HUES = [265, 200, 155, 30, 330, 95, 0, 180];
+  const box = (f, d = 0, hue = null) => { const shut = fold.has(f.id), on = lit(f), c = f.x.extentions?.da_folder?.color; hue ??= HUES[M.top.indexOf(f) % HUES.length] ?? 265;
+    const kind = /^\[소속\]/.test(f.x.comment ?? "") ? "소속" : /^\[장소\]/.test(f.x.comment ?? "") ? "장소" : "";
+    return h("div", { class: `fb d${d}${shut ? " shut" : ""}`, "data-id": f.id, style: c ? `--fc:${c}` : `--fc:hsl(${hue} 55% 55%)` },
+    h("button", { class: "fh", "aria-expanded": String(!shut), onclick: () => { shut ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, ic("back"), h("i", { class: "fdot" }), h("b", {}, f.name), kind ? h("span", { class: "fkind" }, kind) : null, h("span", { class: "cnt" + (on ? " lit" : "") }, on ? `${on}/${count(f)}` : String(count(f)))),
+    shut ? null : h("div", { class: "fk" }, f.subs.map((x) => box(x, d + 1, hue)), f.kids.map(node))); };
+  const lane = (title, n, icon, kids, cls = "") => h("section", { class: "lane " + cls }, h("h3", {}, ic(icon), title, n != null ? h("small", {}, String(n)) : null), h("div", { class: "lk" }, kids));
   const varNode = (v) => h("button", { class: `nd var${v.id === sel ? " sel" : ""}${near.has(v.id) ? " near" : ""}`, "data-id": v.id, onclick: (e) => { e.stopPropagation(); ctx.pick({ id: v.id, t: "var" }); } }, h("span", { class: "nm" }, "$" + v.name), h("span", { class: "sub" }, [v.init != null ? `처음 ${v.init || "빈 값"}` : "", `읽음 ${v.r.length} · 씀 ${v.w.length}`].filter(Boolean).join(" · ")));
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.classList.add("wires");
   const inner = h("div", { class: "mapin" }, svg,
-    lane(`세계 ${M.total}`, [...M.top.map((f) => box(f)), ...M.free.map(node), M.total ? null : h("p", { class: "mu" }, "설정 카드가 없어요")], "wide"),
-    h("div", { class: "lanes" }, lane(`꾸미기 ${M.regex.length}`, M.regex.length ? M.regex.map(node) : h("p", { class: "mu" }, "없어요")), lane("동작", M.act.length ? M.act.map(node) : h("p", { class: "mu" }, "없어요")), lane(`변수 ${M.vars.length}`, M.vars.length ? M.vars.map(varNode) : h("p", { class: "mu" }, "쓰는 변수가 없어요"))));
-  const vp = ctx.view, el = h("div", { class: "map", tabIndex: 0, "aria-label": "지도", onclick: () => ctx.pick(null) }, inner,
+    lane("세계", M.total, "book", [...M.top.map((f) => box(f)), ...M.free.map(node), M.total ? null : h("p", { class: "mu" }, "설정 카드가 없어요")], "wide"),
+    h("div", { class: "lanes" }, lane("꾸미기", M.regex.length, "brush", M.regex.length ? M.regex.map(node) : h("p", { class: "mu" }, "없어요")), lane("동작", null, "bolt", M.act.length ? M.act.map(node) : h("p", { class: "mu" }, "없어요")), lane("변수", M.vars.length, "var", M.vars.length ? M.vars.map(varNode) : h("p", { class: "mu" }, "쓰는 변수가 없어요"))));
+  const vp = ctx.view, el = h("div", { class: "map" + (sel ? " focus" : ""), tabIndex: 0, "aria-label": "지도", onclick: () => ctx.pick(null) }, inner,
     h("div", { class: "legend" }, ...["active", "always", "idle", "off"].map((s) => h("span", { class: "s-" + s }, h("i", { class: "dot" }), STATE[s])), h("span", {}, h("i", { class: "ln chain" }), "연쇄"), h("span", {}, h("i", { class: "ln cond" }), "조건")),
-    h("div", { class: "zoom" }, h("button", { "aria-label": "축소", onclick: (e) => { e.stopPropagation(); zoomBy(1 / 1.2); } }, "−"), h("button", { "aria-label": "원래 크기", onclick: (e) => { e.stopPropagation(); vp.x = vp.y = 0; vp.z = 1; apply(); } }, Math.round(vp.z * 100) + "%"), h("button", { "aria-label": "확대", onclick: (e) => { e.stopPropagation(); zoomBy(1.2); } }, "+")));
+    h("div", { class: "zoom" }, h("button", { "aria-label": "축소", onclick: (e) => { e.stopPropagation(); zoomBy(1 / 1.2); } }, "−"), h("button", { "aria-label": "원래 크기", onclick: (e) => { e.stopPropagation(); vp.x = vp.y = 0; vp.z = 1; apply(); } }, Math.round(vp.z * 100) + "%"), h("button", { "aria-label": "확대", onclick: (e) => { e.stopPropagation(); zoomBy(1.2); } }, "+"), h("button", { class: "fit", onclick: (e) => { e.stopPropagation(); fit(); } }, "전체 보기")));
+  // 화면에 다 들어오게: 판 크기를 재서 배율을 맞춘다(키우지는 않는다)
+  const fit = () => { const r = el.getBoundingClientRect(), w = inner.scrollWidth, hh = inner.scrollHeight - 120; vp.z = Math.max(0.25, Math.min(1, (r.width - 20) / w, (r.height - 20) / hh)); vp.x = Math.max(10, (r.width - w * vp.z) / 2); vp.y = 10; apply(); requestAnimationFrame(wire); };
   const apply = () => { inner.style.transform = `translate(${vp.x}px,${vp.y}px) scale(${vp.z})`; const z = el.querySelector(".zoom button:nth-child(2)"); if (z) z.textContent = Math.round(vp.z * 100) + "%"; };
   const zoomBy = (f, cx, cy) => { const r = el.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const z = Math.min(2.5, Math.max(0.25, vp.z * f)); vp.x = cx - ((cx - vp.x) * z) / vp.z; vp.y = cy - ((cy - vp.y) * z) / vp.z; vp.z = z; apply(); };
   el.onwheel = (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) { const r = el.getBoundingClientRect(); zoomBy(Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top); } else { vp.x -= e.deltaX; vp.y -= e.deltaY; apply(); } };
@@ -134,7 +139,7 @@ export function mapEl(ctx) {
         d = `M${ax} ${ay}C${ax} ${ay - lift},${bx} ${by - lift},${bx} ${by}`; lx = (ax + bx) / 2; ly = Math.min(ay, by) - lift * 0.75;
       }
       const hot = sel && (e.from === sel || e.to === sel);
-      svg.append(mk("path", { d, class: `w ${e.kind}${hot ? " hot" : ""}`, "marker-end": e.kind === "chain" ? "url(#ah)" : "url(#ahm)", ...(e.both ? { "marker-start": "url(#ah)" } : {}) }));
+      svg.append(mk("path", { d, "data-a": e.from, "data-b": e.to, class: `w ${e.kind}${hot ? " hot" : ""}`, "marker-end": e.kind === "chain" ? "url(#ah)" : "url(#ahm)", ...(e.both ? { "marker-start": "url(#ah)" } : {}) }));
       if (e.kind === "chain") { const last = svg.lastChild, mid = last.getPointAtLength(last.getTotalLength() / 2); lx = mid.x; ly = mid.y; const hit = mk("path", { d, class: "hit" }); hit.addEventListener("click", (ev) => { ev.stopPropagation(); popEdge(e, lx, ly); }); svg.append(hit); mids.set(e.from + ">" + e.to, [lx, ly]); }
       if (e.label) { const t = mk("text", { x: lx, y: ly - 8, class: "wl" }); t.textContent = e.label; svg.append(t); }
     }
@@ -166,5 +171,6 @@ export function mapEl(ctx) {
   el.addEventListener("pointerdown", () => closePop());
   requestAnimationFrame(() => requestAnimationFrame(() => { wire(); const al = ctx.afterLink; if (al) { const e = M.edges.find((x) => x.kind === "chain" && ((x.from === al.from && x.to === al.to) || (x.from === al.to && x.to === al.from))), m = e && mids.get(e.from + ">" + e.to); if (m) popEdge(e, m[0], m[1]); else ctx.afterLink = null; } }));
   el.rewire = wire;
+  el.addEventListener("pointerover", (e) => { const id = e.target.closest?.("[data-id]")?.dataset.id; if (id === el.hov) return; el.hov = id; for (const p of svg.querySelectorAll(".w")) p.classList.toggle("hov", !!id && (p.dataset.a === id || p.dataset.b === id)); });
   return el;
 }

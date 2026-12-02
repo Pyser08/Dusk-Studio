@@ -83,3 +83,14 @@ export function rename(o, k, i, name) { const e = o[k.lore]?.[i]; if (!e) return
 // 인물 노드는 이름이 곧 키워드: 키워드가 비었거나 옛 이름 그대로였으면 새 이름으로 맞춘다 (직접 고친 키워드는 그대로)
 export function nameChanged(e, oldName) { if (kindOf(e) !== "person") return; const k = String(e.key ?? "").trim(); if (!k || k === oldName) e.key = plainName(e); }
 export function setEnabled(o, k, indices, on) { for (const i of indices) { const e = o[k.lore]?.[i]; if (e) e.enabled = on; } }
+
+// ---- 고르기 (Dusk 엔진 2.4.0): 여러 후보 중 n개만, 확률은 비율로 ----
+// 연쇄: 이 항목에서 나가는 연쇄 대상 중 n개만 (n이 없으면 예전처럼 대상마다 따로 굴림)
+export function setChainPick(o, k, i, n) { const e = o[k.lore]?.[i], r = e?.extentions?.da_rule; if (!r) return false; if (n >= 1) r.chainPick = { n: Math.floor(n) }; else delete r.chainPick; syncRules(o, k); return true; }
+// 소속: 켜지면 바로 아래 하위 소속 중 n개만. weights = { 하위 소속 rid: 확률 }
+export function setAffPick(o, k, i, n, weights = {}) { const a = o[k.lore]?.[i]?.extentions?.da_folder?.aff; if (!a) return false; if (n >= 1) a.pick = { n: Math.floor(n) }; else delete a.pick; a.prob = { ...(a.prob ?? {}) }; for (const [rid, w] of Object.entries(weights)) a.prob[rid] = w === "" || w == null ? "" : Number(w); syncRules(o, k); return true; }
+// 바로 아래 하위 소속 (가장 가까운 소속이 이 소속인 소속 폴더)
+export function directSubAffs(o, k, i) { const lore = o[k.lore] ?? [], fid = folderIdOf(lore[i]); return lore.filter((e) => e !== lore[i] && e.extentions?.da_folder?.aff && nearestAff(lore, e) === fid); }
+function nearestAff(lore, e) { let p = parentOf(e), n = 0; while (p && n++ < 50) { const f = lore.find((x) => folderIdOf(x) === p); if (!f) return null; if (f.extentions?.da_folder?.aff) return p; p = parentOf(f); } return null; }
+// 비율 환산 (보기용): [30, 50] → [37.5, 62.5]
+export const shares = (ws) => { const t = ws.reduce((s, w) => s + Math.max(0, Number(w) || 0), 0); return ws.map((w) => (t ? (Math.max(0, Number(w) || 0) / t) * 100 : 0)); };

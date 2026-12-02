@@ -100,3 +100,16 @@ test("외부 에이전트 수정안: 복사본에만 적용, 항목·설명, 없
   assert.throws(() => buildProposal(o, k, "bot", { changes: [{ type: "lore", op: "remove", name: "없음" }] }), /없는 로어북/);
   assert.equal(summarize(o, k, "bot").lorebook[0].name, "성당");
 });
+import { setChainPick, setAffPick, directSubAffs, shares } from "../src/ui/mapedit.js";
+test("고르기 설정: 연쇄 n개, 하위 소속 n개와 확률, 비율 환산", () => {
+  assert.deepEqual(shares([30, 50]).map((x) => +x.toFixed(1)), [37.5, 62.5]);
+  const o = { globalLore: [], customscript: [], triggerscript: [] };
+  const g = newGroup(o, k, "aff", { name: "게헨나" }), s1 = newGroup(o, k, "aff", { name: "선도부", parent: g }), s2 = newGroup(o, k, "aff", { name: "만마전", parent: g }); newGroup(o, k, "aff", { name: "더 아래", parent: s1 });
+  const gi = o.globalLore.findIndex((e) => e.extentions?.da_folder?.id === g);
+  assert.deepEqual(directSubAffs(o, k, gi).map((e) => e.comment), ["[소속] 선도부", "[소속] 만마전"], "바로 아래만");
+  const r1 = o.globalLore.find((e) => e.extentions?.da_folder?.id === s1).extentions.da_rid;
+  setAffPick(o, k, gi, 1, { [r1]: 30 }); const a = o.globalLore[gi].extentions.da_folder.aff; assert.deepEqual(a.pick, { n: 1 }); assert.equal(a.prob[r1], 30);
+  assert.ok(o.triggerscript.some((t) => t.effect?.[0]?.code?.includes('"pick"')), "Lua 엔진 데이터에 고르기가 들어감");
+  setAffPick(o, k, gi, 0); assert.equal(o.globalLore[gi].extentions.da_folder.aff.pick, undefined);
+  const p = newNode(o, k, "setting", { name: "프라나" }); assert.ok(setChainPick(o, k, p, 2)); assert.deepEqual(ruleOf(o.globalLore[p]).chainPick, { n: 2 }); setChainPick(o, k, p, 0); assert.equal(ruleOf(o.globalLore[p]).chainPick, undefined);
+});

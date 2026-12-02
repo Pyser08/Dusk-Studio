@@ -199,3 +199,9 @@ body.drawer .rb-root input,body.drawer .rb-root select,body.drawer .rb-root text
 .msg.char .body{background:var(--pane);border:1px solid var(--ln);border-radius:4px 14px 14px 14px;padding:10px 14px}.msg.user .body{border-radius:14px 4px 14px 14px}
 .msg .body img{max-width:100%}
 body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important;border:1px solid #e6e4ea;box-shadow:0 8px 30px #0000001f}
+
+/* 고르기 (Dusk 엔진 2.4.0) */
+.epop .pk{border-top:1px solid var(--ln);padding-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;margin:0}.epop .pk .ck{padding:0}
+.shares{display:flex;flex-wrap:wrap;gap:6px;width:100%}.shares span{background:var(--soft);border-radius:6px;padding:1px 8px;font-size:12px}.shares b{margin-left:6px;color:var(--ac)}
+.pickb{background:#8b5cf61f!important;color:#7c4fe0!important;border-color:#8b5cf644!important}
+.apick .rows{display:grid;gap:6px;margin:6px 0}.apick .r{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}.apick .pp input{width:70px!important}

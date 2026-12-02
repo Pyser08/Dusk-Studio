@@ -5,7 +5,7 @@ import { lint, usedLore } from "./insight.js";
 import { previewEl, hits } from "./preview.js";
 import { personaEl, pluginEl, newPersona, newPlugin } from "./works.js";
 import { summarize, readItems, buildProposal } from "./mcp.js";
-import { nameChanged, newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
+import { setChainPick, setAffPick, directSubAffs, shares, nameChanged, newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
 import { ridOf, folderIdOf, parentOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { liveTail, liveTargets } from "./live.js";
 import { changeItems, diffView, explainMessages, readExplain, readAll } from "./review.js";
@@ -176,6 +176,18 @@ async function mapAct(name, a, lay) {
   if (name === "color") { const dusk = a.keys.filter((q) => q.startsWith("f:")).map(idx).filter((i) => i >= 0 && lore()[i].extentions?.da_folder);
     const rest = a.keys.filter((q) => !(q.startsWith("f:") && lore()[idx(q)]?.extentions?.da_folder)); for (const q of rest) { lay[q] ??= {}; if (a.color) lay[q].c = a.color; else delete lay[q].c; } saveLayout();
     if (dusk.length) change("그룹 색을 바꿨어요", () => { for (const i of dusk) { if (a.color) lore()[i].extentions.da_folder.color = a.color; else delete lore()[i].extentions.da_folder.color; } }); else drawBoard(); return; }
+  if (name === "chainpick") { change(a.n ? `연쇄 중 ${a.n}개만 고르게 했어요` : "연쇄를 대상마다 따로 굴리게 했어요", () => setChainPick(o, k, ids[0], a.n)); return; }
+  if (name === "affpick") { const g = lore()[ids[0]], subs = directSubAffs(o, k, ids[0]), A = g?.extentions?.da_folder?.aff; if (!A) return;
+    if (!subs.length) return toast("바로 아래에 하위 소속이 없어요. 소속 그룹 안에 소속 그룹을 만들면 쓸 수 있어요.");
+    const st = { on: !!A.pick, n: A.pick?.n ?? 1, w: Object.fromEntries(subs.map((e) => [ridOf(e), A.prob?.[ridOf(e)] ?? ""])) }, list = h("div", { class: "apick" });
+    const paint = () => { const ws = subs.map((e) => (st.w[ridOf(e)] === "" ? A.def ?? 100 : st.w[ridOf(e)])), sh = shares(ws);
+      list.replaceChildren(h("label", { class: "ck" }, h("input", { type: "checkbox", checked: st.on, onchange: (e) => { st.on = e.target.checked; paint(); } }), "이 소속이 켜지면 하위 소속 중 몇 개만 고르기"),
+        st.on ? h("label", { class: "f" }, h("span", {}, "고를 개수"), h("input", { type: "number", min: 1, max: subs.length, value: st.n, oninput: (e) => { st.n = Math.max(1, Math.min(subs.length, +e.target.value || 1)); } })) : h("p", { class: "mu small" }, "끄면 예전처럼 하위 소속은 고르지 않고, 안의 구성원을 모두 각자 굴려요."),
+        st.on ? h("div", { class: "rows" }, subs.map((e, j) => h("div", { class: "r" }, h("b", {}, String(e.comment ?? "").replace(/^\[소속\]\s*/, "")), h("label", { class: "pp" }, h("input", { type: "number", min: 0, value: st.w[ridOf(e)] === "" ? A.def ?? 100 : st.w[ridOf(e)], oninput: (ev) => { st.w[ridOf(e)] = ev.target.value === "" ? "" : +ev.target.value; paint(); } }), "%"), h("span", { class: "mu" }, "→ 실제 " + sh[j].toFixed(sh[j] % 1 ? 1 : 0) + "%")))) : null,
+        st.on ? h("p", { class: "mu small" }, "확률은 서로의 비율로 다시 계산해요. 예: 30%와 50%면 37.5%·62.5%. 고른 하위 소속은 다시 자기 규칙대로 구성원을 데려와요.") : null);
+      const f = document.activeElement; if (f?.type === "number") requestAnimationFrame(() => f.focus()); };
+    paint(); const ok = await box(`‘${String(g.comment ?? "").replace(/^\[소속\]\s*/, "")}’ 하위 소속 고르기`, list, [["저장", true], ["취소", false]]);
+    if (ok) change(st.on ? `하위 소속 중 ${st.n}개만 고르게 했어요` : "하위 소속 고르기를 껐어요", () => setAffPick(o, k, ids[0], st.on ? st.n : 0, st.w)); return; }
   if (name === "dupmany") { change(`${ids.length}개를 복제했어요`, () => { const fresh = []; for (const e of ids.map((i) => lore()[i]).filter((e) => e && !folderIdOf(e))) { const j = duplicate(o, k, lore().indexOf(e)), src = lay[keyOf(e)], nk = keyOf(lore()[j]); if (src) lay[nk] = { ...src, x: src.x + C, y: src.y + C }; fresh.push(nk); } S.mapPick = new Set(fresh); S.mapFixed = fresh; saveLayout(); }); return; }
   if (name === "dup") { change("복제했어요", () => { const j = duplicate(o, k, ids[0]); if (j < 0) return; const src = lay[a.key]; if (src) lay[keyOf(lore()[j])] = { ...src, x: src.x + src.w + C }; saveLayout(); }); return; }
   if (name === "out") { const e = lore()[ids[0]], g = lore().find((x) => folderIdOf(x) === parentOf(e)); change("그룹에서 뺐어요", () => { setParent(o, k, ids[0], g ? parentOf(g) || null : null); delete lay[a.key]; saveLayout(); }); return; }

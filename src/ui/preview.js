@@ -19,7 +19,7 @@ export function hits(scripts, mode, text) { return (scripts ?? []).map((x, i) =>
 export async function previewEl(ctx) {
   const c = ctx.bot(), E = ctx.E;
   const tabs = h("div", { class: "seg" }, [["view", "화면", "eye"], ["flow", "흐름", "flow"], ["vars", "변수", "var"]].map(([k, t]) => h("button", { class: ctx.tab === k ? "on" : "", "aria-pressed": String(ctx.tab === k), onclick: () => ctx.setTab(k) }, t)));
-  const head = h("div", { class: "pvh" }, h("b", {}, "미리보기"), tabs, h("span", { class: "grow" }), h("button", { class: "i", title: ctx.big ? "작게" : "크게", "aria-label": ctx.big ? "작게" : "크게", onclick: ctx.setBig }, ic(ctx.big ? "min" : "max")), h("button", { class: "i", title: "닫기", "aria-label": "미리보기 닫기", onclick: ctx.close }, ic("x")));
+  const head = h("div", { class: "pvh" }, h("b", {}, "미리보기"), tabs, ctx.prop ? h("span", { class: "mk m-chg" }, "수정안 적용 시") : null, h("span", { class: "grow" }), h("button", { class: "i", title: ctx.big ? "작게" : "크게", "aria-label": ctx.big ? "작게" : "크게", onclick: ctx.setBig }, ic(ctx.big ? "min" : "max")), h("button", { class: "i", title: "닫기", "aria-label": "미리보기 닫기", onclick: ctx.close }, ic("x")));
   if (!c) return [head, h("p", { class: "mu pad" }, ctx.kind === "module" ? "모듈은 봇에 켜서 그 봇의 미리보기로 확인해요." : "봇을 고르면 보여요.")];
   const t = ctx.chat(), msgs = t?.message ?? [], last = [...msgs].reverse().find((m) => m.role === "char")?.data;
   const auto = last ?? (t?.fmIndex >= 0 ? c.alternateGreetings?.[t.fmIndex] : c.firstMessage) ?? "";

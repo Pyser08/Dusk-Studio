@@ -36,3 +36,13 @@ test("미리보기: 바뀐 부분과 걸린 정규식", () => {
   assert.deepEqual(hits(rx, "editdisplay", "글 [상태]").map((x) => x.x.comment), ["a"]);
   assert.equal(hits(rx, "editoutput", "글").length, 0);
 });
+import { liveTail, liveTargets } from "../src/ui/live.js";
+import { changeItems, lineDiff, readExplain } from "../src/ui/review.js";
+test("작업 중계·검토: 쓰는 중인 칸, 이름 찾기, 항목 나누기, 줄 차이, 설명 읽기", () => {
+  assert.deepEqual(liveTail('{"task":"lorebook","data":{"upsert":[{"entry":{"comment":"히나","content":"첫 줄\\n둘'), { key: "content", body: "첫 줄\n둘", open: true });
+  assert.deepEqual([...liveTargets('{"comment":"히나","x":"아코"}', new Set(["히나", "아코"]))], ["히나"]);
+  const items = changeItems({ changed: ["globalLore", "firstMessage"], before: { globalLore: [{ comment: "가", content: "a" }, { comment: "나", content: "b" }], firstMessage: "안녕" }, after: { globalLore: [{ comment: "가", content: "a2" }, { comment: "다", content: "c" }], firstMessage: "반가워" } });
+  assert.deepEqual(items.map((x) => [x.name, x.mark]), [["가", "chg"], ["다", "new"], ["나", "del"], ["첫 장면", "chg"]]);
+  assert.deepEqual(lineDiff("a\nb\nc", "a\nB\nc").map((o) => o.t), ["=", "-", "+", "="]);
+  const ex = readExplain('설명: {"summary":"요약","items":[{"name":"[항목: 가 · 수정]","what":"무엇","why":"왜"}]}'); assert.equal(ex.summary, "요약"); assert.equal(ex.items.get("가").what, "무엇");
+});

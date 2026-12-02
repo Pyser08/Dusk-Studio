@@ -10,6 +10,34 @@ const ps = async (k) => { const b = enc.encode(k); if (b.length <= 90) return "p
 export async function proxyFetch(url, o = {}) {
   return fetch(url, { ...o, method: o.method ?? (o.body ? "POST" : "GET") });
 }
+// 작업 중계: globalThis.__duskLive(지금까지 받은 글, 끝났나)
+const live = (t, done) => { try { globalThis.__duskLive?.(t, done); } catch (e) { console.warn(e); } };
+// again: 스트림이 글 하나 없이 끝나면(스트리밍을 안 받는 중계 서버 등) 일반 요청으로 한 번 더 받아 이어 준다
+// 스트리밍을 요청했는데 서버가 일반 JSON 응답을 통째로 준 경우: 본문만 꺼낸다 (OpenAI·Anthropic·Google 모양)
+export function bodyOfPlain(t) { if (!/^\s*\{/.test(t)) return null; try { const j = JSON.parse(t), v = j?.choices?.[0]?.message?.content ?? j?.content?.find?.((x) => x.type === "text")?.text ?? j?.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join(""); return typeof v === "string" ? v : null; } catch { return null; } }
+export function relay(r, again) {
+  const src = r?.result?.getReader ? r.result : null;
+  if (!src) {
+    // 스트림을 기대한 엔진이 일반 JSON 응답을 실패로 넘긴 경우: 그 안의 본문을 그대로 쓴다
+    if (r?.type === "fail" && typeof r.result === "string") { const plain = bodyOfPlain(r.result); if (plain != null) { live(plain, true); return { type: "success", result: plain }; } }
+    if (typeof r?.result === "string") live(r.result, true); return r;
+  }
+  // 조각은 화면에만 실시간으로 알리고, 받는 쪽(AI 제작)에는 다 받은 뒤 완성된 글 하나로 넘긴다
+  // → 서버가 스트림 대신 일반 JSON을 줬을 때도 본문으로 바꿔 넘길 수 있다
+  const rd = src.getReader(), dec = new TextDecoder(); let text = "";
+  const out = new ReadableStream({
+    async pull(ctl) {
+      for (;;) { const { value, done } = await rd.read(); if (done) break;
+        if (typeof value === "string") text += value; else if (value instanceof Uint8Array) text += dec.decode(value, { stream: true }); else if (value && typeof value["0"] === "string") text = value["0"];
+        live(text, false); }
+      const plain = bodyOfPlain(text); if (plain != null) text = plain;
+      if (!text && again) { const r2 = await again(); if (r2?.type === "fail") { live("", true); ctl.error(new Error(String(r2.result ?? "모델 요청 실패"))); return; } text = typeof r2?.result === "string" ? r2.result : typeof r2 === "string" ? r2 : ""; }
+      live(text, true); if (text) ctl.enqueue(text); ctl.close();
+    },
+    cancel(why) { live(text, true); return rd.cancel(why); }
+  });
+  return { ...r, result: out };
+}
 export function makeApi(changed) {
   const snap = (x) => E().snap(x), db = () => E().DBState.db;
   const noop = async () => {};
@@ -22,7 +50,8 @@ export function makeApi(changed) {
     getCurrentCharacterIndex: async () => E().get(E().selectedCharID), getCurrentChatIndex: async () => db().characters[E().get(E().selectedCharID)]?.chatPage ?? 0,
     getChatFromIndex: async (c, t) => snap(db().characters[c]?.chats?.[t]), setChatToIndex: async (c, t, v) => { db().characters[c].chats[t] = snap(v); changed(); },
     readImage: (p) => E().readImage(p), saveAsset: (d, id, name) => E().saveAsset(d, id ?? "", name ?? ""),
-    runLLMModel: async (o) => { const r = await E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel }, o.mode ?? "model"); return r; },
+    // AI 제작 요청은 스트리밍으로 받고, 조각이 올 때마다 화면(작업 중계)에 알린다. 받은 조각은 그대로 넘긴다.
+    runLLMModel: async (o) => { const r = await E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel, forceStreaming: true }, o.mode ?? "model"); return relay(r, () => E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel }, o.mode ?? "model")); },
     nativeFetch: proxyFetch, getColorScheme: async () => ({ scheme: { type: "dark" } }), getRuntimeInfo: async () => ({ platform: "dusk-desktop" }),
     showContainer: noop, hideContainer: noop, getRootDocument: async () => null, checkCharOrder: async () => E().checkCharOrder(), addRisuReplacer: noop, removeRisuReplacer: noop, addRisuScriptHandler: noop, removeRisuScriptHandler: noop, requestPluginPermission: async () => false,
   };

@@ -27,7 +27,7 @@ export function applyKind(e, kind) {
   const old = ruleOf(e), body = old ? null : e.content ?? "", name = plainName(e);
   let r = old ? { ...x.da_rule } : ruleFor(kind, e);
   if (old) { const rest = (r.cond ?? []).filter((c) => c.t !== "keys"); r.cond = kind === "system" ? rest : (r.cond ?? []).some((c) => c.t === "keys") ? r.cond : [{ t: "keys" }, ...rest]; if (kind === "person") r.whole = true; }
-  x.da_rule = r; x.da_kind = kind; e.alwaysActive = kind === "system";
+  x.da_rule = r; x.da_kind = kind; e.alwaysActive = kind === "system"; if (kind === "person" && !String(e.key ?? "").trim()) e.key = name;
   if (kind === "place") { x.da_place ??= { links: [] }; e.comment = PLACE_PREFIX + name; } else { delete x.da_place; e.comment = name; }
   e.content = nativeContent(old ? e.content : body, r, x.da_rid);
   return e;
@@ -79,5 +79,7 @@ export function duplicate(o, k, i) {
   c.comment = (c.comment ?? "") + " 사본"; if (c.extentions?.da_rid) { c.extentions.da_rid = newId(); if (r) c.content = nativeContent(c.content, c.extentions.da_rule, c.extentions.da_rid); }
   lore.splice(i + 1, 0, c); syncRules(o, k); return i + 1;
 }
-export function rename(o, k, i, name) { const e = o[k.lore]?.[i]; if (!e) return; const m = String(e.comment ?? "").match(/^\[(소속|장소)\]\s*/); e.comment = (m ? m[0] : "") + name; }
+export function rename(o, k, i, name) { const e = o[k.lore]?.[i]; if (!e) return; const old = plainName(e), m = String(e.comment ?? "").match(/^\[(소속|장소)\]\s*/); e.comment = (m ? m[0] : "") + name; nameChanged(e, old); }
+// 인물 노드는 이름이 곧 키워드: 키워드가 비었거나 옛 이름 그대로였으면 새 이름으로 맞춘다 (직접 고친 키워드는 그대로)
+export function nameChanged(e, oldName) { if (kindOf(e) !== "person") return; const k = String(e.key ?? "").trim(); if (!k || k === oldName) e.key = plainName(e); }
 export function setEnabled(o, k, indices, on) { for (const i of indices) { const e = o[k.lore]?.[i]; if (e) e.enabled = on; } }

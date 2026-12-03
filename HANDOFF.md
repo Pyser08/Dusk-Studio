@@ -36,6 +36,12 @@ Dusk Atelier의 스탠드얼론(Electron) 판. 봇·모듈·페르소나·플러
 - vendor Lua=JS 비교: 원본 `tests/lorelua.test.js`의 경로를 vendor로 바꿔 돌린다(wasmoon은 `../RisuBard/node_modules/wasmoon`).
 
 ## 남은 일 (사용자가 고른 순서 아님 — 다음에 물어볼 것)
+- [ ] **블럭 흐름 + 롤플레잉 엔진** — 사용자가 하기로 함, 계획만 세움: `BLOCKS-PLAN.md`(왼쪽 팔레트, 사용성 최우선, 토글 블럭). 리스 동작·세 앱 호환은 `docs/RISU-COMPAT.md`, AI 수정 범위는 `docs/AI-EDIT-GUIDE.md`, 이름 목록은 `node tools/risu-api-list.mjs` → `docs/RISU-API-LIST.md`.
+- [x] **로어북 끄기가 리스·포켓에서 안 먹음** — 고침(2026-12-04): 끈 항목은 장식 줄 끝에 `@@dont_activate`(docs/RISU-COMPAT.md 3절). 실기기 확인은 아직.
+- [x] 옆 패널 이름을 리스 그대로(활성화 키·프롬프트·언제나 활성화·배치 순서·멀티플 키·두번째 키·정규식 사용), 세부 조건은 Dusk 규칙 칸(src/ui/rulepanel.js), 리스 필드는 '리스 설정'으로.
+- [ ] **실기기로 확인할 것**(docs/RISU-COMPAT.md 6절): ① 우리 필드(`extentions.da_*`·블럭 데이터)가 봇(.charx/.png)·모듈(.risum) 내보내기/들여오기에서 세 앱 각각 살아남는지 ② 바드 Grimoire 모드에서 Dusk 규칙 항목이 어떻게 골라지는지 ③ 포켓의 '버튼 누른 채팅' 처리와 리롤이 겹칠 때 상태 ④ 세 앱 공통 시험 봇(턴 끝 +1·리롤, 출력 태그 숨김, 버튼, 토글 읽기, 상태창).
+- [ ] **조각 프롬프트 만들기** — 리스의 모든 방식(CBS·로어북·데코레이터·정규식·트리거 V1/V2·Lua·화면·토글·봇·모듈·페르소나·플러그인)을 빠짐없이. 목록·틀·붙이는 규칙·빠짐없음 검사는 `docs/PROMPT-FRAGMENTS.md`.
+- [ ] **앱 용어 알아듣기** — AI가 노드·그룹·연쇄·꾸미기·바탕·기믹·블럭·꾸러미 같은 앱 말로 한 요청을 데이터로 옮기고 앱 말로 답하게. 사전 초안 `docs/APP-TERMS.md`("확인 필요" 표시 확인, 빠진 말 검사 스크립트 만들 것).
 - [ ] Dusk Atelier 플러그인 편집기에도 기믹 설정 화면 + 키워드 없는 규칙 항목 alwaysActive 처리(원본 문서 '남은 일').
 - [ ] 페르소나용 SD 스튜디오(아틀리에 SD 스튜디오가 봇·모듈만 받음).
 - [ ] 서랍 안 아틀리에 업데이트 알림('RisuAI 설정 → 플러그인') 끄기.

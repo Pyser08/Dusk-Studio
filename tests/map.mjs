@@ -147,3 +147,23 @@ test("기믹 2 설정: 흐름 읽기, 시계·업적·엔딩·판정·피로·�
   setChain(o, k, atk, hit, { ab: 100, ba: null }); setChainDelay(o, k, atk, hit, 3); assert.equal(ruleOf(o.globalLore[atk]).chain[0].delay, 3);
   assert.equal(parseCond("x"), null);
 });
+
+test("항목 끄기: 리스·포켓도 끄도록 장식 줄 끝에 @@dont_activate, 다시 켜면 뗀다", async () => {
+  const { syncRules, syncOff } = await import("../src/ui/map.js");
+  // 리스 방식: 장식 줄을 위에서부터 읽고 뒤의 activate/dont_activate가 이긴다
+  const force = (c) => { let f = "none"; for (const l of String(c).split("\n")) { const t = l.trim(); if (!t) continue; if (!t.startsWith("@@")) break; if (t === "@@activate") f = "on"; if (t === "@@dont_activate") f = "off"; } return f; };
+  const o = { globalLore: [{ key: "가", comment: "가", content: "@@depth 2\n본문A", mode: "normal", alwaysActive: true }, L("r", "규칙", null, { cond: [] }, "", { content: "" }), { key: "다", comment: "다", content: "@@dont_activate\n본문C", mode: "normal" }], triggerscript: [] };
+  ruledView(o.globalLore[1]).content = "본문R"; assert.equal(force(o.globalLore[1].content), "on");
+  for (const e of o.globalLore) e.enabled = false;
+  syncRules(o, k);
+  const [a, r, c] = o.globalLore;
+  assert.equal(a.content, "@@depth 2\n@@dont_activate\n본문A"); assert.equal(a.extentions.da_off, true);
+  assert.equal(force(r.content), "off", "Dusk 규칙 항목은 @@activate 뒤에 붙어야 꺼진다"); assert.equal(ruledView(r).content, "본문R");
+  assert.equal(c.extentions.da_off, "kept"); assert.equal(ruledView(a).content, "@@depth 2\n본문A", "편집 칸에는 안 보임");
+  ruledView(r).content = "고친 본문"; assert.equal(force(r.content), "off", "꺼진 채 고쳐도 유지"); ruledView(a).content = "@@depth 2\n고친A"; assert.equal(force(a.content), "off");
+  assert.equal(syncOff(o.globalLore), 0, "두 번 해도 그대로");
+  for (const e of o.globalLore) e.enabled = true;
+  syncRules(o, k);
+  assert.equal(a.content, "@@depth 2\n고친A"); assert.equal(force(r.content), "on"); assert.equal(c.content, "@@dont_activate\n본문C", "작성자가 쓴 것은 남김");
+  assert.ok(!a.extentions.da_off && !c.extentions.da_off);
+});

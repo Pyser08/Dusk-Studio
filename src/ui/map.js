@@ -20,11 +20,11 @@ export function ensureRule(e) {
   if (!ruleOf(e)) { const rule = { ...defaultRule(), scan: Math.max(1, Number(e.scanDepth) || 4) }; x.da_rule = rule; e.content = nativeContent(e.content ?? "", rule, x.da_rid); }
   return x.da_rid;
 }
-// 편집 칸에서는 본문만 보여 주고, 고치면 다시 감싼다. '항상 전하기'는 규칙의 조건을 비우는 것(빈 조건 = 매 턴 켜짐)
+// 편집 칸에서는 본문만 보여 주고, 고치면 다시 감싼다. '언제나 활성화'는 규칙의 조건을 비우는 것(빈 조건 = 매 턴 켜짐)
 export function ruledView(e) {
   return {
-    get content() { return ruleOf(e) ? bodyOf(e.content) : e.content ?? ""; },
-    set content(v) { const r = ruleOf(e); e.content = r ? nativeContent(v, r, ridOf(e)) : v; },
+    get content() { return ruleOf(e) ? bodyOf(e.content) : e.extentions?.da_off === true ? unOff(e.content) : e.content ?? ""; },
+    set content(v) { const r = ruleOf(e); e.content = r ? nativeContent(v, r, ridOf(e)) : v; if (e.enabled === false) syncOff([e]); },
     get alwaysActive() { const r = ruleOf(e); return r ? !(r.cond ?? []).some((c) => c.t === "keys") : !!e.alwaysActive; },
     set alwaysActive(v) { e.alwaysActive = !!v; const r = e.extentions?.da_rule; if (!r) return; const rest = (r.cond ?? []).filter((c) => c.t !== "keys"); r.cond = v ? rest : [{ t: "keys" }, ...rest]; }
   };
@@ -33,7 +33,33 @@ export function ruledView(e) {
 // 리스는 키워드가 비고 '항상 켜짐'도 아닌 항목을 아예 살펴보지 않아서(@@activate가 안 먹는다) 키워드 없는 Dusk 항목(덱 카드·조건만 있는 항목)이 안 들어갔다.
 // 규칙이 켜진 항목은 키워드가 비면 리스용 '항상 켜짐'을 붙인다. 실제로 글이 들어갈지는 Dusk 조건 변수(@@activate + {{#if da_…}})가 정하므로 동작은 같다.
 export function riskReach(lore) { let n = 0; for (const e of lore ?? []) { if (folderIdOf(e) || e.enabled === false) continue; const r = ruleOf(e); if (r && r.on !== false && !String(e.key ?? "").trim() && !e.alwaysActive) { e.alwaysActive = true; n++; } } return n; }
-export function syncRules(o, k) { const fixed = riskReach(o[k.lore]); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
+// ---- 항목 끄기 ----
+// 로어북 enabled:false는 리스바드에만 있는 필드라 리스·포켓리스에서는 꺼 둔 항목이 그대로 켜졌다.
+// 세 앱 모두 장식 줄 @@dont_activate를 읽고, 이것이 '항상 켜짐'·키워드보다 이긴다. 단 장식 줄은 위에서부터 읽어 뒤의 것이 이기므로
+// @@activate(Dusk 규칙 항목 머리)보다 뒤, 곧 장식 줄 묶음의 맨 끝에 둔다. enabled:false도 그대로 둔다(바드·앱 화면용).
+// extentions.da_off: true = 우리가 붙임(다시 켜면 뗌), "kept" = 작성자가 원래 써 둔 것(다시 켜도 남김).
+const OFF = "@@dont_activate", DECO = /^@@@?[a-z_]+(?:\s.*)?$/;
+const headLen = (lines) => { let i = 0; while (i < lines.length && (!lines[i].trim() || DECO.test(lines[i].trim()))) i++; return i; };
+const hasOff = (c) => { const l = String(c ?? "").split("\n"); return l.slice(0, headLen(l)).some((x) => x.trim() === OFF); };
+function unOff(c) { const l = String(c ?? "").split("\n"), n = headLen(l); return [...l.slice(0, n).filter((x) => x.trim() !== OFF), ...l.slice(n)].join("\n"); }
+function withOff(c) { const l = String(unOff(c)).split("\n"), n = headLen(l); let m = n; while (m > 0 && !l[m - 1].trim()) m--; return [...l.slice(0, m), OFF, ...l.slice(m)].join("\n"); }
+export function syncOff(lore) {
+  let n = 0;
+  for (const e of lore ?? []) {
+    if (!e || folderIdOf(e)) continue;
+    const mark = e.extentions?.da_off;
+    if (e.enabled === false) {
+      const c = withOff(e.content);
+      if (!mark) (e.extentions ??= {}).da_off = hasOff(e.content) ? "kept" : true;
+      if (c !== e.content || !mark) { e.content = c; n++; }
+    } else if (mark) {
+      if (mark === true) e.content = unOff(e.content);
+      delete e.extentions.da_off; n++;
+    }
+  }
+  return n;
+}
+export function syncRules(o, k) { const fixed = riskReach(o[k.lore]) + syncOff(o[k.lore]); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
 export const chainOf = (a, b) => (ruleOf(a)?.chain ?? []).find((c) => c.rid === ridOf(b)) ?? null;
 // dir: { ab: 확률|null, ba: 확률|null } — null이면 그 방향을 없앤다
 export function setChain(o, k, ai, bi, dir) {

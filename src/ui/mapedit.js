@@ -3,7 +3,7 @@
 // 새로 정한 것: 노드 종류 extentions.da_kind, 그룹 종류 da_folder.kind
 import { defaultRule, defaultAff, nativeContent, ruleOf, ridOf, folderIdOf, parentOf, AFF_PREFIX, PLACE_PREFIX } from "../../vendor/atelier/src/engine/lorerules.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
-import { setParent, syncRules, ruledView } from "./map.js";
+import { setParent, syncRules, ruledView, syncOff } from "./map.js";
 
 export const NODE_KINDS = { person: ["인물", "이름이 나오면 켜져요 (이름 경계: '마리'가 '히마리'에 안 걸림)"], setting: ["설정", "키워드가 나오면 켜져요"], place: ["장소", "장소 항목 (그 장소가 켜지면 연결된 소속도)"], system: ["시스템", "항상 켜져요 (규칙·지시문)"] };
 export const GROUP_KINDS = { group: ["그룹", "묶어 두기만 해요"], aff: ["소속 그룹", "구성원 중 하나가 나오면 소속 정보도 켜져요"], setting: ["설정 그룹", "세계관·설정 모음"], system: ["시스템 그룹", "규칙·지시문 모음"] };
@@ -82,7 +82,7 @@ export function duplicate(o, k, i) {
 export function rename(o, k, i, name) { const e = o[k.lore]?.[i]; if (!e) return; const old = plainName(e), m = String(e.comment ?? "").match(/^\[(소속|장소)\]\s*/); e.comment = (m ? m[0] : "") + name; nameChanged(e, old); }
 // 인물 노드는 이름이 곧 키워드: 키워드가 비었거나 옛 이름 그대로였으면 새 이름으로 맞춘다 (직접 고친 키워드는 그대로)
 export function nameChanged(e, oldName) { if (kindOf(e) !== "person") return; const k = String(e.key ?? "").trim(); if (!k || k === oldName) e.key = plainName(e); }
-export function setEnabled(o, k, indices, on) { for (const i of indices) { const e = o[k.lore]?.[i]; if (e) e.enabled = on; } }
+export function setEnabled(o, k, indices, on) { for (const i of indices) { const e = o[k.lore]?.[i]; if (e) e.enabled = on; } syncOff(o[k.lore]); }
 
 // ---- 고르기 (Dusk 엔진 2.4.0): 여러 후보 중 n개만, 확률은 비율로 ----
 // 연쇄: 이 항목에서 나가는 연쇄 대상 중 n개만 (n이 없으면 예전처럼 대상마다 따로 굴림)

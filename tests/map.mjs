@@ -113,3 +113,15 @@ test("고르기 설정: 연쇄 n개, 하위 소속 n개와 확률, 비율 환산
   setAffPick(o, k, gi, 0); assert.equal(o.globalLore[gi].extentions.da_folder.aff.pick, undefined);
   const p = newNode(o, k, "setting", { name: "프라나" }); assert.ok(setChainPick(o, k, p, 2)); assert.deepEqual(ruleOf(o.globalLore[p]).chainPick, { n: 2 }); setChainPick(o, k, p, 0); assert.equal(ruleOf(o.globalLore[p]).chainPick, undefined);
 });
+import { setProb, newGauge, setDeck, directMembers } from "../src/ui/mapedit.js";
+test("기믹 설정: 확률(숫자·수식), 게이지, 이벤트 덱", () => {
+  const o = { globalLore: [], customscript: [], triggerscript: [], defaultVariables: "" };
+  const a = newNode(o, k, "setting", { name: "고백" }); setProb(o, k, a, "aff_히나 / 3"); assert.equal(ruleOf(o.globalLore[a]).prob, "aff_히나 / 3"); setProb(o, k, a, "30"); assert.equal(ruleOf(o.globalLore[a]).prob, 30);
+  const g = newGauge(o, k, { name: "배고픔", step: 5, every: 2, min: "0", max: "100", start: "20" });
+  assert.deepEqual(ruleOf(o.globalLore[g]).set, [{ name: "배고픔", op: "+", val: "5", every: "2", min: "0", max: "100" }]); assert.deepEqual(ruleOf(o.globalLore[g]).cond, []); assert.match(o.defaultVariables, /^배고픔=20$/m);
+  const fid = newGroup(o, k, "group", { name: "날씨" }); for (const n of ["맑음", "비"]) newNode(o, k, "setting", { name: n, parent: fid });
+  const gi = o.globalLore.findIndex((e) => e.extentions?.da_folder?.id === fid); assert.equal(directMembers(o, k, gi).length, 2);
+  setDeck(o, k, gi, { every: 3, n: 1, prob: {} }); assert.deepEqual(o.globalLore[gi].extentions.da_folder.deck, { every: 3, n: 1, prob: {} });
+  assert.ok(o.triggerscript.some((t) => t.effect?.[0]?.code?.includes('"deck"')), "Lua 데이터에 덱");
+  setDeck(o, k, gi, null); assert.equal(o.globalLore[gi].extentions.da_folder.deck, undefined);
+});

@@ -103,3 +103,20 @@ export function setAffMode(o, k, i, mode) {
   if (Object.keys(a).length) x.da_aff = a; else Reflect.deleteProperty(x, "da_aff");
   syncRules(o, k); return true;
 }
+
+// ---- 기믹 (Dusk 엔진 2.4.0) ----
+// 확률: 숫자 또는 수식("aff_히나 / 3"). 빈 값이면 100
+export function setProb(o, k, i, p) { const r = o[k.lore]?.[i]?.extentions?.da_rule; if (!r) return false; const t = String(p ?? "").trim(); r.prob = t === "" ? 100 : isNaN(Number(t)) ? t : Number(t); syncRules(o, k); return true; }
+// 게이지: 늘 켜지는 빈 시스템 노드 + 변수 규칙(매 N턴마다 ±값, 최소·최대). 시작값은 처음 변수에
+export function newGauge(o, k, { name, step = 1, every = 1, min = "", max = "", start = "" } = {}, parent = null) {
+  const v = String(name ?? "").trim(); if (!v) throw new Error("변수 이름이 필요해요");
+  const i = newNode(o, k, "system", { parent, name: "게이지: " + v }), e = o[k.lore][i], r = e.extentions.da_rule, n = Number(step) || 0;
+  r.set = [{ name: v, op: n < 0 ? "-" : "+", val: String(Math.abs(n)), ...(Number(every) > 1 ? { every: String(Math.floor(every)) } : {}), ...(min !== "" ? { min: String(min) } : {}), ...(max !== "" ? { max: String(max) } : {}) }];
+  e.extentions.da_gauge = 1;
+  if (start !== "" && k.lore === "globalLore" && !new RegExp("^\\s*" + v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*=", "m").test(o.defaultVariables ?? "")) o.defaultVariables = (o.defaultVariables ? o.defaultVariables.replace(/\n?$/, "\n") : "") + `${v}=${start}`;
+  syncRules(o, k); return i;
+}
+// 이벤트 덱: Dusk 폴더에 deck { every, n, prob }. null이면 끔
+export function setDeck(o, k, i, deck) { const f = o[k.lore]?.[i]?.extentions?.da_folder; if (!f) return false; if (deck) f.deck = { every: Math.max(1, Math.floor(deck.every) || 1), n: Math.max(1, Math.floor(deck.n) || 1), prob: { ...(deck.prob ?? {}) } }; else Reflect.deleteProperty(f, "deck"); syncRules(o, k); return true; }
+// 폴더 바로 안의 항목(하위 폴더 제외)
+export function directMembers(o, k, i) { const lore = o[k.lore] ?? [], fid = folderIdOf(lore[i]); return lore.filter((e) => !folderIdOf(e) && parentOf(e) === fid); }

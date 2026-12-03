@@ -1,0 +1,46 @@
+# HandOff — 다음 세션용 (2026-12-04 기준)
+
+새 세션은 이 문서 → `README.md` → 필요한 소스만 읽는다. 사용자는 한국어로 짧게 지시한다. 답도 한국어로, 실물 결과 위주로.
+
+## 이 앱은
+Dusk Atelier의 스탠드얼론(Electron) 판. 봇·모듈·페르소나·플러그인을 만들고, RisuBard 엔진으로 바로 시험한다.
+봇빌더(magarindev-ctrl/BotBuilder)는 원작자에게서 위임받았다 — GPL 신경 안 씀, 라이선스는 Dusk와 같게(사용자 결정).
+
+## 지금까지 된 것 (git log 18개 커밋, 원격 없음·푸시 안 함)
+- **홈**: 황혼 빛 머리, AI 연결 상태, 봇/모듈 만들기 입력, 내 작품(봇·모듈·페르소나·플러그인 거르기·찾기).
+- **지도 보기(기본)** `src/ui/map.js` · 편집 함수 `src/ui/mapedit.js`(순수):
+  - 폴더(그룹) 상자·노드, 자유 배치(22px 격자, 크기 조절, 겹침 자동 풀기, 위치는 앱 저장소 `layout:<종류>:<id>`), 자동 정렬.
+  - 우클릭 메뉴로 노드(인물·설정·장소·시스템)·그룹(그룹·소속·설정·시스템) 만들기, 고르기 상자(보라), ⌘·Ctrl·Shift 다중 선택, ⌘G 묶기, 색(그룹 색 상속), 종류 바꾸기.
+  - 연쇄 잇기(위쪽 점 끌기) + 선 가운데 옵션(한쪽·쌍방·확률·예약 N턴·고르기).
+  - 기믹 설정: 하위 소속 고르기, 연쇄 고르기, 인물 호감도(♡ 표시), 수식 확률, 게이지, 이벤트 덱, 판정, 반복 피로도, 시간대, 상태 흐름, 시계, 장소 이동(이어진 장소), 단계적 공개, 업적·엔딩.
+  - Dusk 규칙 항목이 기본. 저장할 때 `syncRules`가 Dusk 로어북 엔진(Lua 트리거)을 넣고, 키워드 없는 규칙 항목엔 alwaysActive를 붙인다(리스가 안 살펴보는 문제).
+- **카드 보기**(예전 작업판), **옆 패널 편집**(규칙 항목은 본문만 보이게 `ruledView`).
+- **미리보기 창**(오른쪽 아래) `src/ui/preview.js`: 화면(HTML·CSS, .chattext)·흐름(정규식 단계)·변수.
+- **시험 창**: 리스처럼(배경 HTML, 아바타, 첫 메시지 ‹ ›, 버튼 Lua). `sendChat` 뒤 `endGeneration`(빠뜨리면 두 번째부터 막힘 — 고침).
+- **AI 제작 중계·검토** `src/ui/live.js`·`review.js`: 스트리밍 표시, 항목별 줄 diff, 보조 모델로 변경 설명, 바로 적용.
+- **외부 에이전트(MCP)** `src/mcp/*`: 127.0.0.1·토큰, Claude Code(HTTP)·Claude 앱/Codex(stdio 중계 bridge.cjs). 수정안만, 적용은 사용자.
+- **페르소나**(아틀리에 페르소나 빌더 양식)·**플러그인**(아틀리에 템플릿·검사·내려받기) `src/ui/works.js`.
+- **SD 스튜디오 서랍**: 오른쪽 물방울, 화면 3/4·크기 조절, 하얀 테마. 페르소나는 아직 안내만.
+
+## vendor 규칙
+- `vendor/risubard`는 고치지 않는다(엔진 진입점 `src/engine/entry.ts`에서 필요한 함수만 내보냄).
+- `vendor/atelier`는 `atelier.commit`(3041e06) **+ 아래 Dusk-Atelier 커밋들의 엔진 변경을 patch로 옮긴 상태**다. 통째로 덮지 말 것(원본이 앞서 있음).
+  - 3a77a0ed(고르기) · 2ff4b03(호감도) · 6166ce5(수식 확률·게이지·덱) · 8674bc8(기믹 9) — engine/lorerules.js, engine/lorelua.js, engine/affwords.js, data/lorerules.js
+  - 원본 문서: `../Dusk-Atelier/HandOff/LORE-RULES-2.4.0.md`(데이터 규약·JS=Lua 규칙)
+- 엔진 기능은 **원본 Dusk-Atelier에서 먼저**(JS+Lua+비교 시험) 만들고 여기로 patch → 지도 UI. 원본 브랜치는 feat/2.4.0-newUI와 dev-0.4.0 둘 다에 넣어 왔다(cherry-pick -x).
+
+## 실행·시험
+    npm run build && npm start
+    npm test                      # 단위(tests/map.mjs 등) + 엔진 + 앱 e2e(카드 보기 흐름)
+- e2e는 가짜 모델 서버. 실제 앱 동작은 playwright `_electron`으로 띄워 확인해 왔다(스크립트 예: 세션 scratchpad의 gimt.mjs·g9.mjs — 남아 있지 않을 수 있음).
+- vendor Lua=JS 비교: 원본 `tests/lorelua.test.js`의 경로를 vendor로 바꿔 돌린다(wasmoon은 `../RisuBard/node_modules/wasmoon`).
+
+## 남은 일 (사용자가 고른 순서 아님 — 다음에 물어볼 것)
+- [ ] Dusk Atelier 플러그인 편집기에도 기믹 설정 화면 + 키워드 없는 규칙 항목 alwaysActive 처리(원본 문서 '남은 일').
+- [ ] 페르소나용 SD 스튜디오(아틀리에 SD 스튜디오가 봇·모듈만 받음).
+- [ ] 서랍 안 아틀리에 업데이트 알림('RisuAI 설정 → 플러그인') 끄기.
+- [ ] 페르소나 AI 만들기(아틀리에 초안→검토→다듬기).
+- [ ] 봇빌더 v1.2.6 응답 형식 이식(블록·살리기·분할·캐시) — 변경 설명을 본 응답에 합쳐 호출 하나로.
+- [ ] 노드 위치를 카드에 같이 저장할지(지금은 앱 저장소만).
+- [ ] MCP 연결 문구의 bridge 경로는 개발 폴더 기준 — 설치판으로 묶을 때 바꿔야 함.
+- [ ] 공개 배포 전 라이선스: RisuBard(GPL-3.0)가 앱에 들어감.

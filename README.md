@@ -2,9 +2,11 @@
 
 봇·모듈을 만들고 리스와 같은 엔진으로 바로 시험하는 앱이에요. 리스 서버와 화면은 들어 있지 않아요.
 
+> **다음 세션은 `HANDOFF.md`부터** — 지금 상태·vendor 규칙·남은 일.
+
 - `vendor/risubard` — RisuBard 엔진 원본(`risubard.commit`). **고치지 않아요.** `build-engine.mjs`가 화면 없이 묶고 저장소(`src/engine/storage.ts`)만 바꿔 끼워요.
-- `vendor/atelier` — Dusk Atelier v2.2.44(`atelier.commit`). AI 제작 컨트롤러와 SDStudio를 써요.
-- `src/ui` — 화면(홈 → 카드 작업판 → 카드 크게 열기, 아래 AI 입력줄, 오른쪽 시험). `insight.js`는 점검·쓰인 설정(순수 함수) · `src/main.cjs` — 저장, 요청 대신 보내기, 키 암호화
+- `vendor/atelier` — Dusk Atelier v2.2.44(`atelier.commit`) + 로어북 엔진 2.4.0 변경을 patch로 옮긴 것(목록은 `HANDOFF.md`). AI 제작 컨트롤러·SDStudio·Dusk 규칙 엔진을 써요.
+- `src/ui` — 화면(홈 → 지도/카드 작업판 → 옆 패널·시트, 아래 AI 입력줄, 오른쪽 시험, 오른쪽 아래 미리보기). `map.js` 지도·`mapedit.js` 편집(순수)·`preview.js`·`live.js`·`review.js`·`mcp.js`·`works.js`(페르소나·플러그인). `src/mcp` 외부 에이전트 서버. `insight.js`는 점검·쓰인 설정(순수 함수) · `src/main.cjs` — 저장, 요청 대신 보내기, 키 암호화
 - 리스바드 전용 장기기억은 원본 스위치로 꺼 뒀어요.
 
 ## 실행 (Node 22.12 이상)

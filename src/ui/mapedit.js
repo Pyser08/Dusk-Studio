@@ -3,7 +3,7 @@
 // 새로 정한 것: 노드 종류 extentions.da_kind, 그룹 종류 da_folder.kind
 import { defaultRule, defaultAff, nativeContent, ruleOf, ridOf, folderIdOf, parentOf, AFF_PREFIX, PLACE_PREFIX } from "../../vendor/atelier/src/engine/lorerules.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
-import { setParent, syncRules } from "./map.js";
+import { setParent, syncRules, ruledView } from "./map.js";
 
 export const NODE_KINDS = { person: ["인물", "이름이 나오면 켜져요 (이름 경계: '마리'가 '히마리'에 안 걸림)"], setting: ["설정", "키워드가 나오면 켜져요"], place: ["장소", "장소 항목 (그 장소가 켜지면 연결된 소속도)"], system: ["시스템", "항상 켜져요 (규칙·지시문)"] };
 export const GROUP_KINDS = { group: ["그룹", "묶어 두기만 해요"], aff: ["소속 그룹", "구성원 중 하나가 나오면 소속 정보도 켜져요"], setting: ["설정 그룹", "세계관·설정 모음"], system: ["시스템 그룹", "규칙·지시문 모음"] };
@@ -120,3 +120,56 @@ export function newGauge(o, k, { name, step = 1, every = 1, min = "", max = "", 
 export function setDeck(o, k, i, deck) { const f = o[k.lore]?.[i]?.extentions?.da_folder; if (!f) return false; if (deck) f.deck = { every: Math.max(1, Math.floor(deck.every) || 1), n: Math.max(1, Math.floor(deck.n) || 1), prob: { ...(deck.prob ?? {}) } }; else Reflect.deleteProperty(f, "deck"); syncRules(o, k); return true; }
 // 폴더 바로 안의 항목(하위 폴더 제외)
 export function directMembers(o, k, i) { const lore = o[k.lore] ?? [], fid = folderIdOf(lore[i]); return lore.filter((e) => !folderIdOf(e) && parentOf(e) === fid); }
+
+// ---- 기믹 2 (Dusk 엔진 2.4.0) ----
+// "aff_히나 >= 50" → { name, op, val }
+export function parseCond(t) { const m = /^\s*(\S+?)\s*(>=|<=|!=|=|>|<)\s*(.+?)\s*$/.exec(String(t ?? "")); return m ? { name: m[1], op: m[2], val: m[3] } : null; }
+export const condText = (c) => (c?.name ? `${c.name} ${c.op || "="} ${c.val ?? ""}` : "");
+const ruleOfIdx = (o, k, i) => o[k.lore]?.[i]?.extentions?.da_rule;
+// 예약 연쇄: a → b 연쇄에 delay(턴). 0이면 바로
+export function setChainDelay(o, k, ai, bi, delay) { const a = o[k.lore]?.[ai], b = o[k.lore]?.[bi], r = a?.extentions?.da_rule, rid = b?.extentions?.da_rid; const c = r?.chain?.find((x) => x.rid === rid); if (!c) return false; const n = Math.floor(Number(delay)); if (n >= 1) c.delay = n; else Reflect.deleteProperty(c, "delay"); syncRules(o, k); return true; }
+// 반복 피로도: { per, window } 또는 null
+export function setFatigue(o, k, i, fg) { const r = ruleOfIdx(o, k, i); if (!r) return false; if (fg && Number(fg.per) > 0 && Number(fg.window) >= 1) r.fatigue = { per: Number(fg.per), window: Math.floor(Number(fg.window)) }; else Reflect.deleteProperty(r, "fatigue"); syncRules(o, k); return true; }
+// 판정: { roll, dc, var, ok:[이름], fail:[이름] } — 이름을 rid로 바꿔 넣는다. 이름이 없으면 null(없는 이름은 오류)
+export function setCheck(o, k, i, ck) {
+  const r = ruleOfIdx(o, k, i); if (!r) return false; if (!ck) { Reflect.deleteProperty(r, "check"); syncRules(o, k); return true; }
+  const lore = o[k.lore], byName = (n) => { const e = lore.find((x) => !folderIdOf(x) && plainName(x) === n.trim()); if (!e) throw new Error(`없는 노드: ${n}`); return e.extentions?.da_rid; };
+  const ids = (list) => (list ?? []).map(String).map((x) => x.trim()).filter(Boolean).map(byName).filter(Boolean);
+  r.check = { roll: String(ck.roll || "rand(1, 20)"), dc: String(ck.dc ?? "10"), var: String(ck.var || "판정"), ok: ids(ck.ok), fail: ids(ck.fail) }; syncRules(o, k); return true;
+}
+// 시간대: 이 시간대에만 (다른 조건과 함께). null이면 뺌
+export function setTimeWindow(o, k, i, tw) { const r = ruleOfIdx(o, k, i); if (!r) return false; r.cond = (r.cond ?? []).filter((c) => c.t !== "time"); if (tw?.from && tw?.to) r.cond.push({ t: "time", var: tw.var || "시간", from: tw.from, to: tw.to }); syncRules(o, k); return true; }
+// 상태 흐름: 줄마다 "맑음 -> 흐림 30" · "낯섦 -> 친구 if aff_히나 >= 50" · "A -> B"(100)
+export function parseFlow(text) {
+  const out = []; for (const line of String(text ?? "").split("\n")) { const t = line.trim(); if (!t || t.startsWith("#")) continue;
+    const m = /^(.+?)\s*(?:->|→)\s*(.+?)(?:\s+(\d+(?:\.\d+)?)\s*%?)?(?:\s+(?:if|조건)\s+(.+))?$/.exec(t); if (!m) throw new Error(`읽을 수 없는 줄: ${t}`);
+    const tr = { from: m[1].trim(), to: m[2].trim() }; if (m[3] !== void 0) tr.prob = Number(m[3]); if (m[4]) { const c = parseCond(m[4]); if (!c) throw new Error(`조건을 읽을 수 없어요: ${m[4]}`); tr.when = c; } out.push(tr); }
+  return out;
+}
+export const flowText = (trans) => (trans ?? []).map((t) => `${t.from} -> ${t.to}${t.prob !== void 0 ? " " + t.prob : ""}${t.when ? " if " + condText(t.when) : ""}`).join("\n");
+const sysNode = (o, k, name, parent, extra) => { const i = newNode(o, k, "system", { parent, name }), e = o[k.lore][i]; Object.assign(e.extentions.da_rule, extra); e.extentions.da_gimmick = Object.keys(extra)[0]; syncRules(o, k); return i; };
+export function newFlow(o, k, { var: v, start, every = 1, trans = [] }, parent = null) { const n = String(v ?? "").trim(); if (!n) throw new Error("변수 이름이 필요해요"); return sysNode(o, k, "흐름: " + n, parent, { flow: { var: n, start: String(start ?? ""), every: Math.max(1, Math.floor(Number(every) || 1)), trans } }); }
+export function newClock(o, k, { var: v = "시간", step = 30, start = "08:00" }, parent = null) { return sysNode(o, k, "시계: " + (String(v).trim() || "시간"), parent, { clock: { var: String(v).trim() || "시간", step: Number(step) || 0, start: String(start || "08:00") } }); }
+// 업적: 조건(키워드 또는 변수 조건)이 처음 맞으면 ach_이름 = 1, 업적수 +1 (한 번만). 엔딩: 엔딩 = 이름
+function goalNode(o, k, { name, keys = "", cond = "" }, parent, sets, label) {
+  const n = String(name ?? "").trim(); if (!n) throw new Error("이름이 필요해요");
+  const i = newNode(o, k, "system", { parent, name: label + n }), e = o[k.lore][i], r = e.extentions.da_rule;
+  e.key = String(keys ?? "").trim(); const c = cond ? parseCond(cond) : null; if (cond && !c) throw new Error(`조건을 읽을 수 없어요: ${cond}`);
+  r.cond = [...(e.key ? [{ t: "keys" }] : []), ...(c ? [{ t: "var", name: c.name, op: c.op, val: c.val }] : [])]; e.alwaysActive = !e.key; r.once = "chat"; r.set = sets(n);
+  e.extentions.da_gimmick = label.startsWith("업적") ? "achieve" : "ending"; ruledView(e).content = label.startsWith("업적") ? `[업적 달성: ${n}]` : `[엔딩: ${n}] 이 장면으로 이야기를 마무리한다.`;
+  syncRules(o, k); return i;
+}
+export const newAchievement = (o, k, opt, parent = null) => goalNode(o, k, opt, parent, (n) => [{ name: "ach_" + n.replace(/\s+/g, "_"), op: "=", val: "1" }, { name: "업적수", op: "+", val: "1" }], "업적: ");
+export const newEnding = (o, k, opt, parent = null) => goalNode(o, k, opt, parent, (n) => [{ name: "엔딩", op: "=", val: n }], "엔딩: ");
+// 장소 이동: 이어진 장소(양쪽 모두에 적는다)
+export function setPlaceLinks(o, k, i, rids) {
+  const lore = o[k.lore], e = lore[i]; if (!e) return false; const me = (e.extentions ??= {}).da_rid ||= newId(); const want = new Set(rids.filter((r) => r && r !== me));
+  e.extentions.da_place = { links: [], ...(e.extentions.da_place ?? {}), adj: [...want] };
+  for (const x of lore) { const p = x.extentions?.da_place, rid = x.extentions?.da_rid; if (!p || !rid || x === e) continue; const adj = new Set(p.adj ?? []); if (want.has(rid)) adj.add(me); else adj.delete(me); if (adj.size || p.adj) p.adj = [...adj]; }
+  syncRules(o, k); return true;
+}
+export const placeNodes = (o, k) => (o[k.lore] ?? []).map((e, i) => ({ e, i })).filter(({ e }) => e.extentions?.da_place && !folderIdOf(e));
+// 단계적 공개: 기본 글 + 변수가 기준 이상일 때만 보이는 단계 글 (리스 CBS라 플러그인 없이도 동작)
+export function buildReveal(base, v, tiers) { const vv = String(v ?? "").trim(); return [String(base ?? "").trim(), ...tiers.filter((t) => String(t.text ?? "").trim()).map((t) => `{{#if {{greater_equal::{{getvar::${vv}}}::${Number(t.min) || 0}}}}}\n${String(t.text).trim()}\n{{/if}}`)].filter(Boolean).join("\n"); }
+export function readReveal(body) { const re = /\{\{#if \{\{greater_equal::\{\{getvar::([^}]+)\}\}::(-?\d+(?:\.\d+)?)\}\}\}\}\n([\s\S]*?)\n\{\{\/if\}\}/g, tiers = []; let v = "", m; while ((m = re.exec(body))) { v = m[1]; tiers.push({ min: Number(m[2]), text: m[3] }); } return { base: String(body ?? "").replace(re, "").trim(), var: v, tiers }; }
+export function setReveal(o, k, i, v, base, tiers) { const e = o[k.lore]?.[i]; if (!e) return false; ruledView(e).content = buildReveal(base, v, tiers); syncRules(o, k); return true; }

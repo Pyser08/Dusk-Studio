@@ -125,3 +125,25 @@ test("기믹 설정: 확률(숫자·수식), 게이지, 이벤트 덱", () => {
   assert.ok(o.triggerscript.some((t) => t.effect?.[0]?.code?.includes('"deck"')), "Lua 데이터에 덱");
   setDeck(o, k, gi, null); assert.equal(o.globalLore[gi].extentions.da_folder.deck, undefined);
 });
+import { parseFlow, flowText, newFlow, newClock, newAchievement, newEnding, setCheck, setFatigue, setTimeWindow, setPlaceLinks, buildReveal, readReveal, setChainDelay, parseCond } from "../src/ui/mapedit.js";
+test("기믹 2 설정: 흐름 읽기, 시계·업적·엔딩·판정·피로·시간대·장소·단계 공개·예약", () => {
+  assert.deepEqual(parseFlow("맑음 -> 흐림 30\n# 주석\n낯섦 → 친구 if aff_히나 >= 50\nA -> B"), [{ from: "맑음", to: "흐림", prob: 30 }, { from: "낯섦", to: "친구", when: { name: "aff_히나", op: ">=", val: "50" } }, { from: "A", to: "B" }]);
+  assert.equal(flowText(parseFlow("a -> b 20 if x = 1")), "a -> b 20 if x = 1"); assert.throws(() => parseFlow("엉망"), /읽을 수 없는 줄/);
+  const o = { globalLore: [], customscript: [], triggerscript: [] };
+  const f = newFlow(o, k, { var: "날씨", start: "맑음", trans: parseFlow("맑음 -> 비 30") }); assert.equal(ruleOf(o.globalLore[f]).flow.var, "날씨"); assert.deepEqual(ruleOf(o.globalLore[f]).cond, []);
+  const c = newClock(o, k, { step: 60, start: "07:00" }); assert.deepEqual(ruleOf(o.globalLore[c]).clock, { var: "시간", step: 60, start: "07:00" });
+  const a = newAchievement(o, k, { name: "첫 만남", keys: "히나", cond: "aff_히나 >= 10" }); const ar = ruleOf(o.globalLore[a]);
+  assert.equal(ar.once, "chat"); assert.deepEqual(ar.cond, [{ t: "keys" }, { t: "var", name: "aff_히나", op: ">=", val: "10" }]); assert.deepEqual(ar.set[0], { name: "ach_첫_만남", op: "=", val: "1" });
+  const en = newEnding(o, k, { name: "해피", cond: "aff_히나 >= 200" }); assert.deepEqual(ruleOf(o.globalLore[en]).set, [{ name: "엔딩", op: "=", val: "해피" }]); assert.equal(o.globalLore[en].alwaysActive, true, "키워드 없으면 리스에 닿게");
+  const hit = newNode(o, k, "setting", { name: "명중" }), atk = newNode(o, k, "setting", { name: "공격" });
+  setCheck(o, k, atk, { roll: "rand(1,20)", dc: "12", ok: ["명중"], fail: [] }); assert.deepEqual(ruleOf(o.globalLore[atk]).check.ok, [o.globalLore[hit].extentions.da_rid]);
+  assert.throws(() => setCheck(o, k, atk, { ok: ["없는노드"] }), /없는 노드/);
+  setFatigue(o, k, atk, { per: 20, window: 5 }); assert.deepEqual(ruleOf(o.globalLore[atk]).fatigue, { per: 20, window: 5 }); setFatigue(o, k, atk, null); assert.equal(ruleOf(o.globalLore[atk]).fatigue, undefined);
+  setTimeWindow(o, k, atk, { from: "18:00", to: "06:00" }); assert.ok(ruleOf(o.globalLore[atk]).cond.some((x) => x.t === "time" && x.from === "18:00"));
+  const p1 = newNode(o, k, "place", { name: "광장" }), p2 = newNode(o, k, "place", { name: "시장" });
+  setPlaceLinks(o, k, p1, [o.globalLore[p2].extentions.da_rid]); assert.deepEqual(o.globalLore[p2].extentions.da_place.adj, [o.globalLore[p1].extentions.da_rid], "양쪽에");
+  const body = buildReveal("겉모습", "aff_히나", [{ min: 50, text: "과거" }, { min: 100, text: "비밀" }]); assert.match(body, /greater_equal::\{\{getvar::aff_히나\}\}::50/);
+  assert.deepEqual(readReveal(body), { base: "겉모습", var: "aff_히나", tiers: [{ min: 50, text: "과거" }, { min: 100, text: "비밀" }] });
+  setChain(o, k, atk, hit, { ab: 100, ba: null }); setChainDelay(o, k, atk, hit, 3); assert.equal(ruleOf(o.globalLore[atk]).chain[0].delay, 3);
+  assert.equal(parseCond("x"), null);
+});

@@ -316,6 +316,9 @@ export function collectManaged(entries) {
     it.aff = it.fid ? affOf(it.entry) : null;
     it.place = isPlace(it.entry) ? placeLinks(it.entry) : null;
     it.affv = personAff(it.entry);
+    // 장소 이동 그래프 (2.4.0): da_place.adj = [이어진 장소 rid]. 있으면 현재 위치 변수(da_place.var, 기본 '위치')로 움직인다
+    const dp = it.entry?.extentions?.da_place;
+    if (dp && Array.isArray(dp.adj)) { it.adj = dp.adj.filter(Boolean).map(String); it.locVar = String(dp.var ?? "").trim() || "위치"; it.pname = affName(it.entry).trim(); }
     const pf = fmap.get(parentOf(it.entry)), dk = pf ? deckOf(pf) : null;
     if (dk) { const w = dk.prob[it.rid]; it.deck = { fid: folderIdOf(pf), name: affName(pf) || pf.comment || "", every: dk.every, n: dk.n, w: w === void 0 || w === "" || isNaN(Number(w)) ? 100 : Number(w) }; }
   }
@@ -434,6 +437,7 @@ export function hasRandom(items) {
     if (Number(it.rule.prob ?? 100) < 100 || (it.rule.chain ?? []).some((c) => Number(c.prob ?? 100) < 100)) return true;
     if (pickOf(it.rule.chainPick) && (it.rule.chain ?? []).length > 1) return true;
     if (it.deck) return true;
+    if (it.rule.check || (Array.isArray(it.rule.flow?.trans) && it.rule.flow.trans.length) || it.rule.fatigue) return true;
     const isExpr = (p) => p !== void 0 && p !== null && p !== "" && typeof p !== "number" && isNaN(Number(p));
     if (isExpr(it.rule.prob) || (it.rule.chain ?? []).some((c) => isExpr(c.prob))) return true; // 연쇄 고르기는 대상이 둘 이상이면 매번 다를 수 있다
     const a = affOf(it.entry);
@@ -441,7 +445,19 @@ export function hasRandom(items) {
   });
 }
 
-export const setTargets = (items) => [...new Set(items.flatMap((it) => [...(it.rule.set ?? []).map((x) => String(x.name ?? "").trim()).filter(Boolean), ...(it.affv ? [it.affv.var, it.affv.var + "_d"] : [])]))];
+export const setTargets = (items) => [...new Set(items.flatMap((it) => [...(it.rule.set ?? []).map((x) => String(x.name ?? "").trim()).filter(Boolean), ...(it.affv ? [it.affv.var, it.affv.var + "_d"] : []), ...extraTargets(it)]))];
+// 2.4.0 기믹이 쓰는 변수: 판정(결과·성공 여부), 상태 흐름, 시계(시각·일차), 장소 이동(현재 위치)
+function extraTargets(it) {
+  const r = it.rule ?? {}, o = [];
+  if (r.check) { const v = String(r.check.var ?? "").trim() || "판정"; o.push(v, v + "_ok"); }
+  if (r.flow?.var && String(r.flow.var).trim()) o.push(String(r.flow.var).trim());
+  if (r.clock) { const v = String(r.clock.var ?? "").trim() || "시간"; o.push(v, v + "_day"); }
+  if (it.adj) o.push(it.locVar);
+  return o;
+}
+// "HH:MM" ↔ 분 (시계·시간대 조건)
+export const hm2min = (s) => { const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(String(s ?? "")); return m ? (Number(m[1]) % 24) * 60 + Math.min(59, Number(m[2])) : null; };
+export const min2hm = (n) => { const m = ((Math.floor(n) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
 // 인물별 호감도 기본 동작(낱말 감지): 방금 내 말에 그 인물이 나오고 따뜻한 말만 있으면 +step, 차가운 말만 있으면 -step(둘 다면 그대로).
 // 처음엔 시작값을 써 둔다. 규칙(set)이 같은 턴에 바꾼 값 위에 더한다. out에 바로 쓴다(applySets 결과와 같은 모양). Lua의 applyAffinity와 같은 계산.
 export function applyAffinity(items, messages, vars, out) {
@@ -462,6 +478,30 @@ export function applyAffinity(items, messages, vars, out) {
   return out;
 }
 // vars: scriptstate 모양({ '$이름': 값 }). 반환: { 이름: 새 값(문자열) } (바뀐 것만). 계산할 수 없는 항목(0으로 나누기·수식 오류)은 건너뛴다.
+// 2.4.0 기믹의 변수 쓰기 (켜진 항목 하나마다, 규칙 set 다음에). Lua의 gimmickSets와 같은 순서·계산
+function gimmickSets(a, out, get, turn, rng) {
+  const r = a.rule ?? {};
+  if (r.check && a.check) { const v = String(r.check.var ?? "").trim() || "판정"; out[v] = fmtNum(a.check.r); out[v + "_ok"] = a.check.ok ? "1" : "0"; }
+  const fl = r.flow, fv = String(fl?.var ?? "").trim();
+  if (fv && !(Math.floor(Number(fl.every)) > 1 && turn % Math.floor(Number(fl.every)) !== 0)) {
+    const cur = get(fv);
+    if (cur === void 0 || cur === null || String(cur) === "") out[fv] = String(fl.start ?? "");
+    else {
+      const cands = (Array.isArray(fl.trans) ? fl.trans : []).filter((t) => String(t?.from ?? "") === String(cur) && (!t.when?.name || cmp(get(String(t.when.name).trim()), t.when.op || "=", t.when.val)));
+      if (cands.length) {
+        const ps = cands.map((t) => { const n = t.prob === void 0 || t.prob === "" ? 100 : Number(t.prob); return isNaN(n) ? 0 : Math.max(0, Math.min(100, n)); });
+        const total = ps.reduce((x, y) => x + y, 0), scale = total > 100 ? 100 / total : 1, roll = rng() * 100;
+        let acc = 0; for (let i = 0; i < cands.length; i++) { acc += ps[i] * scale; if (roll < acc) { out[fv] = String(cands[i].to ?? ""); break; } }
+      }
+    }
+  }
+  if (r.clock) {
+    const v = String(r.clock.var ?? "").trim() || "시간", dv = v + "_day", cur = hm2min(get(v));
+    if (cur === null) { out[v] = min2hm(hm2min(r.clock.start) ?? 480); out[dv] = String(Number(get(dv)) || 1); }
+    else { const step = Number(r.clock.step) || 0, m = cur + step, day = (Number(get(dv)) || 1) + Math.floor(m / 1440); out[v] = min2hm(m); out[dv] = String(day); }
+  }
+  if (a.adj && a.why === "조건" && !(a.locVar in out)) out[a.locVar] = a.pname;
+}
 export function applySets(fired, vars, { turn = 0, rng = Math.random } = {}) {
   const out = {};
   const get = (n) => n in out ? out[n] : vars?.["$" + n];
@@ -494,6 +534,7 @@ export function applySets(fired, vars, { turn = 0, rng = Math.random } = {}) {
       } catch {
       }
     }
+    gimmickSets(a, out, get, turn, rng);
   }
   return out;
 }
@@ -543,6 +584,20 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
     try { const v = evalExpr(String(p), { get: (k) => vars?.["$" + k], turn, rng }); return Number.isFinite(v) ? v : 0; } catch { return 0; }
   };
   const roll = (p) => { if (ignoreProb) return true; const pv = probVal(p); return rng() * 100 < pv; };
+  // 수 또는 수식 (판정 기준값 등). 틀리면 def
+  const numOf = (p, def) => { if (p === void 0 || p === null || p === "") return def; const n = Number(p); if (typeof p === "number" || (!isNaN(n) && String(p).trim() !== "")) return n; try { const v = evalExpr(String(p), { get: (k) => vars?.["$" + k], turn, rng }); return Number.isFinite(v) ? v : def; } catch { return def; } };
+  // 반복 피로도 (2.4.0): rule.fatigue = { per, window } — 최근 window턴 안에 켜진 횟수 × per만큼 확률을 깎는다
+  const fatigue = (it) => { const fg = it.rule.fatigue, per = Number(fg?.per), win = Math.floor(Number(fg?.window)); if (!(per > 0) || !(win >= 1)) return 0; return per * (hist[it.rid] ?? []).filter((t) => t >= turn - win).length; };
+  const rollItem = (it) => { if (ignoreProb) return true; const pv = probVal(it.rule.prob) - fatigue(it); return rng() * 100 < pv; };
+  // 장소 이동 (2.4.0): 현재 장소는 늘 켜지고, 현재 장소와 이어진 장소만 키로 켜질 수 있다(먼 곳은 안 켜짐)
+  const graph = items.filter((x) => x.adj);
+  const placeGate = (it) => {
+    const loc = String(vars?.["$" + it.locVar] ?? "").trim(); if (!loc) return "ok";
+    if (it.pname === loc) return "cur";
+    const cur = graph.find((x) => x.pname === loc && x.locVar === it.locVar); if (!cur) return "ok";
+    return cur.adj.includes(it.rid) || it.adj.includes(cur.rid) ? "ok" : "no";
+  };
+  const checked = new Set();
   const active = new Map();
   const rolled = new Map();
   // 지속: 새로 켜진 뒤 N턴 동안(켜진 턴 포함) 조건·확률 없이 계속 켜 둔다
@@ -581,6 +636,11 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
         return active.has(c.rid);
       case "without":
         return !active.has(c.rid);
+      case "time": { // 시간대 (2.4.0): 시계 변수가 from 이상 to 미만 (자정을 넘는 구간도)
+        const now = hm2min(vars?.["$" + (c.var || "시간")]), a = hm2min(c.from), b = hm2min(c.to);
+        if (now === null || a === null || b === null) return false;
+        return a <= b ? now >= a && now < b : now >= a || now < b;
+      }
     }
     return true;
   };
@@ -619,12 +679,26 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
       const cur = active.get(it.rid);
       if (cur && cur.why !== "지속") continue;
       if (blocked(it)) continue;
+      if (it.adj) { const g = placeGate(it); if (g === "cur") { if (!cur) changed = add(it, "현재 위치") || changed; continue; } if (g === "no") continue; }
       const why = condsOk(it) ? "조건" : affTrig(it);
       if (!why) continue;
-      if (!rolled.has(it.rid)) rolled.set(it.rid, roll(it.rule.prob));
+      if (!rolled.has(it.rid)) rolled.set(it.rid, rollItem(it));
       if (rolled.get(it.rid)) changed = add(it, why === "조건" ? "조건" : `소속 켜짐: ${why}`) || changed;
     }
     // 이벤트 덱: 덱마다 한 번(첫 차례). every턴마다 n개를 비율로, 이번 바퀴(멤버 수 ÷ n 차례)의 뽑기 턴에 이미 켜진 항목은 빼고. 다 나왔으면 새 바퀴
+    // 예약 연쇄 (2.4.0): chain의 delay = N — 출발 항목이 N턴 전에 켜졌으면 이번 턴에 대상을 켠다(확률은 그때 굴림)
+    if (pass === 0) {
+      for (const a of items) {
+        const h = hist[a.rid] ?? [];
+        for (const c of a.rule.chain ?? []) {
+          const dl = Math.floor(Number(c.delay)); if (!(dl >= 1) || !h.includes(turn - dl)) continue;
+          const tgt = byRid.get(c.rid); if (!tgt || active.has(tgt.rid) || blocked(tgt)) continue;
+          const key = `${a.rid}>${tgt.rid}@`; if (rolled.has(key)) continue;
+          rolled.set(key, roll(c.prob));
+          if (rolled.get(key)) changed = add(tgt, `예약: ${a.entry.comment || a.rid}`) || changed;
+        }
+      }
+    }
     if (pass === 0) {
       const decks = new Map();
       for (const it of items) if (it.deck) { if (!decks.has(it.deck.fid)) decks.set(it.deck.fid, []); decks.get(it.deck.fid).push(it); }
@@ -686,12 +760,13 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
         if (rolled.has(key)) continue;
         rolled.set(key, true);
         const seen = new Set(), pool = [];
-        for (const c of a.rule.chain ?? []) { const tgt = byRid.get(c.rid); if (!tgt || seen.has(tgt.rid) || active.has(tgt.rid) || blocked(tgt)) continue; seen.add(tgt.rid); pool.push({ it: tgt, w: probVal(c.prob) || 0 }); }
+        for (const c of a.rule.chain ?? []) { if (Math.floor(Number(c.delay)) >= 1) continue; const tgt = byRid.get(c.rid); if (!tgt || seen.has(tgt.rid) || active.has(tgt.rid) || blocked(tgt)) continue; seen.add(tgt.rid); pool.push({ it: tgt, w: probVal(c.prob) || 0 }); }
         const got = ignoreProb ? pool.map((x) => x.it) : pickWeighted(pool, cp.n, rng);
         for (const tgt of got) changed = add(tgt, `연쇄: ${a.entry.comment || a.rid}`) || changed;
         continue;
       }
       for (const c of a.rule.chain ?? []) {
+        if (Math.floor(Number(c.delay)) >= 1) continue;
         const tgt = byRid.get(c.rid);
         if (!tgt || active.has(tgt.rid) || blocked(tgt)) continue;
         const key = `${a.rid}>${tgt.rid}`;
@@ -699,6 +774,14 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
         rolled.set(key, roll(c.prob));
         if (rolled.get(key)) changed = add(tgt, `연쇄: ${a.entry.comment || a.rid}`) || changed;
       }
+    }
+    // 판정 (2.4.0): rule.check = { roll, dc, var, ok:[rid], fail:[rid] } — 켜진 항목마다 한 번 굴려(roll ≥ dc면 성공) 성공·실패 대상을 켠다
+    for (const a of [...active.values()]) {
+      const ck = a.rule.check; if (!ck || checked.has(a.rid) || String(a.why).startsWith("소속 켜짐: 구성원")) continue;
+      checked.add(a.rid);
+      const r = numOf(ck.roll === void 0 || ck.roll === "" ? "rand(1, 20)" : ck.roll, 0), ok = r >= numOf(ck.dc, 10);
+      a.check = { r, ok };
+      for (const rid of (ok ? ck.ok : ck.fail) ?? []) { const tgt = byRid.get(rid); if (!tgt || active.has(tgt.rid) || blocked(tgt)) continue; changed = add(tgt, `판정 ${ok ? "성공" : "실패"}: ${a.entry.comment || a.rid}`) || changed; }
     }
     if (!changed) break;
   }

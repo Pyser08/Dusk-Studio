@@ -213,3 +213,7 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 /* 기믹: 확률·게이지·덱 */
 .probb{background:#4fb3e81f!important;color:#2a87b8!important}.gaugeb{background:#3fbf9b1f!important;color:#1f8a68!important}.deckb{background:#f2c14e2b!important;color:#a87a12!important;border-color:#f2c14e66!important}
 .gform .row{gap:10px}
+
+/* 기믹 2 */
+.nd .sub.gim{color:#7c4fe0;font-size:11px}.epop .dly{gap:6px}.epop .dly input{width:60px!important;padding:3px 6px!important}
+.reveal .tier{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;margin-bottom:6px}.reveal .tier .pp input{width:64px!important}

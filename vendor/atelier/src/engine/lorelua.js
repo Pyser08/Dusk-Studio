@@ -22,7 +22,7 @@ function fnv(s) {
   return h.toString(16).padStart(8, "0");
 }
 
-const RULE_KEYS = ["mode", "cond", "prob", "once", "cool", "group", "scan", "hold", "set", "chain", "chainPick", "whole", "common", "commonKeys", "commonWords"];
+const RULE_KEYS = ["mode", "cond", "prob", "once", "cool", "group", "scan", "hold", "set", "chain", "chainPick", "fatigue", "check", "flow", "clock", "whole", "common", "commonKeys", "commonWords"];
 
 
 // Lua에 넣을 데이터 (평가에 필요한 것만)
@@ -50,6 +50,7 @@ export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}
       if (it.place) o.place = it.place;
       if (it.affv) o.affv = it.affv;
       if (it.deck) o.deck = it.deck;
+      if (it.adj) { o.adj = it.adj; o.locVar = it.locVar; o.pname = it.pname; }
       return o;
     })
   };
@@ -459,6 +460,88 @@ local function evalExpr(src, ctx)
   return v
 end
 
+-- "HH:MM" ↔ 분 (lorerules.js hm2min·min2hm과 같다)
+local function hm2min(v)
+  local h, m = string.match(jsstr(v), "^%s*(%d%d?):(%d%d)%s*$")
+  if not h then return nil end
+  return (tonumber(h) % 24) * 60 + math.min(59, tonumber(m))
+end
+local function min2hm(n)
+  local m = ((math.floor(n) % 1440) + 1440) % 1440
+  return string.format("%02d:%02d", math.floor(m / 60), m % 60)
+end
+-- 2.4.0 기믹의 변수 쓰기 (lorerules.js gimmickSets와 같은 순서·계산)
+local function gimmickSets(a, out, get, turn)
+  local r = a.it.rule or {}
+  if r.check and a.check then
+    local v = trim(jsstr(r.check.var))
+    if v == "" then v = "판정" end
+    out[v] = fmtNum(a.check.r)
+    if a.check.ok then out[v .. "_ok"] = "1" else out[v .. "_ok"] = "0" end
+  end
+  local fl = r.flow
+  local fv = fl and trim(jsstr(fl.var)) or ""
+  local fev = fl and math.floor(jsnum(fl.every) or 0) or 0
+  if fev ~= fev then fev = 0 end
+  if fv ~= "" and not (fev > 1 and turn % fev ~= 0) then
+    local cur = get(fv)
+    if cur == nil or jsstr(cur) == "" then out[fv] = jsstr(fl.start)
+    else
+      local cands = {}
+      for _, t in ipairs(type(fl.trans) == "table" and fl.trans or {}) do
+        if jsstr(t.from) == jsstr(cur) then
+          local w = t.when
+          local okw = true
+          if type(w) == "table" and not empty(w.name) then
+            local op = w.op
+            if empty(op) then op = "=" end
+            okw = cmp(get(trim(jsstr(w.name))), op, w.val)
+          end
+          if okw then cands[#cands + 1] = t end
+        end
+      end
+      if #cands > 0 then
+        local ps, total = {}, 0
+        for i, t in ipairs(cands) do
+          local n = 100
+          if not empty(t.prob) then n = jsnum(t.prob) end
+          if n == nil or n ~= n then n = 0 end
+          n = math.max(0, math.min(100, n))
+          ps[i] = n
+          total = total + n
+        end
+        local scale = 1
+        if total > 100 then scale = 100 / total end
+        local roll = rng() * 100
+        local acc = 0
+        for i, t in ipairs(cands) do
+          acc = acc + ps[i] * scale
+          if roll < acc then out[fv] = jsstr(t.to) break end
+        end
+      end
+    end
+  end
+  if r.clock then
+    local v = trim(jsstr(r.clock.var))
+    if v == "" then v = "시간" end
+    local dv = v .. "_day"
+    local cur = hm2min(get(v))
+    local dnum = jsnum(get(dv))
+    if dnum == nil or dnum ~= dnum or dnum == 0 then dnum = 1 end
+    if cur == nil then
+      out[v] = min2hm(hm2min(r.clock.start) or 480)
+      out[dv] = fmtNum(dnum)
+    else
+      local step = jsnum(r.clock.step) or 0
+      if step ~= step then step = 0 end
+      local m = cur + step
+      out[v] = min2hm(m)
+      out[dv] = fmtNum(dnum + math.floor(m / 1440))
+    end
+  end
+  if a.it.adj and a.why == "조건" and out[a.it.locVar] == nil then out[a.it.locVar] = a.it.pname end
+end
+
 local function applySets(fired, get0, turn)
   local out, order = {}, {}
   local function get(n) if out[n] ~= nil then return out[n] end return get0(n) end
@@ -490,6 +573,7 @@ local function applySets(fired, get0, turn)
           end)
         end
       end
+      gimmickSets(a, out, get, turn)
     end
   end
   return out
@@ -588,6 +672,40 @@ local function evaluate(messages, turn, state, getv)
     local pv = probVal(p)
     return rng() * 100 < pv
   end
+  local function numOf(p, def)
+    if empty(p) then return def end
+    local n = jsnum(p)
+    if n ~= nil then return n end
+    local ok, v = pcall(evalExpr, jsstr(p), { get = getv, turn = turn })
+    if ok and type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then return v end
+    return def
+  end
+  local function fatigue(it)
+    local fg = it.rule.fatigue
+    if type(fg) ~= "table" then return 0 end
+    local per, win = jsnum(fg.per), math.floor(jsnum(fg.window) or 0)
+    if not per or per ~= per or per <= 0 or win ~= win or win < 1 then return 0 end
+    local n = 0
+    for _, t in ipairs(hist[it.rid] or {}) do if t >= turn - win then n = n + 1 end end
+    return per * n
+  end
+  local function rollItem(it)
+    local pv = probVal(it.rule.prob) - fatigue(it)
+    return rng() * 100 < pv
+  end
+  local graph = {}
+  for _, x in ipairs(ITEMS) do if x.adj then graph[#graph + 1] = x end end
+  local function placeGate(it)
+    local loc = trim(jsstr(getv(it.locVar)))
+    if loc == "" then return "ok" end
+    if it.pname == loc then return "cur" end
+    local cur
+    for _, x in ipairs(graph) do if x.pname == loc and x.locVar == it.locVar then cur = x break end end
+    if not cur then return "ok" end
+    if contains(cur.adj, it.rid) or contains(it.adj, cur.rid) then return "ok" end
+    return "no"
+  end
+  local checked = {}
   local active, rolled = omap(), {}
   for _, it in ipairs(ITEMS) do
     local n = holdOf(it)
@@ -636,6 +754,13 @@ local function evaluate(messages, turn, state, getv)
       return inRange(#(hist[rid] or {}), c)
     elseif t == "with" then return active:has(c.rid)
     elseif t == "without" then return not active:has(c.rid)
+    elseif t == "time" then
+      local vn = c.var
+      if empty(vn) then vn = "시간" end
+      local now, a1, b1 = hm2min(getv(vn)), hm2min(c.from), hm2min(c.to)
+      if now == nil or a1 == nil or b1 == nil then return false end
+      if a1 <= b1 then return now >= a1 and now < b1 end
+      return now >= a1 or now < b1
     end
     return true
   end
@@ -689,14 +814,36 @@ local function evaluate(messages, turn, state, getv)
     local changed = false
     for _, it in ipairs(ITEMS) do
       local cur = active:get(it.rid)
-      if not (cur and cur.why ~= "지속") and not blocked(it) then
+      local gate = "ok"
+      if not (cur and cur.why ~= "지속") and not blocked(it) and it.adj then gate = placeGate(it) end
+      if gate == "cur" then
+        if not cur then add(it, "현재 위치") changed = true end
+      elseif gate == "ok" and not (cur and cur.why ~= "지속") and not blocked(it) then
         local why
         if condsOk(it) then why = "조건" else why = affTrig(it) end
         if why then
-          if rolled[it.rid] == nil then rolled[it.rid] = roll(it.rule.prob) end
+          if rolled[it.rid] == nil then rolled[it.rid] = rollItem(it) end
           if rolled[it.rid] then
             if why == "조건" then add(it, "조건") else add(it, "소속 켜짐: " .. why) end
             changed = true
+          end
+        end
+      end
+    end
+    if pass == 1 then
+      for _, a in ipairs(ITEMS) do
+        local h = hist[a.rid] or {}
+        for _, c in ipairs(a.rule.chain or {}) do
+          local dl = math.floor(jsnum(c.delay) or 0)
+          if dl == dl and dl >= 1 and contains(h, turn - dl) then
+            local tgt = byRid[c.rid]
+            if tgt and not active:has(tgt.rid) and not blocked(tgt) then
+              local key = a.rid .. ">" .. tgt.rid .. "@"
+              if rolled[key] == nil then
+                rolled[key] = roll(c.prob)
+                if rolled[key] then add(tgt, "예약") changed = true end
+              end
+            end
           end
         end
       end
@@ -785,7 +932,9 @@ local function evaluate(messages, turn, state, getv)
           local seen, pool = {}, {}
           for _, c in ipairs(a.it.rule.chain or {}) do
             local tgt = byRid[c.rid]
-            if tgt and not seen[tgt.rid] and not active:has(tgt.rid) and not blocked(tgt) then
+            local cdl = math.floor(jsnum(c.delay) or 0)
+            if cdl ~= cdl then cdl = 0 end
+            if cdl < 1 and tgt and not seen[tgt.rid] and not active:has(tgt.rid) and not blocked(tgt) then
               seen[tgt.rid] = true
               local w = probVal(c.prob)
               if w ~= w then w = 0 end
@@ -797,13 +946,31 @@ local function evaluate(messages, turn, state, getv)
       elseif not startsWith(a.why, "소속 켜짐: 구성원") then
         for _, c in ipairs(a.it.rule.chain or {}) do
           local tgt = byRid[c.rid]
-          if tgt and not active:has(tgt.rid) and not blocked(tgt) then
+          local cdl = math.floor(jsnum(c.delay) or 0)
+          if cdl ~= cdl then cdl = 0 end
+          if cdl < 1 and tgt and not active:has(tgt.rid) and not blocked(tgt) then
             local key = a.rid .. ">" .. tgt.rid
             if rolled[key] == nil then
               rolled[key] = roll(c.prob)
               if rolled[key] then add(tgt, "연쇄") changed = true end
             end
           end
+        end
+      end
+    end
+    for _, a in ipairs(active:values()) do
+      local ck = a.it.rule.check
+      if type(ck) == "table" and not checked[a.rid] and not startsWith(a.why, "소속 켜짐: 구성원") then
+        checked[a.rid] = true
+        local rexp = ck.roll
+        if empty(rexp) then rexp = "rand(1, 20)" end
+        local r = numOf(rexp, 0)
+        local ok = r >= numOf(ck.dc, 10)
+        a.check = { r = r, ok = ok }
+        local list = ok and ck.ok or ck.fail
+        for _, rid in ipairs(type(list) == "table" and list or {}) do
+          local tgt = byRid[rid]
+          if tgt and not active:has(tgt.rid) and not blocked(tgt) then add(tgt, "판정") changed = true end
         end
       end
     end

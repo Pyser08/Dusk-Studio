@@ -9,6 +9,7 @@ import { personAff } from "../../vendor/atelier/src/engine/lorerules.js";
 import { ruleOf, ridOf, folderIdOf, parentOf, defaultRule, nativeContent, bodyOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { syncLoreTrigger, isLoreTrigger } from "../../vendor/atelier/src/engine/lorelua.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
+import { syncBlocks, isBlockStore } from "./blockstore.js";
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
 export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]);
 
@@ -59,7 +60,7 @@ export function syncOff(lore) {
   }
   return n;
 }
-export function syncRules(o, k) { const fixed = riskReach(o[k.lore]) + syncOff(o[k.lore]); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
+export function syncRules(o, k) { const fixed = riskReach(o[k.lore]) + syncOff(o[k.lore]) + (syncBlocks(o, k) ? 1 : 0); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
 export const chainOf = (a, b) => (ruleOf(a)?.chain ?? []).find((c) => c.rid === ridOf(b)) ?? null;
 // dir: { ab: 확률|null, ba: 확률|null } — null이면 그 방향을 없앤다
 export function setChain(o, k, ai, bi, dir) {
@@ -88,7 +89,7 @@ export function mapModel(o, k) {
   const byRid = new Map();
   lore.forEach((x, i) => { const fid = folderIdOf(x); if (fid) folders.set(fid, { id: "f:" + fid, fid, i, name: NAME(x).replace(/^\[(소속|장소)\]\s*/, ""), parent: parentOf(x), x, kids: [], subs: [], kind: x.extentions?.da_folder?.kind || (x.extentions?.da_folder?.aff || /^\[소속\]/.test(x.comment ?? "") ? "aff" : "group") }); });
   lore.forEach((x, i) => {
-    if (folderIdOf(x)) return;
+    if (folderIdOf(x) || isBlockStore(x)) return;
     const rule = ruleOf(x), n = { id: "l" + i, t: "lore", i, aff: personAff(x), kind: x.extentions?.da_kind || (x.extentions?.da_place ? "place" : ""), name: NAME(x).replace(/^\[장소\]\s*/, ""), x, rule, parent: parentOf(x), state: x.enabled === false ? "off" : (rule ? !(rule.cond ?? []).length : x.alwaysActive) ? "always" : "idle", group: rule?.group?.trim() || "", keys: (x.key ?? "").split(",").map((s) => s.trim()).filter(Boolean) };
     nodes.push(n); const rid = ridOf(x); if (rid) byRid.set(rid, n);
     const io = varsIn(x.content); for (const s of rule?.set ?? []) if (s.name) io.w.push(String(s.name).trim()); for (const c of rule?.cond ?? []) if (c.t === "var" && c.name) io.r.push(String(c.name).trim());

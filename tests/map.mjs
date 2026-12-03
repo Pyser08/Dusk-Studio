@@ -167,3 +167,18 @@ test("항목 끄기: 리스·포켓도 끄도록 장식 줄 끝에 @@dont_activa
   assert.equal(a.content, "@@depth 2\n고친A"); assert.equal(force(r.content), "on"); assert.equal(c.content, "@@dont_activate\n본문C", "작성자가 쓴 것은 남김");
   assert.ok(!a.extentions.da_off && !c.extentions.da_off);
 });
+
+test("블럭 저장: 숨은 항목·Lua 트리거·토글 묶음, 지도엔 안 보임", async () => {
+  const { setBlocks, blocksOf, mergeToggleText, TEST_BOT } = await import("../src/ui/blockstore.js");
+  const { syncRules, mapModel: mm } = await import("../src/ui/map.js");
+  const kk = { lore: "globalLore", regex: "customscript", trig: "triggerscript" };
+  const o = { globalLore: [{ key: "a", comment: "가", content: "x", mode: "normal" }], triggerscript: [], customModuleToggle: "mood=기분" };
+  setBlocks(o, kk, { blocks: TEST_BOT.blocks, toggles: TEST_BOT.toggles }); syncRules(o, kk);
+  assert.equal(blocksOf(o, kk).blocks.length, 3);
+  assert.ok(o.triggerscript.some((t) => t.effect[0].code.startsWith("-- DUSK-BLOCKS")));
+  assert.equal(o.customModuleToggle, "mood=기분\ndusk_blk=Dusk 블럭=group\ndusk_blk_memo=블럭 시험 메모\ndusk_blk_end=끝=groupEnd");
+  assert.equal(mm(o, kk).nodes.length, 1, "숨은 항목은 노드가 아님");
+  setBlocks(o, kk, { blocks: [], toggles: [] }); syncRules(o, kk);
+  assert.equal(o.globalLore.length, 1); assert.equal(o.triggerscript.length, 0); assert.equal(o.customModuleToggle, "mood=기분");
+  assert.equal(mergeToggleText("", ""), "");
+});

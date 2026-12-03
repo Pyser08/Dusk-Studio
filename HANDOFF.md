@@ -27,6 +27,7 @@ Dusk Atelier의 스탠드얼론(Electron) 판. 봇·모듈·페르소나·플러
 - `vendor/risubard`는 고치지 않는다(엔진 진입점 `src/engine/entry.ts`에서 필요한 함수만 내보냄).
 - `vendor/atelier`는 `atelier.commit`(3041e06) **+ 아래 Dusk-Atelier 커밋들의 엔진 변경을 patch로 옮긴 상태**다. 통째로 덮지 말 것(원본이 앞서 있음).
   - 3a77a0ed(고르기) · 2ff4b03(호감도) · 6166ce5(수식 확률·게이지·덱) · 8674bc8(기믹 9) — engine/lorerules.js, engine/lorelua.js, engine/affwords.js, data/lorerules.js
+  - bf20a30b(블럭 1단계) — engine/blocks.js, engine/blockslua.js, engine/luacheck.js는 **통째 복사**(새 파일)
   - 원본 문서: `../Dusk-Atelier/HandOff/LORE-RULES-2.4.0.md`(데이터 규약·JS=Lua 규칙)
 - 엔진 기능은 **원본 Dusk-Atelier에서 먼저**(JS+Lua+비교 시험) 만들고 여기로 patch → 지도 UI. 원본 브랜치는 feat/2.4.0-newUI와 dev-0.4.0 둘 다에 넣어 왔다(cherry-pick -x).
 
@@ -37,7 +38,7 @@ Dusk Atelier의 스탠드얼론(Electron) 판. 봇·모듈·페르소나·플러
 - vendor Lua=JS 비교: 원본 `tests/lorelua.test.js`의 경로를 vendor로 바꿔 돌린다(wasmoon은 `../RisuBard/node_modules/wasmoon`).
 
 ## 남은 일 (사용자가 고른 순서 아님 — 다음에 물어볼 것)
-- [ ] **블럭 흐름 + 롤플레잉 엔진** — 사용자가 하기로 함, 계획만 세움: `BLOCKS-PLAN.md`(왼쪽 팔레트, 사용성 최우선, 토글 블럭). 리스 동작·세 앱 호환은 `docs/RISU-COMPAT.md`, AI 수정 범위는 `docs/AI-EDIT-GUIDE.md`, 이름 목록은 `node tools/risu-api-list.mjs` → `docs/RISU-API-LIST.md`.
+- [ ] **블럭 흐름 + 롤플레잉 엔진** — 1단계 뼈대 됨(BLOCKS-PLAN 11절), 남은 것: 세 앱 실기기 확인 → 2단계 왼쪽 팔레트·블럭 노드. 계획: `BLOCKS-PLAN.md`(왼쪽 팔레트, 사용성 최우선, 토글 블럭). 리스 동작·세 앱 호환은 `docs/RISU-COMPAT.md`, AI 수정 범위는 `docs/AI-EDIT-GUIDE.md`, 이름 목록은 `node tools/risu-api-list.mjs` → `docs/RISU-API-LIST.md`.
 - [x] **로어북 끄기가 리스·포켓에서 안 먹음** — 고침(2026-12-04): 끈 항목은 장식 줄 끝에 `@@dont_activate`(docs/RISU-COMPAT.md 3절). 실기기 확인은 아직.
 - [x] 옆 패널 이름을 리스 그대로(활성화 키·프롬프트·언제나 활성화·배치 순서·멀티플 키·두번째 키·정규식 사용), 세부 조건은 Dusk 규칙 칸(src/ui/rulepanel.js), 리스 필드는 '리스 설정'으로.
 - [ ] **실기기로 확인할 것**(docs/RISU-COMPAT.md 6절): ① 우리 필드(`extentions.da_*`·블럭 데이터)가 봇(.charx/.png)·모듈(.risum) 내보내기/들여오기에서 세 앱 각각 살아남는지 ② 바드 Grimoire 모드에서 Dusk 규칙 항목이 어떻게 골라지는지 ③ 포켓의 '버튼 누른 채팅' 처리와 리롤이 겹칠 때 상태 ④ 세 앱 공통 시험 봇(턴 끝 +1·리롤, 출력 태그 숨김, 버튼, 토글 읽기, 상태창).

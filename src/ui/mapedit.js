@@ -94,3 +94,12 @@ export function directSubAffs(o, k, i) { const lore = o[k.lore] ?? [], fid = fol
 function nearestAff(lore, e) { let p = parentOf(e), n = 0; while (p && n++ < 50) { const f = lore.find((x) => folderIdOf(x) === p); if (!f) return null; if (f.extentions?.da_folder?.aff) return p; p = parentOf(f); } return null; }
 // 비율 환산 (보기용): [30, 50] → [37.5, 62.5]
 export const shares = (ws) => { const t = ws.reduce((s, w) => s + Math.max(0, Number(w) || 0), 0); return ws.map((w) => (t ? (Math.max(0, Number(w) || 0) / t) * 100 : 0)); };
+
+// ---- 인물별 호감도 (Dusk 엔진 2.4.0): 인물 노드는 기본으로 $aff_이름. mode: "name"(기본) | "self"(봇 본인, HUD와 같은 $aff) | "off"
+export function setAffMode(o, k, i, mode) {
+  const e = o[k.lore]?.[i]; if (!e) return false; const x = (e.extentions ??= {}), a = { ...(x.da_aff ?? {}) };
+  if (mode === "off") a.off = true; else Reflect.deleteProperty(a, "off");
+  if (mode === "self") a.var = "aff"; else if (mode === "name") Reflect.deleteProperty(a, "var");
+  if (Object.keys(a).length) x.da_aff = a; else Reflect.deleteProperty(x, "da_aff");
+  syncRules(o, k); return true;
+}

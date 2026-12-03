@@ -5,7 +5,7 @@ import { lint, usedLore } from "./insight.js";
 import { previewEl, hits } from "./preview.js";
 import { personaEl, pluginEl, newPersona, newPlugin } from "./works.js";
 import { summarize, readItems, buildProposal } from "./mcp.js";
-import { setChainPick, setAffPick, directSubAffs, shares, nameChanged, newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
+import { setAffMode, setChainPick, setAffPick, directSubAffs, shares, nameChanged, newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
 import { ridOf, folderIdOf, parentOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { liveTail, liveTargets } from "./live.js";
 import { changeItems, diffView, explainMessages, readExplain, readAll } from "./review.js";
@@ -176,6 +176,7 @@ async function mapAct(name, a, lay) {
   if (name === "color") { const dusk = a.keys.filter((q) => q.startsWith("f:")).map(idx).filter((i) => i >= 0 && lore()[i].extentions?.da_folder);
     const rest = a.keys.filter((q) => !(q.startsWith("f:") && lore()[idx(q)]?.extentions?.da_folder)); for (const q of rest) { lay[q] ??= {}; if (a.color) lay[q].c = a.color; else delete lay[q].c; } saveLayout();
     if (dusk.length) change("그룹 색을 바꿨어요", () => { for (const i of dusk) { if (a.color) lore()[i].extentions.da_folder.color = a.color; else delete lore()[i].extentions.da_folder.color; } }); else drawBoard(); return; }
+  if (name === "affmode") { change(a.mode === "off" ? "호감도를 껐어요" : a.mode === "self" ? "봇 본인 호감도($aff)로 했어요" : "인물 이름 호감도로 했어요", () => setAffMode(o, k, ids[0], a.mode)); return; }
   if (name === "chainpick") { change(a.n ? `연쇄 중 ${a.n}개만 고르게 했어요` : "연쇄를 대상마다 따로 굴리게 했어요", () => setChainPick(o, k, ids[0], a.n)); return; }
   if (name === "affpick") { const g = lore()[ids[0]], subs = directSubAffs(o, k, ids[0]), A = g?.extentions?.da_folder?.aff; if (!A) return;
     if (!subs.length) return toast("바로 아래에 하위 소속이 없어요. 소속 그룹 안에 소속 그룹을 만들면 쓸 수 있어요.");
@@ -200,7 +201,7 @@ const saveLayout = () => { const k = layoutKey(), v = layouts.get(k); clearTimeo
 async function drawMap() { const o = cur(), me = ++mapTurn, act = await mapActive(), lay = await layoutOf(); if (me !== mapTurn || S.view !== "map" || cur() !== o) return;
   const probeIn = h("input", { type: "search", class: "bq", value: S.mapProbe, placeholder: isM() ? "모듈은 봇 시험에서 확인해요" : "시험 문장 — 적으면 켜지는 설정에 불이 들어와요", "aria-label": "지도 시험 문장", disabled: isM(), oninput: (e) => { S.mapProbe = e.target.value; clearTimeout($.mq); $.mq = setTimeout(() => { drawMap().then(() => { const i = $.board.querySelector(".mapbar .bq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }); }, 200); } });
   const pick = (n) => { if (!n) { S.mapSel = null; return S.open ? close() : drawBoard(); } S.mapSel = n.id; if (n.t === "var") { if (S.open) { S.open = null; drawSheet(); } return drawBoard(); } open(n.t, n.i); drawBoard(); };
-  const el = mapEl({ o, k: K(), sel: S.mapSel, fold: S.mapFold, autoFold: !S.mapFolded, view: S.mapVp, marks: S.marks, layout: lay, saveLayout, unfocus: () => { S.mapSel = null; }, get fixed() { return S.mapFixed; }, set fixed(v) { S.mapFixed = v; }, picked: S.mapPick, setPicked: (p) => { S.mapPick = p; }, menu: menuAt, act: (n, a) => mapAct(n, a, lay).catch(fail), reparent: (i, fid) => change("폴더를 옮겼어요", () => { if (!setParent(o, K(), i, fid)) throw new Error("그 폴더로는 옮길 수 없어요"); }), link: (ai, bi, dir) => change("", () => setChain(o, K(), ai, bi, dir)), get afterLink() { return S.afterLink; }, set afterLink(v) { S.afterLink = v; }, active: act.on, why: act.why, pick, redraw: drawBoard }); S.mapFolded = true;
+  const el = mapEl({ o, k: K(), sel: S.mapSel, fold: S.mapFold, autoFold: !S.mapFolded, view: S.mapVp, vars: !isM() && bot() === o ? chat()?.scriptstate ?? {} : {}, marks: S.marks, layout: lay, saveLayout, unfocus: () => { S.mapSel = null; }, get fixed() { return S.mapFixed; }, set fixed(v) { S.mapFixed = v; }, picked: S.mapPick, setPicked: (p) => { S.mapPick = p; }, menu: menuAt, act: (n, a) => mapAct(n, a, lay).catch(fail), reparent: (i, fid) => change("폴더를 옮겼어요", () => { if (!setParent(o, K(), i, fid)) throw new Error("그 폴더로는 옮길 수 없어요"); }), link: (ai, bi, dir) => change("", () => setChain(o, K(), ai, bi, dir)), get afterLink() { return S.afterLink; }, set afterLink(v) { S.afterLink = v; }, active: act.on, why: act.why, pick, redraw: drawBoard }); S.mapFolded = true;
   $.board.querySelector(".map")?.cleanup?.(); $.board.replaceChildren(h("div", { class: "mapwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, o.name || "이름 없음"), viewSw(), probeIn, h("span", { class: "mu small" }, act.on.size ? `${act.on.size}개 켜짐` : ""), h("span", { class: "grow" }), B("자동 정렬", async () => { if (!(await sure("노드와 상자 위치를 처음 배치로 되돌릴까요? 크기도 초기화돼요."))) return; for (const k of Object.keys(lay)) delete lay[k]; saveLayout(); drawBoard(); }, "flat")), el)); }
 // ---- 미리보기 창 ----
 let pvTurn = 0;

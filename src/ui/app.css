@@ -205,3 +205,7 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .shares{display:flex;flex-wrap:wrap;gap:6px;width:100%}.shares span{background:var(--soft);border-radius:6px;padding:1px 8px;font-size:12px}.shares b{margin-left:6px;color:var(--ac)}
 .pickb{background:#8b5cf61f!important;color:#7c4fe0!important;border-color:#8b5cf644!important}
 .apick .rows{display:grid;gap:6px;margin:6px 0}.apick .r{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}.apick .pp input{width:70px!important}
+
+/* 인물별 호감도 */
+.nd .affv{grid-column:3;grid-row:1;font-size:11px;font-weight:600;color:#c04a86;background:#f2b8d633;border-radius:99px;padding:0 7px;white-space:nowrap}.nd .affv b{margin-left:3px;font-weight:700}.nd .affv .up{color:#2fa36b}.nd .affv .down{color:var(--wa)}
+@media(prefers-color-scheme:dark){.nd .affv{color:#f2b8d6}}

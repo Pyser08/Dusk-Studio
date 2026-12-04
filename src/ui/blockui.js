@@ -63,6 +63,7 @@ export async function blockAct(env, name, a) {
     const at = env.center?.() ?? { x: C, y: 2 * C }; made.forEach((id, i) => place(env, "b:" + id, { x: at.x + i * C, y: at.y + i * 5 * C }, BLK)); env.fixed(made.map((id) => "b:" + id)); return env.select("b:" + made[0]);
   }
   if (name === "packedit") return openPack(env, a.pack);
+  if (name === "packon") return edit(env, a.on ? "꾸러미를 켰어요" : "꾸러미를 껐어요", (data) => { for (const b of data.blocks) if (b.pack === a.pack) b.on = !!a.on; });
   if (name === "packremove") return removePack(env, a.pack);
   if (name === "lua") { const d = blocksOf(env.o, env.k), code = buildBlockLua(d.blocks, d.toggles) ?? "(켜진 블럭이 없어서 Lua가 없어요)"; return box("블럭 Lua (읽기 전용)", h("pre", { class: "code luav" }, code), [["닫기", null]]); }
 }

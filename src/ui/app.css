@@ -259,3 +259,9 @@ body.drawer .rb-root .rb-btn.primary{background:#6a4fc4;border-color:transparent
 body.drawer .rb-root .rb-btn.ghost{background:transparent;border-color:transparent;color:#4b4853}body.drawer .rb-root .rb-btn.danger{background:#fdeceb;color:#b4432c;border-color:transparent}
 body.drawer .rb-root input,body.drawer .rb-root select,body.drawer .rb-root textarea{background:#fff;border-color:#e2dfe8;color:#24222b}
 body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important;border:1px solid #e6e4ea;box-shadow:0 8px 30px #0000001f}
+.ltabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);margin:0 0 12px}.ltabs button{padding:7px 12px;border-bottom:2px solid transparent;color:var(--mu);font-size:13px}.ltabs button.on{border-color:var(--ac);color:var(--tx);font-weight:700}
+/* 꾸러미 상자 */
+.fb.pkb{--fc:#9b6cf0;border:2px solid #9b6cf0;border-radius:16px;background:color-mix(in srgb,#9b6cf0 6%,var(--pane));display:flex;flex-direction:column;gap:6px;padding-bottom:10px}.fb.pkb.off{opacity:.6}
+.pkh{display:flex;align-items:center;gap:8px;padding:8px 10px 0;cursor:grab}.pkh b{flex:1;font-size:14px}.pkchip{font-size:11px;background:#9b6cf0;color:#fff;border-radius:99px;padding:1px 8px}
+.pkd{padding:0 10px;font-size:12px;color:var(--mu);white-space:normal}.pka{display:flex;gap:6px;padding:0 10px;flex-wrap:wrap}.pka .b{font-size:12px;padding:3px 9px}
+.pkm{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px}.pkm .mini{background:var(--pane);border:1px solid var(--ln);border-left:4px solid #3fae7a;border-radius:8px;padding:3px 8px;font-size:12px}.pkm .mini.tg{border-left-color:#9b6cf0}.pkm .mini.bad{border-color:#e5484d}.pkm .mini.ran{background:color-mix(in srgb,#3fae7a 14%,var(--pane))}

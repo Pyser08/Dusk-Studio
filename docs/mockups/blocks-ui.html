@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>블럭·로어북 화면 목업</title>
+<style>
+:root{--bg:#f6f5f8;--pane:#fff;--ln:#e4e1ea;--tx:#24222b;--mu:#7a7586;--ac:#6a4fc4;--when:#4f8ff7;--if:#e8b52e;--do:#3fae7a;--tog:#9b6cf0;--val:#ff8a3d;--str:#e0569b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17161b;--pane:#211f27;--ln:#36333f;--tx:#ece9f2;--mu:#9a95a6}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Pretendard",sans-serif}
+header{padding:18px 22px 6px}h1{font-size:19px;margin:0 0 4px}header p{margin:0;color:var(--mu)}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px 22px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--ln)}
+nav button{border:1px solid var(--ln);background:var(--pane);color:var(--tx);border-radius:99px;padding:6px 14px;font:inherit;cursor:pointer}nav button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+section{display:none;padding:18px 22px 60px}section.on{display:block}
+h2{font-size:16px;margin:0 0 6px}.lead{color:var(--mu);margin:0 0 14px;max-width:900px}
+.board{position:relative;background:var(--pane);border:1px solid var(--ln);border-radius:16px;background-image:radial-gradient(var(--ln) 1px,transparent 1px);background-size:22px 22px;overflow:auto}
+.cols{display:grid;grid-template-columns:230px 1fr;gap:14px}@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.pal{background:var(--pane);border:1px solid var(--ln);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;height:max-content}
+.pal h4{margin:4px 0 0;font-size:12px;color:var(--mu)}.note{font-size:12px;color:var(--mu)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0;font-size:12.5px;color:var(--mu)}.legend span{display:flex;align-items:center;gap:6px}
+.ok{color:#2f9a68;font-weight:700}.no{color:#d9434a;font-weight:700}
+table.rules{border-collapse:collapse;margin-top:12px;font-size:13px;background:var(--pane);border-radius:12px;overflow:hidden}table.rules td,table.rules th{border:1px solid var(--ln);padding:6px 10px;text-align:left;vertical-align:top}
+/* 스크래치식 */
+.sc{display:inline-flex;flex-direction:column;align-items:flex-start}
+.pz{position:relative;color:#fff;font-weight:600;padding:8px 14px 10px 14px;border-radius:6px;margin-top:-1px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;cursor:grab;min-width:200px}
+.pz::before{content:"";position:absolute;left:18px;top:-1px;width:26px;height:7px;background:var(--bg);border-radius:0 0 7px 7px}
+.pz::after{content:"";position:absolute;left:18px;bottom:-7px;width:26px;height:7px;background:inherit;border-radius:0 0 7px 7px;z-index:1}
+.hat{border-radius:22px 22px 6px 6px;padding-top:14px;background:var(--when)}.hat::before{display:none}
+.cblk{background:var(--if);border-radius:6px;padding:0;min-width:240px;display:block}.cblk::after{display:none}
+.cblk>.top{padding:8px 14px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.cblk>.mouth{margin-left:18px;min-height:30px;background:transparent;padding:0 0 2px}.cblk>.bot{height:16px;border-radius:0 0 6px 6px;position:relative}
+.cblk>.bot::after{content:"";position:absolute;left:18px;bottom:-7px;width:26px;height:7px;background:var(--if);border-radius:0 0 7px 7px}
+.doa{background:var(--do)}.tgl{background:var(--tog)}
+.slot{display:inline-flex;align-items:center;min-width:34px;justify-content:center;padding:1px 10px;background:#fff;color:#333;font-weight:600}
+.oval{border-radius:99px}.hex{clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);padding:1px 16px;background:#fff7d6}
+.emptyhex{background:rgba(255,255,255,.35);color:#fff;min-width:60px}.emptyoval{background:rgba(255,255,255,.35);color:#fff;min-width:44px}
+.hl{outline:3px dashed #fff;outline-offset:2px;animation:blink 1s infinite}@keyframes blink{50%{outline-color:transparent}}
+.hlbar{position:relative}.hlbar::after{background:#fff!important;animation:blink 1s infinite}
+.palitem{cursor:pointer;transform:scale(.92);transform-origin:left}.palitem.sel{filter:drop-shadow(0 0 0 2px var(--ac));outline:2px solid var(--ac);outline-offset:3px;border-radius:8px}
+/* 노드·포트 */
+.gn{position:absolute;background:var(--pane);border:1.5px solid var(--ln);border-radius:12px;min-width:170px;font-size:13px;box-shadow:0 4px 14px #0000000f}
+.gn .t{padding:6px 10px;border-radius:10px 10px 0 0;color:#fff;font-weight:700;font-size:12.5px}
+.gn .r{display:flex;justify-content:space-between;gap:16px;padding:4px 10px;align-items:center}.gn .r>span{display:flex;align-items:center;gap:6px}
+.pt{width:12px;height:12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px currentColor;display:inline-block;flex:none}
+.p-flow{border-radius:2px;clip-path:polygon(0 0,100% 50%,0 100%);box-shadow:none;width:12px;height:13px;background:#888}
+.p-bool{transform:rotate(45deg);border-radius:2px;background:var(--if);color:var(--if)}.p-num{background:var(--val);color:var(--val)}.p-str{background:var(--str);color:var(--str)}.p-lore{background:#5b7cfa;color:#5b7cfa;border-radius:3px}
+svg.w{position:absolute;inset:0;pointer-events:none}
+/* 로어북에 붙이기 */
+.ln{position:absolute;background:var(--pane);border:1.5px solid var(--ln);border-radius:12px;width:230px;box-shadow:0 4px 14px #0000000f}
+.ln .h{display:flex;gap:6px;align-items:center;padding:8px 10px 6px;font-weight:700}.ln .h i{font-style:normal;font-size:11px;background:#e9e4fb;color:var(--ac);padding:1px 6px;border-radius:99px}
+.ln .k{padding:0 10px 8px;font-size:12px;color:var(--mu)}
+.mag{margin:0 8px 8px;border-radius:10px;padding:6px 9px;font-size:12.5px;color:#fff;display:flex;gap:6px;align-items:center}.mag b{font-weight:700}.mag .grip{opacity:.6}
+.addmag{margin:0 8px 8px;border:1.5px dashed var(--ln);border-radius:10px;padding:5px;text-align:center;color:var(--mu);font-size:12px}
+.varn{position:absolute;background:var(--pane);border:1.5px solid var(--val);border-radius:99px;padding:5px 12px;font-weight:700;font-size:12.5px}
+/* 꾸러미 상자 */
+.pk{position:absolute;border:2px solid var(--tog);border-radius:16px;background:color-mix(in srgb,var(--tog) 6%,var(--pane))}
+.pk .ph{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid color-mix(in srgb,var(--tog) 30%,transparent)}.pk .ph b{font-size:14px}.pk .ph .chip{font-size:11px;background:var(--tog);color:#fff;border-radius:99px;padding:1px 8px}
+.pk .ph .sw{width:30px;height:17px;border-radius:99px;background:#3fae7a;position:relative;margin-left:auto}.pk .ph .sw::after{content:"";position:absolute;right:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+.pk .desc{padding:6px 12px;font-size:12.5px;color:var(--mu)}.pk .acts{display:flex;gap:6px;padding:0 12px 10px}.btn{border:1px solid var(--ln);background:var(--pane);color:var(--tx);border-radius:8px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer}.btn.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+.pk .inner{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px}.mini{background:var(--pane);border:1px solid var(--ln);border-radius:9px;padding:5px 8px;font-size:12px;border-left:4px solid var(--do)}
+/* 로어북 편집 */
+.panel{background:var(--pane);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;width:min(420px,100%)}
+.f{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}.f>span{font-size:12px;color:var(--mu)}.f input,.f textarea{border:1px solid var(--ln);border-radius:8px;padding:7px 9px;font:inherit;background:var(--bg);color:var(--tx)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--ln);margin:6px 0 10px}.tabs span{padding:6px 10px;font-size:13px;border-bottom:2px solid transparent;color:var(--mu)}.tabs span.on{border-color:var(--ac);color:var(--tx);font-weight:700}
+.chk{display:flex;gap:14px;font-size:13px;margin-bottom:10px}.cond{border-left:3px solid var(--if);padding:4px 8px;margin:4px 0;font-size:13px;background:var(--bg);border-radius:0 8px 8px 0}
+.two{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.exp{position:relative;width:340px;background:var(--pane);border:2px solid var(--ac);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px #0002}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#eee8fb;color:var(--ac);margin-left:6px}
+</style></head><body>
+<header><h1>블럭·로어북 화면 목업</h1><p>세 가지 블럭 방식을 같은 예시("턴 끝에 · 체력이 30보다 작으면 · 부상 묘사를 프롬프트에 넣고 · 부상 횟수 +1")로 그렸어요. 블럭은 따로 칸에 두지 않고 로어북과 같은 판에 둬요.</p></header>
+<nav id="tabs"><button data-s="a" class="on">A. 스크래치식 끼우기</button><button data-s="b">B. 노드·포트 잇기</button><button data-s="c">C. 로어북에 붙이기</button><button data-s="bc">B+C 섞기</button><button data-s="pk">꾸러미 상자</button><button data-s="lore">로어북 편집 시안</button></nav>
+
+<section id="a" class="on">
+<h2>A. 스크래치식 — 모양이 맞는 것만 끼워져요</h2>
+<p class="lead">블럭 모양 자체가 "어디에 끼울 수 있는지"를 알려 줘요. 왼쪽 팔레트에서 하나를 누르면, 오른쪽에서 그 조각이 들어갈 수 있는 자리가 깜빡여요.</p>
+<div class="cols">
+<div class="pal" id="apal">
+<h4>언제 (모자 모양 — 맨 위에만)</h4>
+<div class="pz hat palitem" data-k="hat">턴 끝에</div>
+<h4>만약 (입 벌린 모양 — 안에 하기를 품음)</h4>
+<div class="cblk palitem" data-k="c"><div class="top">만약 <span class="slot hex emptyhex">조건</span></div><div class="mouth"></div><div class="bot" style="background:var(--if)"></div></div>
+<h4>하기 (홈·돌기 — 아래로 쌓임)</h4>
+<div class="pz doa palitem" data-k="stack">변수 <span class="slot oval emptyoval">값</span> 더하기</div>
+<h4>조건 (육각형 — 육각 구멍에만)</h4>
+<div class="palitem" data-k="hex"><span class="slot hex">체력 &lt; 30</span></div>
+<h4>값 (둥근 모양 — 둥근 구멍에만)</h4>
+<div class="palitem" data-k="oval"><span class="slot oval" style="background:var(--val);color:#fff">체력</span> <span class="slot oval">30</span></div>
+<p class="note">누르면 오른쪽에 들어갈 자리가 깜빡여요.</p>
+</div>
+<div class="board" style="padding:24px;min-height:430px">
+<div class="sc" id="ascript">
+<div class="pz hat">턴 끝에</div>
+<div class="cblk" id="acblk"><div class="top">만약 <span class="slot hex" id="ahex">체력 <span class="slot oval" style="background:var(--val);color:#fff;padding:0 8px" data-hole="oval">체력</span> &lt; <span class="slot oval" data-hole="oval">30</span></span></div>
+<div class="mouth" id="amouth">
+<div class="pz doa">프롬프트에 <span class="slot oval" data-hole="oval">"부상으로 숨이 가쁨"</span> 넣기</div>
+<div class="pz doa" id="alast">변수 <span class="slot oval" style="background:var(--val);color:#fff" data-hole="oval">부상 횟수</span> 에 <span class="slot oval" data-hole="oval">1</span> 더하기</div>
+</div><div class="bot" style="background:var(--if)"></div></div>
+</div>
+<div style="margin-top:28px" class="sc"><div class="pz hat" style="background:var(--tog)">토글 <span class="slot oval">상태창 보기</span> 가 켜져 있으면</div><div class="pz doa">상태창 보여 주기</div></div>
+</div></div>
+<table class="rules"><tr><th>조각</th><th>끼울 수 있는 곳</th><th>못 끼우는 곳</th></tr>
+<tr><td>언제(모자)</td><td class="ok">맨 위 한 자리</td><td class="no">다른 블럭 아래·안</td></tr>
+<tr><td>만약(입)</td><td class="ok">언제 아래, 하기 사이, 다른 만약 안</td><td class="no">맨 위</td></tr>
+<tr><td>하기(홈·돌기)</td><td class="ok">언제·하기 아래, 만약의 입 안</td><td class="no">조건 구멍</td></tr>
+<tr><td>조건(육각)</td><td class="ok">만약의 육각 구멍, 그리고/또는 안</td><td class="no">둥근 값 구멍</td></tr>
+<tr><td>값(둥근)</td><td class="ok">둥근 구멍(변수·숫자·글)</td><td class="no">육각 구멍</td></tr></table>
+<p class="note">좋은 점: 리스를 몰라도 모양만 보고 맞춰요. 아쉬운 점: 블럭끼리 '부르기'나 로어북과의 관계는 따로 선이 필요해요.</p>
+</section>
+
+<section id="b">
+<h2>B. 노드·포트 — 같은 색 점끼리만 이어져요</h2>
+<p class="lead">블럭마다 들어오는 점(왼쪽)과 나가는 점(오른쪽)이 있어요. 점의 색과 모양이 종류를 뜻하고, 같은 종류끼리만 선이 붙어요. 끌다가 안 맞는 점 위에 가면 빨갛게 거절돼요.</p>
+<div class="legend"><span><i class="pt p-flow"></i>흐름(무엇 다음에 무엇)</span><span><i class="pt p-bool"></i>참/거짓</span><span><i class="pt p-num"></i>숫자</span><span><i class="pt p-str"></i>글</span><span><i class="pt p-lore"></i>로어북 켜짐</span></div>
+<div class="board" style="height:470px;min-width:900px" id="bboard">
+<svg class="w" id="bsvg" width="1000" height="470"></svg>
+<div class="gn" style="left:20px;top:40px" id="n1"><div class="t" style="background:var(--when)">언제 · 턴 끝에</div><div class="r"><span></span><span>다음 <i class="pt p-flow" data-p="n1o"></i></span></div></div>
+<div class="gn" style="left:20px;top:170px" id="n2"><div class="t" style="background:#ff8a3d">변수 · 체력</div><div class="r"><span></span><span>값 <i class="pt p-num" data-p="n2o"></i></span></div></div>
+<div class="gn" style="left:250px;top:150px" id="n3"><div class="t" style="background:var(--if)">비교 · 보다 작음</div><div class="r"><span><i class="pt p-num" data-p="n3a"></i> A</span><span></span></div><div class="r"><span><i class="pt p-num" data-p="n3b"></i> B = 30</span><span>결과 <i class="pt p-bool" data-p="n3o"></i></span></div></div>
+<div class="gn" style="left:470px;top:40px" id="n4"><div class="t" style="background:var(--if)">만약</div><div class="r"><span><i class="pt p-flow" data-p="n4i"></i> 들어옴</span><span>참이면 <i class="pt p-flow" data-p="n4t"></i></span></div><div class="r"><span><i class="pt p-bool" data-p="n4c"></i> 조건</span><span>거짓이면 <i class="pt p-flow" data-p="n4f"></i></span></div></div>
+<div class="gn" style="left:720px;top:20px" id="n5"><div class="t" style="background:var(--do)">프롬프트에 넣기</div><div class="r"><span><i class="pt p-flow" data-p="n5i"></i></span><span><i class="pt p-flow" data-p="n5o"></i></span></div><div class="r"><span><i class="pt p-str" data-p="n5s"></i> "부상으로 숨이 가쁨"</span></div></div>
+<div class="gn" style="left:720px;top:150px" id="n6"><div class="t" style="background:var(--do)">변수 바꾸기 · 부상 횟수 +1</div><div class="r"><span><i class="pt p-flow" data-p="n6i"></i></span><span><i class="pt p-flow" data-p="n6o"></i></span></div></div>
+<div class="gn" style="left:250px;top:330px" id="n7"><div class="t" style="background:#5b7cfa">로어북 · 병원</div><div class="r"><span><i class="pt p-lore" data-p="n7i"></i> 켜기</span><span>켜짐 <i class="pt p-bool" data-p="n7o"></i></span></div></div>
+<div class="gn" style="left:720px;top:300px" id="n8"><div class="t" style="background:var(--do)">로어북 켜기</div><div class="r"><span><i class="pt p-flow" data-p="n8i"></i></span><span>대상 <i class="pt p-lore" data-p="n8o"></i></span></div></div>
+</div>
+<table class="rules"><tr><th>점</th><th>이어지는 것</th><th>예</th></tr>
+<tr><td><i class="pt p-flow"></i> 흐름</td><td class="ok">흐름 ↔ 흐름</td><td>턴 끝에 → 만약 → 프롬프트에 넣기 → 변수 +1</td></tr>
+<tr><td><i class="pt p-bool"></i> 참/거짓</td><td class="ok">비교·토글·로어북 켜짐 → 만약의 조건</td><td>병원 로어북이 켜졌으면</td></tr>
+<tr><td><i class="pt p-num"></i> 숫자</td><td class="ok">변수·계산 → 비교·변수 바꾸기</td><td>체력 → 비교 A</td></tr>
+<tr><td><i class="pt p-lore"></i> 로어북</td><td class="ok">로어북 켜기 → 로어북 노드의 '켜기'</td><td>부상이면 병원 로어북 켜기</td></tr></table>
+<p class="note">좋은 점: 로어북·변수·블럭이 한 판에서 선으로 다 보여요. 아쉬운 점: 노드가 많아져서 판이 넓어져요(꾸러미 상자로 접어 둠).</p>
+</section>
+
+<section id="c">
+<h2>C. 로어북에 붙이기 — 로어북 노드에 블럭을 자석처럼</h2>
+<p class="lead">블럭은 혼자 떠 있지 않고 로어북(또는 변수)에 붙어요. "이 로어북이 켜지면 → 무엇을 한다"가 바로 아래 줄로 보여요. 연결은 붙은 자리 자체예요.</p>
+<div class="board" style="height:400px;min-width:820px">
+<svg class="w" width="900" height="400"><path d="M250 110 C 330 110, 330 70, 390 70" stroke="#ff8a3d" stroke-width="2" fill="none" stroke-dasharray="5 4"/><path d="M250 150 C 330 150, 360 230, 430 240" stroke="#5b7cfa" stroke-width="2" fill="none"/><path d="M640 280 C 690 280, 700 120, 650 70" stroke="#ff8a3d" stroke-width="2" fill="none" stroke-dasharray="5 4"/></svg>
+<div class="ln" style="left:20px;top:30px"><div class="h">길드 습격 <i>설정</i></div><div class="k">활성화 키: 습격, 기습</div>
+<div class="mag" style="background:var(--do)"><span class="grip">⋮⋮</span>켜지면 · <b>체력</b> 에서 <b>20</b> 빼기</div>
+<div class="mag" style="background:var(--do)"><span class="grip">⋮⋮</span>켜지면 · <b>병원</b> 로어북도 켜기</div>
+<div class="addmag">+ 블럭 붙이기</div></div>
+<div class="varn" style="left:390px;top:55px">$ 체력</div>
+<div class="ln" style="left:430px;top:200px"><div class="h">병원 <i>장소</i></div><div class="k">활성화 키: 병원</div>
+<div class="mag" style="background:var(--if);color:#3a2d00"><span class="grip">⋮⋮</span>만약 <b>체력 &lt; 30</b> 일 때만 켜기</div>
+<div class="mag" style="background:var(--do)"><span class="grip">⋮⋮</span>켜지면 · 체력 <b>+10</b></div>
+<div class="addmag">+ 블럭 붙이기</div></div>
+<div class="ln" style="left:20px;top:250px;border-style:dashed"><div class="h">턴 끝 <i>시스템</i></div><div class="k">로어북이 아닌 블럭은 '시스템 노드'(턴 시작·턴 끝·태그)에 붙어요</div>
+<div class="mag" style="background:var(--do)"><span class="grip">⋮⋮</span>턴수 +1</div></div>
+</div>
+<table class="rules"><tr><th>붙일 수 있는 곳</th><th>붙는 블럭</th></tr>
+<tr><td>로어북 노드</td><td class="ok">"켜지면 ~하기", "만약 ~일 때만 켜기"(조건)</td></tr>
+<tr><td>변수 노드</td><td class="ok">"값이 바뀌면 ~하기", "~보다 작아지면 ~하기"</td></tr>
+<tr><td>시스템 노드(턴 시작·턴 끝·태그)</td><td class="ok">로어북과 상관없는 하기</td></tr>
+<tr><td>블럭 위</td><td class="no">블럭끼리는 안 붙음 — 순서는 붙은 줄 위아래</td></tr></table>
+<p class="note">좋은 점: 리스 로어북에 익숙한 사람에게 가장 자연스러워요. 아쉬운 점: 복잡한 갈래(만약 안의 만약)는 표현이 어려워요.</p>
+</section>
+
+<section id="bc">
+<h2>B+C 섞기 — 노드는 점으로 잇고, 자주 쓰는 건 노드에 붙여요</h2>
+<p class="lead">로어북·변수·블럭이 모두 점이 달린 노드예요. "이 로어북이 켜지면 ~"처럼 흔한 건 노드 아래에 자석처럼 붙이고(붙인 것 = 그 노드의 '켜짐' 점에 이은 것과 같아요), 갈래가 있는 흐름은 점끼리 선으로 이어요. 붙인 블럭을 판으로 끌어내면 선으로 이어진 노드가 되고, 선으로 이은 하기 노드를 로어북에 놓으면 붙어요.</p>
+<div class="legend"><span><i class="pt p-flow"></i>흐름</span><span><i class="pt p-bool"></i>참/거짓</span><span><i class="pt p-num"></i>숫자</span><span><i class="pt p-lore"></i>로어북</span><span>⋮⋮ 붙은 블럭(끌어내면 노드)</span></div>
+<div class="board" style="height:470px;min-width:960px">
+<svg class="w" width="1000" height="470">
+<path d="M262 96 C 330 96, 330 70, 392 70" stroke="#ff8a3d" stroke-width="2.4" fill="none"/>
+<path d="M500 82 C 560 82, 560 210, 612 214" stroke="#ff8a3d" stroke-width="2.4" fill="none"/>
+<path d="M232 330 C 400 330, 420 190, 612 186" stroke="#888" stroke-width="2.4" fill="none"/>
+<path d="M802 200 C 840 200, 840 300, 872 304" stroke="#888" stroke-width="2.4" fill="none"/>
+<path d="M802 226 C 830 226, 830 390, 560 392" stroke="#5b7cfa" stroke-width="2.4" fill="none"/>
+</svg>
+<div class="ln" style="left:20px;top:30px"><div class="h">길드 습격 <i>설정</i><span style="margin-left:auto"><i class="pt p-bool"></i></span></div><div class="k">활성화 키: 습격, 기습 · 켜짐 점 ◆</div>
+<div class="mag" style="background:var(--do)"><span class="grip">⋮⋮</span>켜지면 · <b>체력</b> 에서 <b>20</b> 빼기 <span style="margin-left:auto"><i class="pt p-num"></i></span></div>
+<div class="addmag">+ 블럭 붙이기 (켜지면 ~)</div></div>
+<div class="varn" style="left:392px;top:55px">$ 체력 <i class="pt p-num" style="margin-left:6px"></i></div>
+<div class="ln" style="left:20px;top:280px;border-style:dashed"><div class="h">턴 끝 <i>시스템</i><span style="margin-left:auto"><i class="pt p-flow"></i></span></div><div class="k">턴 시작·턴 끝·태그도 노드 — 여기서 흐름이 시작돼요</div>
+<div class="mag" style="background:var(--do)"><span class="grip">⋮⋮</span>턴수 +1</div></div>
+<div class="gn" style="left:612px;top:160px"><div class="t" style="background:var(--if)">만약 · 체력 &lt; 30</div><div class="r"><span><i class="pt p-flow"></i> 들어옴</span><span>참이면 <i class="pt p-flow"></i></span></div><div class="r"><span><i class="pt p-num"></i> 체력</span><span>로어북 켜기 <i class="pt p-lore"></i></span></div></div>
+<div class="gn" style="left:872px;top:280px;min-width:110px"><div class="t" style="background:var(--do)">프롬프트</div><div class="r"><span><i class="pt p-flow"></i></span><span>"부상…"</span></div></div>
+<div class="ln" style="left:330px;top:350px;width:230px"><div class="h">병원 <i>장소</i><span style="margin-left:auto"><i class="pt p-lore"></i> 켜기</span></div><div class="k">활성화 키: 병원</div>
+<div class="mag" style="background:var(--do)"><span class="grip">⋮⋮</span>켜지면 · 체력 <b>+10</b></div></div>
+</div>
+<table class="rules"><tr><th>하고 싶은 것</th><th>쓰는 법</th></tr>
+<tr><td>로어북이 켜지면 변수 바꾸기·다른 로어북 켜기</td><td class="ok">그 로어북 노드에 블럭 붙이기(C)</td></tr>
+<tr><td>매 턴 하는 일</td><td class="ok">턴 시작·턴 끝 시스템 노드에 붙이기(C)</td></tr>
+<tr><td>조건 갈래·여러 단계</td><td class="ok">점끼리 선으로(B): 턴 끝 → 만약 → 하기</td></tr>
+<tr><td>변수를 읽어 쓰기</td><td class="ok">변수 노드의 숫자 점 → 만약·하기의 숫자 점(B)</td></tr>
+<tr><td>안 되는 연결</td><td class="no">숫자 점 → 글 칸, 흐름 점 → 숫자 칸 (끌면 빨갛게 거절)</td></tr></table>
+<p class="note">데이터는 지금 블럭(언제·만약·하기) 그대로라 엔진·세 앱 호환은 바뀌지 않아요. 화면만 바뀌어요: 붙은 블럭 = "그 로어북이 켜지면" 블럭, 선으로 이은 줄 = 한 블럭.</p>
+</section>
+<section id="pk">
+<h2>꾸러미 상자 — 넣으면 상자 하나로 접혀요</h2>
+<p class="lead">꾸러미를 넣으면 블럭이 흩어지지 않고 이름 붙은 상자 하나로 묶여요. 상자 머리에 무엇을 하는지 한 줄, 켜고 끄기, 설정, 펼치기가 있어요.</p>
+<div class="board" style="height:400px;min-width:820px">
+<div class="pk" style="left:20px;top:20px;width:380px"><div class="ph"><span class="chip">꾸러미</span><b>상태 태그</b><span class="sw"></span></div>
+<div class="desc">AI 대답의 [체력-10] [돈+50] 태그를 읽어 변수에 반영하고 화면에서 숨겨요. 매 턴 지금 값을 AI에게 알려 줘요.</div>
+<div class="acts"><button class="btn pri">설정 (체력·돈·장소)</button><button class="btn">펼쳐서 블럭 보기 ▾</button><button class="btn">시험해 보기</button></div>
+<div class="inner"><span class="mini">사용법 알려 주기</span><span class="mini">[체력] 읽기</span><span class="mini">[돈] 읽기</span><span class="mini">[장소] 읽기</span></div></div>
+<div class="pk" style="left:430px;top:20px;width:360px"><div class="ph"><span class="chip">꾸러미</span><b>선택지 버튼</b><span class="sw"></span></div>
+<div class="desc">AI가 대답 끝에 [선택: A / B]를 쓰면 버튼으로 바뀌어요.</div>
+<div class="acts"><button class="btn pri">설정</button><button class="btn">펼치기 ▾</button></div></div>
+<div class="pk" style="left:430px;top:190px;width:360px;border-style:dashed;opacity:.85"><div class="ph"><span class="chip">꾸러미</span><b>상태창</b> <span class="note">· 상태 태그 변수를 씀</span><span class="sw"></span></div>
+<div class="desc">상태 태그 상자의 <b>체력·돈</b>을 막대로 보여 줘요. (상자끼리 쓰는 변수는 선으로)</div></div>
+<svg class="w" width="900" height="400"><path d="M400 120 C 420 120, 410 250, 430 250" stroke="#ff8a3d" stroke-width="2" fill="none" stroke-dasharray="5 4"/></svg>
+</div>
+</section>
+
+<section id="lore">
+<h2>로어북 편집 시안</h2>
+<p class="lead">왼쪽은 리스 로어북 편집 화면과 같은 순서(리스에서 온 사람이 바로 찾게), 오른쪽은 지도 노드에서 바로 펼쳐 고치기예요.</p>
+<div class="two">
+<div class="panel"><b>① 리스식 패널 (오른쪽 1/3)</b>
+<div class="tabs"><span class="on">기본 (리스)</span><span>Dusk 규칙</span><span>붙은 블럭 2</span></div>
+<label class="f"><span>이름</span><input value="길드 습격"></label>
+<div class="chk"><label><input type="checkbox" checked> 사용</label><label><input type="checkbox"> 언제나 활성화</label><label><input type="checkbox"> 멀티플 키</label></div>
+<label class="f"><span>활성화 키</span><input value="습격, 기습"></label>
+<label class="f"><span>프롬프트</span><textarea rows="4">길드 본부가 밤중에 습격당한다…</textarea></label>
+<div class="chk"><span>배치 순서 <input style="width:56px" value="100"></span><label><input type="checkbox"> 정규식 사용</label></div>
+<p class="note">'Dusk 규칙' 탭: 언제 켜질까·확률·연쇄·변수 / '붙은 블럭' 탭: 이 로어북에 붙은 블럭 목록(C 방식일 때)</p></div>
+<div><b>② 노드에서 바로 (더블클릭)</b>
+<div class="board" style="width:380px;height:330px;padding:16px;margin-top:8px">
+<div class="exp"><div style="display:flex;justify-content:space-between"><b>길드 습격</b><span class="tag">설정</span></div>
+<label class="f" style="margin-top:6px"><span>활성화 키</span><input value="습격, 기습"></label>
+<label class="f"><span>프롬프트</span><textarea rows="3">길드 본부가 밤중에 습격당한다…</textarea></label>
+<div class="cond">확률 70% · 한 번 켜지면 3턴 쉼 <span class="note">(누르면 바꾸기)</span></div>
+<div style="display:flex;gap:6px;margin-top:8px"><button class="btn pri">닫기</button><button class="btn">자세히 (옆 패널)</button></div></div>
+</div></div></div>
+</section>
+
+<script>
+const tabs=document.getElementById("tabs");tabs.onclick=(e)=>{const b=e.target.closest("button");if(!b)return;for(const x of tabs.children)x.classList.toggle("on",x===b);for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id===b.dataset.s);if(b.dataset.s==="b")wire();};
+// A: 누르면 들어갈 자리 깜빡임
+const clear=()=>{for(const x of document.querySelectorAll(".hl,.hlbar"))x.classList.remove("hl","hlbar");for(const x of document.querySelectorAll(".palitem.sel"))x.classList.remove("sel");};
+document.getElementById("apal").onclick=(e)=>{const it=e.target.closest(".palitem");if(!it)return;clear();it.classList.add("sel");const k=it.dataset.k;
+ if(k==="hat")document.querySelector("#ascript").classList.add("hl");
+ if(k==="c"||k==="stack"){document.getElementById("amouth").classList.add("hl");document.getElementById("alast").classList.add("hlbar");}
+ if(k==="hex")document.getElementById("ahex").classList.add("hl");
+ if(k==="oval")for(const x of document.querySelectorAll("[data-hole=oval]"))x.classList.add("hl");};
+// B: 선
+function wire(){const svg=document.getElementById("bsvg"),bd=document.getElementById("bboard"),r0=bd.getBoundingClientRect(),P=(id)=>{const e=document.querySelector(`[data-p="${id}"]`).getBoundingClientRect();return[e.left-r0.left+e.width/2+bd.scrollLeft,e.top-r0.top+e.height/2+bd.scrollTop];};
+ const L=[["n1o","n4i","#888"],["n4t","n5i","#888"],["n5o","n6i","#888"],["n2o","n3a","#ff8a3d"],["n3o","n4c","#e8b52e"],["n6o","n8i","#888"],["n8o","n7i","#5b7cfa"]];
+ svg.innerHTML=L.map(([a,b,c])=>{const[x1,y1]=P(a),[x2,y2]=P(b),dx=Math.max(40,(x2-x1)/2);return`<path d="M${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}" stroke="${c}" stroke-width="2.4" fill="none"/>`}).join("")+(()=>{const[x1,y1]=P("n2o"),[x2,y2]=P("n5s");return`<path d="M${x1} ${y1} C ${x1+120} ${y1}, ${x2-120} ${y2}, ${x2} ${y2}" stroke="#d9434a" stroke-width="2" stroke-dasharray="4 4" fill="none"/><text x="${(x1+x2)/2}" y="${(y1+y2)/2+4}" fill="#d9434a" font-size="12" font-weight="700">✕ 숫자 → 글 칸은 안 붙어요</text>`})();}
+addEventListener("resize",()=>document.getElementById("b").classList.contains("on")&&wire());
+</script>
+</body></html>

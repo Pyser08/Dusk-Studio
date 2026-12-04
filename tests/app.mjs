@@ -85,7 +85,8 @@ try {
     await p.locator(".bpal .ptabs").getByRole("button", { name: "꾸러미" }).click(); await p.locator(".bpal .pk2").filter({ has: p.locator(".pn", { hasText: /^상태 태그/ }) }).click();
     ok("4단계: 꾸러미 미리보기", await until(() => p.locator("dialog .packprev").innerText().then((t) => t.includes("생길 것: 블럭 4개") && t.includes("[체력] 태그 읽기") && t.includes("체력을(를) 태그대로 바꾸기 (0~100)"))), await p.locator("dialog").innerText().catch(() => ""));
     const nbp = await blks(); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click();
-    ok("4단계: 넣으면 블럭 4개 + 꾸러미 표시", await until(async () => (await blks()) === nbp + 4 && (await p.locator(".nd.blk .bpack").count()) === 4), await blks());
+    ok("4단계: 넣으면 꾸러미 상자 하나(블럭 4개·토글 접힘)", await until(async () => (await blks()) === nbp && (await p.locator(".pkb", { hasText: "상태 태그" }).locator(".pkm .mini").count()) === 5), await p.locator(".pkb").first().innerText().catch(() => "상자 없음"));
+    await p.locator(".pkb", { hasText: "상태 태그" }).getByRole("button", { name: /펼쳐서/ }).evaluate((e) => e.click()); ok("4단계: 펼치면 블럭 노드", await until(async () => (await p.locator(".pkb .nd.blk .bpack").count()) === 4)); await p.locator(".pkb", { hasText: "상태 태그" }).getByRole("button", { name: /접기/ }).evaluate((e) => e.click());
     ok("4단계: 기본 변수에 시작값", (await p.evaluate(() => duskEngine.DBState.db.characters.at(-1).defaultVariables)).includes("체력=100"));
     await p.waitForTimeout(700); if (await p.locator(".test").isHidden().catch(() => true)) await btn("시험").click(); await pane("대화").catch(() => {}); answer = "칼에 베였다. [체력-30] [장소:시장] [돈+5]"; const n2 = got.length; await p.getByLabel("봇에게 말 걸기").fill("시장에 간다"); await p.getByLabel("봇에게 말 걸기").press("Enter");
     ok("4단계: 태그가 변수에 반영", await until(async () => { const v = await vars(); return v.$체력 === "70" && v.$장소 === "시장" && v.$돈 === "5"; }, 15000), await vars());
@@ -108,7 +109,7 @@ try {
     await shot("pack-hud-choice");
     // 6단계: 꾸러미 E 연출 감독 · H 문체·시점
     for (const nm of ["연출 감독", "문체·시점"]) { await packBtn(nm).click(); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click(); await p.waitForTimeout(300); }
-    ok("6단계: 토글 노드(연출 감독·문체 지시·시점·분량)", await until(() => p.evaluate(() => ["연출 감독", "문체 지시", "시점", "분량"].every((n) => [...document.querySelectorAll(".nd.tgn .nm")].some((x) => x.textContent === n)))));
+    ok("6단계: 꾸러미 상자 둘(연출 감독·문체·시점)", await until(async () => (await p.locator(".pkb", { hasText: "연출 감독" }).count()) === 1 && (await p.locator(".pkb", { hasText: "문체·시점" }).locator(".pkm .mini.tg").count()) === 3));
     await p.waitForTimeout(700); const reqs = [];
     for (const r of ["조용했다. [긴장:10]", "여전히 조용. [긴장:12]", "평화. [긴장:8]"]) { answer = r; const n0 = got.length; await p.getByLabel("봇에게 말 걸기").fill("다음"); await p.getByLabel("봇에게 말 걸기").press("Enter"); await until(async () => got.length > n0 && !(await p.locator(".test .stop, .test [aria-label='멈추기']").count()), 15000); await p.waitForTimeout(500); reqs.push(got.slice(n0).map((x) => x.b).join("")); }
     ok("6단계: 평온 3턴째에 사건 지시", reqs[2].includes("[연출] 평온이 오래") && !reqs[1].includes("[연출] 평온이 오래"), reqs.map((x) => (x.match(/평온 \d+턴째/) ?? [""])[0]).join(" / "));
@@ -132,7 +133,7 @@ try {
     await p.locator(".bpal .ptabs").getByRole("button", { name: "블럭" }).click(); // 팔레트 탭은 저장되므로 되돌려 둔다
     await p.waitForTimeout(500); await shot("blocks-map");
     // 복사·붙여넣기(⌘C/⌘V)
-    const nb2 = await blks(); await p.locator(".nd.blk.sel .bh b").first().evaluate((e) => e.click()); await p.waitForTimeout(300); await p.locator(".map").focus(); await key("c"); await key("v");
+    const nb2 = await blks(); await p.locator(".lane .lk > .nd.blk .bh b").first().evaluate((e) => e.click()); await p.waitForTimeout(300); await p.locator(".map").focus(); await key("c"); await key("v");
     ok("블럭 ⌘C/⌘V", await until(async () => (await blks()) === nb2 + 1), await blks());
     // 처음 보는 사람 기준 시험: 빈 봇에서 팔레트만으로 '턴 끝에 턴수 +1'과 '출력 HP 태그 읽고 숨기기'
     await p.evaluate(() => { __dusk.S.view = "cards"; __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); }); await btn("빈 봇").click(); await p.evaluate(() => { __dusk.S.view = "map"; __dusk.draw(); });

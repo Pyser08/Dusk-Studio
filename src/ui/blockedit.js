@@ -110,6 +110,35 @@ export function blockIssues(blocks, toggles, known = { w: new Set(), r: new Set(
     const raw = blocks.find((x) => x.id === b.id); if (raw?.when?.t === "tag" && !String(raw.when.name ?? "").trim()) out.push({ level: "err", id: b.id, msg: `${blockTitle(raw)}: 태그 이름이 비어 있어요 ('*'로 쓰면 아무 태그)` });
     for (const a of b.do) if (a.t === "prompt" && !a.text.trim()) out.push({ level: "err", id: b.id, msg: `${blockTitle(b)}: 프롬프트에 넣을 글이 비어 있어요` });
   }
+  out.push(...neverTrue(nb, blocks, toggles, known));
+  return out;
+}
+// '절대 안 켜지는 조건' 찾기:
+//   ① 확률 0% 이하  ② 고르기 토글의 없는 항목  ③ '모두 만족'인데 같은 변수의 숫자 범위가 겹치지 않음(체력 > 50 그리고 체력 < 30)
+//   ④ 변수를 바꾸는 곳이 블럭뿐이고 모두 범위(최소~최대)가 있는데, 그 범위로는 맞을 수 없는 비교(최소 0인데 체력 < 0)
+const num = (v) => (String(v ?? "").trim() !== "" && !isNaN(Number(v)) ? Number(v) : null);
+function bound(op, v) { const n = num(v); if (n === null) return null; return op === ">" ? [n, Infinity, true, false] : op === ">=" ? [n, Infinity, false, false] : op === "<" ? [-Infinity, n, false, true] : op === "<=" ? [-Infinity, n, false, false] : op === "=" ? [n, n, false, false] : null; }
+const meet = (a, b) => { const lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1]), lx = lo === a[0] && a[2] || lo === b[0] && b[2], hx = hi === a[1] && a[3] || hi === b[1] && b[3]; return [lo, hi, lx, hx]; };
+const emptyR = (r) => r[0] > r[1] || (r[0] === r[1] && (r[2] || r[3]));
+export function varRanges(nb, known = {}) {
+  const R = new Map(), open = new Set(known.ext ?? []);
+  for (const b of nb) for (const a of b.do) if (a.t === "set" && a.name) { if (a.op === "=" && num(a.val) !== null && a.min === undefined && a.max === undefined) { const r = R.get(a.name) ?? { lo: Infinity, hi: -Infinity, ok: true }; r.lo = Math.min(r.lo, num(a.val)); r.hi = Math.max(r.hi, num(a.val)); R.set(a.name, r); continue; } if (a.min === undefined || a.max === undefined) { open.add(a.name); continue; } const r = R.get(a.name) ?? { lo: Infinity, hi: -Infinity, ok: true }; r.lo = Math.min(r.lo, a.min); r.hi = Math.max(r.hi, a.max); R.set(a.name, r); }
+  for (const [n, init] of Object.entries(known.init ?? {})) { const r = R.get(n); const v = num(init); if (!r) continue; if (v === null) open.add(n); else { r.lo = Math.min(r.lo, v); r.hi = Math.max(r.hi, v); } }
+  for (const n of open) R.delete(n);
+  return R;
+}
+function neverTrue(nb, raw, toggles, known) {
+  const out = [], R = varRanges(nb, known), why = (b, m) => out.push({ level: "warn", id: b.id, msg: `${blockTitle(raw.find((x) => x.id === b.id) ?? b)}: 절대 안 켜지는 조건 — ${m}` });
+  const one = (b, c) => {
+    if (c.t === "prob" && num(c.p) !== null && num(c.p) <= 0) return why(b, `확률이 ${c.p}%예요`);
+    if (c.t === "toggle" && c.op === "is") { const t = toggles.find((x) => x.key === c.key); if (t?.kind === "select" && (num(c.val) === null || num(c.val) >= (t.opts?.length ?? 0) || num(c.val) < 0)) return why(b, `토글 '${t.name}'에 없는 항목이에요`); }
+    if (c.t === "var") { const r = R.get(c.name), bd = bound(c.op, c.val); if (r && bd && emptyR(meet([r.lo, r.hi, false, false], bd))) why(b, `'${c.name}'은(는) ${r.lo}~${r.hi} 사이로만 바뀌는데 ${c.op} ${c.val}을(를) 봐요`); }
+  };
+  for (const b of nb) {
+    const list = b.if.list;
+    for (const c of list) one(b, c);
+    if (b.if.mode !== "any") { const per = new Map(); for (const c of list) if (c.t === "var") { const bd = bound(c.op, c.val); if (!bd) continue; const cur = per.get(c.name); const m = cur ? meet(cur, bd) : bd; per.set(c.name, m); if (cur && emptyR(m)) why(b, `'${c.name}'의 조건끼리 맞을 수 없어요`); } }
+  }
   return out;
 }
 // 지도용 변수·선: 블럭이 읽는 변수(r)·바꾸는 변수(w)·부르는 블럭·보는 토글

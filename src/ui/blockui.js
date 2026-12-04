@@ -15,6 +15,7 @@ const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x))); // �
 function edit(env, text, fn) { env.change(text, () => { const d = blocksOf(env.o, env.k), data = { blocks: clone(d.blocks), toggles: clone(d.toggles) }; fn(data); setBlocks(env.o, env.k, data); }); }
 const place = (env, key, at, size) => { const v = at ?? env.center?.() ?? { p: "L:flow", x: C, y: 2 * C }; env.lay[key] = { x: Math.max(C, v.x ?? C), y: Math.max(2 * C, v.y ?? 2 * C), w: size.w, h: size.h, p: "L:flow" }; env.fixed([key]); env.saveLayout(); };
 const BLK = { w: 13 * C, h: 4 * C }, TGL = { w: 9 * C, h: 2 * C };
+let CLIP = null;
 const remember = (id) => ls.set(LS.recent, [id, ...ls.get(LS.recent, []).filter((x) => x !== id)].slice(0, 5));
 
 // 팔레트 항목 하나를 쓴다. target: { id } 블럭 위 | { at } 지도 자리 | null(클릭)
@@ -47,6 +48,18 @@ export async function blockAct(env, name, a) {
   if (name === "dup") { let c; edit(env, "복제했어요", (data) => { const i = data.blocks.findIndex((x) => x.id === a.id); if (i < 0) return; c = { ...clone(data.blocks[i]), id: newId(), name: (data.blocks[i].name || blockTitle(data.blocks[i])) + " 사본" }; data.blocks.splice(i + 1, 0, c); }); if (c) { const v = env.lay["b:" + a.id]; place(env, "b:" + c.id, v ? { x: v.x + C, y: v.y + v.h + C } : null, BLK); } return; }
   if (name === "remove") { const gone = new Set(a.ids); edit(env, gone.size > 1 ? `블럭 ${gone.size}개를 지웠어요` : "블럭을 지웠어요", (data) => { data.blocks = data.blocks.filter((x) => !gone.has(x.id)); for (const b of data.blocks) b.do = b.do.filter((x) => !(x.t === "call" && gone.has(x.id))); }); return env.select(null); }
   if (name === "tremove") { edit(env, "토글을 지웠어요", (data) => { data.toggles = data.toggles.filter((t) => t.key !== a.key); }); return env.select(null); }
+  // 복사·붙여넣기: 앱 안 클립보드 + 시스템 클립보드(다른 봇·모듈에도 붙여 넣게). 붙이면 새 id, 같이 복사한 블럭끼리의 '부르기'는 새 id로 이어 준다
+  if (name === "copy") { const d = blocksOf(env.o, env.k), list = d.blocks.filter((b) => a.ids.includes(b.id)), keys = new Set(list.flatMap((b) => JSON.stringify(b.if ?? {}).match(/"key":"([^"]+)"/g) ?? []).map((m) => m.slice(7, -1))), payload = { dusk_blocks: 1, blocks: clone(list), toggles: clone(d.toggles.filter((t) => keys.has(t.key))) }; CLIP = payload; try { await navigator.clipboard.writeText(JSON.stringify(payload)); } catch { /* 앱 안 클립보드만 */ } return toast(`블럭 ${list.length}개를 복사했어요`); }
+  if (name === "paste") {
+    let pl = CLIP; try { const t = await navigator.clipboard.readText(); const j = JSON.parse(t); if (j?.dusk_blocks) pl = j; } catch { /* 시스템 클립보드에 블럭 없음 */ }
+    if (!pl?.blocks?.length) return toast("붙여 넣을 블럭이 없어요. 블럭을 고르고 ⌘C(Ctrl+C)로 복사해요");
+    const map = new Map(pl.blocks.map((b) => [b.id, newId()])), made = [];
+    edit(env, `블럭 ${pl.blocks.length}개를 붙여 넣었어요`, (data) => {
+      for (const t of pl.toggles ?? []) if (!data.toggles.some((x) => x.key === t.key)) data.toggles.push(clone(t));
+      for (const b0 of pl.blocks) { const b = clone(b0); b.id = map.get(b0.id); for (const x of b.do ?? []) if (x.t === "call" && map.has(x.id)) x.id = map.get(x.id); if (data.blocks.some((y) => (y.name || "") === (b.name || "") && b.name)) b.name += " 사본"; data.blocks.push(b); made.push(b.id); }
+    });
+    const at = env.center?.() ?? { x: C, y: 2 * C }; made.forEach((id, i) => place(env, "b:" + id, { x: at.x + i * C, y: at.y + i * 5 * C }, BLK)); env.fixed(made.map((id) => "b:" + id)); return env.select("b:" + made[0]);
+  }
   if (name === "lua") { const d = blocksOf(env.o, env.k), code = buildBlockLua(d.blocks, d.toggles) ?? "(켜진 블럭이 없어서 Lua가 없어요)"; return box("블럭 Lua (읽기 전용)", h("pre", { class: "code luav" }, code), [["닫기", null]]); }
 }
 

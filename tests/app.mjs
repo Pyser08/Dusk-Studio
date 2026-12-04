@@ -77,6 +77,20 @@ try {
     ok("끌어 놓으면 새 블럭", await until(async () => (await blks()) === n0b + 2), await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return (t?.className ?? "") + " / " + JSON.stringify(document.querySelector(".map")?.dropTarget?.(x, y)); }, [dst.x + 30, dst.y + dst.height * 0.45]));
     ok("빈 태그 이름은 '고칠 곳'", await until(() => p.locator(".mapbar").innerText().then((t) => /고칠 곳 \d+개/.test(t))), await p.locator(".mapbar").innerText());
     await p.waitForTimeout(500); await shot("blocks-map");
+    // 복사·붙여넣기(⌘C/⌘V)
+    const nb2 = await blks(); await p.locator(".nd.blk.sel .bh b").click(); await key("c"); await key("v");
+    ok("블럭 ⌘C/⌘V", await until(async () => (await blks()) === nb2 + 1), await blks());
+    // 처음 보는 사람 기준 시험: 빈 봇에서 팔레트만으로 '턴 끝에 턴수 +1'과 '출력 HP 태그 읽고 숨기기'
+    await p.evaluate(() => { __dusk.S.view = "cards"; __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); }); await btn("빈 봇").click(); await p.evaluate(() => { __dusk.S.view = "map"; __dusk.draw(); });
+    await until(() => p.locator(".bpal .pi").count()); const t0 = Date.now(); let clicks = 0; const pal = async (t) => { clicks++; await p.locator(".bpal .plist .pi").filter({ has: p.locator(".pn", { hasText: new RegExp("^" + t + "$") }) }).first().click(); }; const fill = async (sel, v) => { clicks++; await p.locator(sel).first().click(); await p.locator(".fpop input").fill(v); await p.locator(".fpop input").press("Enter"); };
+    await pal("턴 끝에"); await pal("변수 바꾸기"); await fill(".nd.blk.sel .fld.f-var.empty", "턴수");
+    await pal("출력에 태그가 나오면"); await fill(".nd.blk.sel .fld.f-text.empty", "HP"); await pal("변수를 태그대로"); await pal("태그 숨기기");
+    const made = await p.evaluate(() => { const c = duskEngine.DBState.db.characters.at(-1), st = c.globalLore.find((e) => e.extentions?.da_blocks); return { b: st?.extentions.da_blocks.blocks ?? [], lua: (c.triggerscript ?? []).some((t) => String(t.effect?.[0]?.code ?? "").startsWith("-- DUSK-BLOCKS")) }; });
+    await p.waitForTimeout(600); const bar = await p.locator(".mapbar").innerText();
+    console.log(`· 팔레트만으로 시험 블럭 2개: 누르기 ${clicks}번 + 글 2번, 자동 조작 ${Math.round((Date.now() - t0) / 100) / 10}초`);
+    ok("팔레트만으로 시험 블럭 2개", made.b.length === 2 && made.b[0].do[0].name === "턴수" && made.b[1].when.name === "HP" && made.b[1].do.map((x) => x.t + (x.op ?? "")).join() === "settag,hide" && made.b[1].do[0].name === "HP" && !/고칠 곳/.test(bar), JSON.stringify(made.b) + " " + bar);
+    await p.waitForTimeout(800); ok("저장하면 Lua 트리거가 생김", await until(() => p.evaluate(() => (duskEngine.DBState.db.characters.at(-1).triggerscript ?? []).some((t) => String(t.effect?.[0]?.code ?? "").startsWith("-- DUSK-BLOCKS")))));
+    await shot("blocks-fresh");
     await p.evaluate(() => { __dusk.S.view = "cards"; __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); });
   }
   { const big = await p.evaluate(async () => { const c = duskEngine.createBlankChar(); c.name = "큰 봇"; c.triggerscript = []; c.chats[0].fmIndex = -1; c.globalLore = Array.from({ length: 600 }, (_, i) => ({ key: "키워드" + i, comment: "설정 " + i, content: ("내용 " + i + " ").repeat(120), mode: "normal", insertorder: 100, alwaysActive: false, secondkey: "", selective: false })); duskEngine.DBState.db.characters.push(c); const S = __dusk.S; S.kind = "bot"; S.i = duskEngine.DBState.db.characters.length - 1; S.home = false; S.open = null; S.test = false; const t = performance.now(); __dusk.draw(); document.body.offsetHeight; return performance.now() - t; }); console.log("· 설정 600개 작업판 그리기(ms):", Math.round(big)); ok("큰 봇 작업판 0.8초 안", big < 800, String(big));

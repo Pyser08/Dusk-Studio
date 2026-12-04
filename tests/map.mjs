@@ -182,3 +182,19 @@ test("블럭 저장: 숨은 항목·Lua 트리거·토글 묶음, 지도엔 안 
   assert.equal(o.globalLore.length, 1); assert.equal(o.triggerscript.length, 0); assert.equal(o.customModuleToggle, "mood=기분");
   assert.equal(mergeToggleText("", ""), "");
 });
+
+test("블럭 검사: 절대 안 켜지는 조건", async () => {
+  const { blockIssues } = await import("../src/ui/blockedit.js");
+  const B = [
+    { id: "a", name: "HP 깎기", when: { t: "tag", name: "HP" }, do: [{ t: "set", name: "HP", op: "tag", min: 0, max: 100 }] },
+    { id: "b", name: "죽음", when: { t: "start" }, if: { list: [{ t: "var", name: "HP", op: "<", val: "0" }] }, do: [{ t: "prompt", text: "x" }] },
+    { id: "c", name: "모순", when: { t: "start" }, if: { list: [{ t: "var", name: "돈", op: ">", val: "50" }, { t: "var", name: "돈", op: "<", val: "30" }] }, do: [{ t: "prompt", text: "x" }] },
+    { id: "d", name: "0%", when: { t: "start" }, if: { list: [{ t: "prob", p: 0 }, { t: "toggle", key: "dusk_lv", op: "is", val: "5" }] }, do: [{ t: "prompt", text: "x" }] },
+    { id: "e", name: "괜찮음", when: { t: "start" }, if: { mode: "any", list: [{ t: "var", name: "HP", op: "<=", val: "0" }, { t: "var", name: "돈", op: ">", val: "50" }] }, do: [{ t: "prompt", text: "x" }] }
+  ];
+  const T = [{ key: "dusk_lv", name: "난이도", kind: "select", opts: ["쉬움", "어려움"], def: 0 }];
+  const m = blockIssues(B, T, { w: new Set(["HP", "돈"]), r: new Set(), init: { HP: "50" }, ext: new Set(["돈"]) }).filter((x) => /절대 안 켜지는/.test(x.msg));
+  const by = (id) => m.filter((x) => x.id === id).map((x) => x.msg).join(" | ");
+  assert.match(by("b"), /0~100 사이로만/); assert.match(by("c"), /조건끼리 맞을 수 없어요/); assert.match(by("d"), /확률이 0%/); assert.match(by("d"), /없는 항목/);
+  assert.equal(by("e"), "", "또는 묶음·범위 안의 조건은 경고 안 함");
+});

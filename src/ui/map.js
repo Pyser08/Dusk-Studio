@@ -409,6 +409,8 @@ export function mapEl(ctx) {
   });
   el.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea,select")) return; const lore = [...picked].filter((q) => q.startsWith("n:") || q.startsWith("f:")), blks = [...picked, ...(sel?.startsWith("b:") && !picked.size ? [sel] : [])].filter((q) => q.startsWith("b:")).map((q) => q.slice(2));
     if ((e.key === "Delete" || e.key === "Backspace") && blks.length && !lore.length) { e.preventDefault(); return ctx.act("blk:remove", { ids: blks }); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && blks.length && !lore.length) { e.preventDefault(); return ctx.act("blk:copy", { ids: blks }); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); return ctx.act("blk:paste", {}); }
     if ((e.key === "Delete" || e.key === "Backspace") && lore.length) { e.preventDefault(); ctx.act("remove", { keys: lore }); }
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && lore.length) { e.preventDefault(); const r = pbar.getBoundingClientRect(); groupMenu(r.left + 40, r.bottom + 4); }
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); setPick([...inner.querySelectorAll('[data-key^="n:"],[data-key^="f:"]')].map((x) => x.dataset.key)); }

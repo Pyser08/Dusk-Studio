@@ -3,6 +3,8 @@
 import { h, B, I, ic, toast, ask, box } from "./lib.js";
 import { PALETTE, GROUP_LABEL, searchPalette, newBlock, attach, newToggle, setAt, getAt, removeAt, moveAt, blockTitle, blockIssues, VAR_OP_TEXT, SET_TEXT } from "./blockedit.js";
 import { blocksOf, setBlocks } from "./blockstore.js";
+import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults } from "./packs.js";
+import { blockText } from "./blockedit.js";
 import { buildBlockLua } from "../../vendor/atelier/src/engine/blockslua.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
 
@@ -60,6 +62,8 @@ export async function blockAct(env, name, a) {
     });
     const at = env.center?.() ?? { x: C, y: 2 * C }; made.forEach((id, i) => place(env, "b:" + id, { x: at.x + i * C, y: at.y + i * 5 * C }, BLK)); env.fixed(made.map((id) => "b:" + id)); return env.select("b:" + made[0]);
   }
+  if (name === "packedit") return openPack(env, a.pack);
+  if (name === "packremove") return removePack(env, a.pack);
   if (name === "lua") { const d = blocksOf(env.o, env.k), code = buildBlockLua(d.blocks, d.toggles) ?? "(켜진 블럭이 없어서 Lua가 없어요)"; return box("블럭 Lua (읽기 전용)", h("pre", { class: "code luav" }, code), [["닫기", null]]); }
 }
 
@@ -76,7 +80,7 @@ export function paletteEl(env) {
     h("div", { class: "ph" }, h("b", { title: "블럭 팔레트 (Dusk 기능): 언제·만약·하기를 골라 자동 동작을 짜요. 저장하면 트리거(Lua)로 봇에 들어가요" }, "블럭 팔레트"), h("span", { class: "grow" }), I("side", "팔레트 접기", () => { ls.set(LS.fold, true); env.redraw(); })),
     search,
     h("div", { class: "seg ptabs" }, [["packs", "꾸러미", "여러 블럭을 묶은 완성 기능(상태 태그·상태창 등)"], ["blocks", "블럭", "언제·만약·하기·토글 낱개"]].map(([k, t, tip]) => h("button", { title: tip, class: tab === k ? "on" : "", onclick: () => { ls.set(LS.tab, k); env.redrawPal(); } }, t))),
-    tab === "packs" ? h("div", { class: "plist" }, h("p", { class: "mu small" }, "꾸러미(상태 태그·상태창·선택지 버튼…)는 다음 단계에서 들어와요. 지금은 '블럭' 탭에서 하나씩 만들어요.")) :
+    tab === "packs" ? h("div", { class: "plist" }, PACKS.filter((p) => !q || (p.name + p.desc).includes(q)).map((p) => { const have = d.blocks.some((b) => b.pack === p.id); return h("button", { class: "pk2" + (p.ready ? "" : " soon"), disabled: !p.ready, title: p.desc, onclick: () => openPack(env, p.id) }, h("span", { class: "pn" }, p.name, have ? h("small", { class: "pin" }, " · 깔려 있음") : null, p.ready ? null : h("small", { class: "mu" }, " · 준비 중")), h("small", { class: "pe" }, p.desc)); }), h("p", { class: "mu small ptip" }, "꾸러미 = 여러 블럭을 묶은 완성 기능. 누르면 생길 블럭을 먼저 보여 줘요.")) :
       h("div", { class: "plist" }, groups.length ? groups.map(([g, l]) => h("section", { class: "pgrp" }, h("h4", { class: "g-" + g }, GROUP_LABEL[g]), l.map(item))) : h("p", { class: "mu small" }, "맞는 블럭이 없어요"),
         h("p", { class: "mu small ptip" }, env.sel?.startsWith("b:") ? "고른 블럭이 있어요 — 만약·하기를 누르면 그 블럭에 붙어요." : "누르면 새 블럭, 끌어서 블럭 위에 놓으면 거기에 붙어요.")),
     recent.length ? h("div", { class: "precent" }, h("small", { class: "mu" }, "최근 쓴 것"), recent.map(item)) : null,
@@ -89,6 +93,33 @@ function startDrag(env, p, e) {
   const up = (ev) => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!ghost) return; ghost.remove(); env.map()?.hiliteDrop?.(-1, -1); const t = env.map()?.dropTarget?.(ev.clientX, ev.clientY); if (t) usePalette(env, p, t); setTimeout(() => delete btn.dataset.dragged, 0); };
   addEventListener("pointermove", move); addEventListener("pointerup", up);
 }
+
+// ---- 꾸러미 ----
+// 미리보기 창: 변수 표를 고치면 생길 블럭 문장이 바로 바뀌고, '넣기'로 깐다. 이미 깔려 있으면 그 설정으로 열고 통째로 바꾼다
+export async function openPack(env, id) {
+  if (id !== "status") return;
+  const d = blocksOf(env.o, env.k), cur = statusCfgOf(d.blocks), rows = JSON.parse(JSON.stringify(cur ?? STATUS_DEFAULT)), prev = h("div", { class: "packprev" }), err = h("p", { class: "bad small" });
+  const table = h("div", { class: "packrows" });
+  const paint = () => {
+    table.replaceChildren(h("div", { class: "pr head" }, h("span", {}, "태그 이름(변수)"), h("span", {}, "종류"), h("span", {}, "시작값"), h("span", {}, "최소"), h("span", {}, "최대"), h("span", {}, "설명(AI에게)"), h("span")),
+      ...rows.map((r, i) => h("div", { class: "pr" }, ...["name", "kind", "start", "min", "max", "note"].map((k) => k === "kind" ? h("select", { onchange: (e) => { r.kind = e.target.value; paint(); } }, [["num", "숫자"], ["text", "글"]].map(([v, t]) => h("option", { value: v, selected: r.kind === v }, t))) : h("input", { value: r[k] ?? "", disabled: r.kind === "text" && (k === "min" || k === "max"), placeholder: k === "name" ? "예: 체력" : "", oninput: (e) => { r[k] = e.target.value; show(); } })), I("x", "빼기", () => { rows.splice(i, 1); paint(); }))),
+      h("div", {}, B("변수 추가", () => { rows.push({ name: "", kind: "num", start: "0", min: "", max: "", note: "" }); paint(); }, "flat", "plus")));
+    show(); };
+  const show = () => { try { const P = buildStatusPack(rows), ctx = { blocks: P.blocks, toggles: P.toggles }; err.textContent = ""; prev.replaceChildren(h("b", {}, `생길 것: 블럭 ${P.blocks.length}개 · 토글 1개(상태 태그 사용, 기본 켬)`), ...P.blocks.map((b) => h("div", { class: "pv1" }, h("b", {}, b.name), h("pre", {}, blockText(b, ctx)))), Object.keys(P.defaults).length ? h("small", { class: "mu" }, "기본 변수에 더함(없는 것만): " + Object.entries(P.defaults).map(([k, v]) => `${k}=${v}`).join(", ")) : null); } catch (e) { err.textContent = e.message; prev.replaceChildren(); } };
+  paint();
+  const body = h("div", { class: "packdlg" }, h("p", { class: "mu small" }, PACKS[0].desc), table, err, prev);
+  const ok = await box(cur ? "꾸러미 고치기 · 상태 태그" : "꾸러미 넣기 · 상태 태그", body, [[cur ? "바꾸기" : "넣기", () => true], ["취소", false]]);
+  if (!ok) return;
+  let P; try { P = buildStatusPack(rows); } catch (e) { return toast(e.message, { bad: true }); }
+  edit(env, cur ? "상태 태그 꾸러미를 바꿨어요" : "상태 태그 꾸러미를 넣었어요", (data) => {
+    data.blocks = [...data.blocks.filter((b) => b.pack !== "status"), ...P.blocks];
+    data.toggles = [...data.toggles.filter((t) => t.pack !== "status" && t.key !== P.toggles[0].key), ...P.toggles];
+    if (env.kind !== "module") env.o.defaultVariables = mergeDefaults(env.o.defaultVariables, P.defaults);
+  });
+  const at = env.center?.() ?? { x: C, y: 2 * C }; P.blocks.forEach((b, i) => place(env, "b:" + b.id, { x: at.x, y: at.y + i * 5 * C }, BLK)); place(env, "t:" + P.toggles[0].key, { x: at.x, y: at.y + P.blocks.length * 5 * C }, TGL);
+  env.fixed([...P.blocks.map((b) => "b:" + b.id), "t:" + P.toggles[0].key]); env.select("b:" + P.blocks[0].id);
+}
+export function removePack(env, id) { edit(env, "꾸러미를 지웠어요", (data) => { data.blocks = data.blocks.filter((b) => b.pack !== id); data.toggles = data.toggles.filter((t) => t.pack !== id); }); env.select(null); }
 
 // ---- 오른쪽 패널 ----
 export function blockTitleOf(env, p) { const d = blocksOf(env.o, env.k); if (p.t === "btoggle") return d.toggles.find((t) => t.key === p.i)?.name ?? "토글"; const b = d.blocks.find((x) => x.id === p.i); return b ? blockTitle(b) : ""; }

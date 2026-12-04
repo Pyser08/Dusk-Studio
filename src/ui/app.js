@@ -244,7 +244,7 @@ async function mapAct(name, a, lay) {
 }
 // 블럭 화면(blockui.js)에 넘기는 것
 function blkEnv(lay) { const o = cur(), k = K(), M = mapModel(o, k);
-  const env = { o, k, change, lay: lay ?? layouts.get(layoutKey()) ?? {}, saveLayout, fixed: (keys) => { S.mapFixed = keys; }, get sel() { return S.mapSel; }, vars: M.vars.map((v) => v.name),
+  const env = { o, k, kind: S.kind, change, lay: lay ?? layouts.get(layoutKey()) ?? {}, saveLayout, fixed: (keys) => { S.mapFixed = keys; }, get sel() { return S.mapSel; }, vars: M.vars.map((v) => v.name),
     get palQ() { return S.palQ ?? ""; }, set palQ(v) { S.palQ = v; },
     select: (id) => { S.mapSel = id; S.mapFocus = id; if (!id) { if (S.open) close(); else drawBoard(); return; } open(id.startsWith("b:") ? "block" : "btoggle", id.slice(2)); drawBoard(); },
     map: () => $.board.querySelector(".map"), center: () => $.board.querySelector(".map")?.center?.(), redraw: drawBoard, redrawPal: () => $.board.querySelector(".bpal")?.replaceWith(paletteEl(blkEnv(lay))) };

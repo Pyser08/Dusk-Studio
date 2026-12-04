@@ -29,6 +29,7 @@ const BLOCKS = [
   { id: "b2", name: "HP 태그", when: { t: "tag", name: "HP" }, do: [{ t: "set", name: "HP", op: "tag", min: 0, max: 100 }, { t: "hide" }] },
   { id: "b3", name: "돈 태그", when: { t: "tag", name: "돈" }, do: [{ t: "set", name: "돈", op: "tag" }, { t: "hide" }] },
   { id: "b4", name: "부상", when: { t: "start" }, if: { list: [{ t: "var", name: "HP", op: "<", val: "30" }, { t: "toggle", key: "dusk_hurt", op: "on" }] }, do: [{ t: "prompt", text: "부상으로 숨이 가쁨" }] },
+  { id: "b10", name: "상태 알림", when: { t: "start" }, do: [{ t: "prompt", text: "지금 HP {{getvar::HP}} · 돈 {{getvar:: 돈 }} · {{getvar::없음}}끝 {{char}}" }] },
   { id: "b5", name: "가끔", when: { t: "start" }, if: { list: [{ t: "prob", p: 40 }] }, do: [{ t: "set", name: "사건", op: "expr", val: "사건 + rand(1, 3)" }, { t: "call", id: "b6" }] },
   { id: "b6", name: "불림", when: { t: "end" }, if: { mode: "any", list: [{ t: "var", name: "사건", op: ">=", val: "5" }, { t: "prob", p: "사건 * 10" }] }, do: [{ t: "prompt", text: "큰일이 난다" }, { t: "set", name: "로그", op: "=", val: "불림" }] },
   { id: "b7", name: "장소", when: { t: "tag", name: "장소" }, do: [{ t: "set", name: "장소", op: "tag" }] },
@@ -48,7 +49,7 @@ test("토글 줄", () => {
 test("판정: 태그·조건·확률·부르기·기본 토글", () => {
   const d = blockData(BLOCKS, TOGGLES), vars = { HP: "25" };
   let r = runPhase(d, "start", { get: (n) => vars[n], toggle: () => undefined, rng: () => 0.1, turn: 3 });
-  assert.deepEqual(r.prompts, ["부상으로 숨이 가쁨"], "토글을 안 건드렸으면 기본값(켬)");
+  assert.deepEqual(r.prompts, ["부상으로 숨이 가쁨", "지금 HP 25 · 돈  · 끝 {{char}}"], "토글을 안 건드렸으면 기본값(켬), getvar만 바뀜");
   assert.ok(Number(r.vars.사건) >= 1); assert.equal(r.vars.로그, undefined, "부른 블럭의 조건이 안 맞으면 안 함(사건*10% 굴림)");
   r = runPhase(d, "end", { get: (n) => vars[n], toggle: () => "0", rng: () => 0.9, turn: 3, text: "[HP-40] [돈+5] [HP+3]" });
   assert.deepEqual(r.vars, { 턴수: "1", HP: "3", 돈: "5" }, "HP는 0 아래로 안 가고(min) 태그 순서대로");

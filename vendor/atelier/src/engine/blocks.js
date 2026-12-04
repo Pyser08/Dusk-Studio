@@ -15,7 +15,7 @@
 //            { t: "group", mode, list }           그리고/또는 묶음
 //     do    [동작]  차례로
 //       { t: "set", name, op, val, min?, max? }   변수 바꾸기. op = = + - * / expr(수식) tag(태그대로: + 더하기, - 빼기, = : 그 값)
-//       { t: "prompt", text }                     프롬프트에 넣기. 턴 시작 블럭이면 이번 요청에, 턴 끝·태그 블럭이면 다음 요청에 들어간다(system 메시지, 마지막 메시지 바로 앞)
+//       { t: "prompt", text }                     프롬프트에 넣기. 글 안의 {{getvar::이름}}은 그 순간 값으로 바뀐다. 턴 시작 블럭이면 이번 요청에, 턴 끝·태그 블럭이면 다음 요청에 들어간다(system 메시지, 마지막 메시지 바로 앞)
 //       { t: "hide", tag? }                       태그 숨기기(화면에서만). 저장된 응답엔 남기고(리롤·다시 읽기용) 화면에서 지우고, 요청에서도 빼서 토큰을 아낀다. tag 없으면 이 블럭의 태그
 //       { t: "call", id }                         다른 블럭 부르기(그 블럭의 '만약'을 보고 '하기'를 한다, 깊이 4까지)
 //   토글 { key, name, kind: "check"|"select"|"text", opts?: [항목], def? }  → 봇·모듈 customModuleToggle 줄(toggleLines)
@@ -82,6 +82,9 @@ export function stripTags(text, names) {
   }
   return out.join("\n");
 }
+
+// 프롬프트 글 안의 {{getvar::이름}}만 지금 값으로 바꾼다(리스 CBS와 같은 모양). 다른 CBS는 그대로 둔다 — editRequest 뒤에는 리스가 CBS를 처리하지 않는다
+export const fillVars = (text, get) => str(text).replace(/\{\{getvar::([^{}]+)\}\}/g, (_, n) => str(get(n.trim())));
 
 // ---------- 정리·검사 ----------
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -183,7 +186,7 @@ export function runPhase(data, phase, env) {
     if (!ok) return;
     for (const a of b.do) {
       if (a.t === "set" && a.name) doSet(a, tg);
-      else if (a.t === "prompt" && a.text.trim()) prompts.push(a.text);
+      else if (a.t === "prompt" && a.text.trim()) prompts.push(fillVars(a.text, get));
       else if (a.t === "call") run(byId.get(a.id), tg, depth + 1);
     }
   };

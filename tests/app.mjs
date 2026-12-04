@@ -81,9 +81,20 @@ try {
     await p.mouse.move(src.x + 20, src.y + 10); await p.mouse.down(); await p.mouse.move(src.x + 80, src.y + 40, { steps: 5 }); await p.mouse.move(dst.x + 30, dst.y + dst.height * 0.45, { steps: 10 }); await p.mouse.up();
     ok("끌어 놓으면 새 블럭", await until(async () => (await blks()) === n0b + 2), await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return (t?.className ?? "") + " / " + JSON.stringify(document.querySelector(".map")?.dropTarget?.(x, y)); }, [dst.x + 30, dst.y + dst.height * 0.45]));
     ok("빈 태그 이름은 '고칠 곳'", await until(() => p.locator(".mapbar").innerText().then((t) => /고칠 곳 \d+개/.test(t))), await p.locator(".mapbar").innerText());
+    // 4단계: 꾸러미 A 상태 태그 — 미리보기 뒤 넣기, 시험 대화에서 태그 반영·숨김·지금 값 알림
+    await p.locator(".bpal .ptabs").getByRole("button", { name: "꾸러미" }).click(); await p.locator(".bpal .pk2").filter({ has: p.locator(".pn", { hasText: /^상태 태그/ }) }).click();
+    ok("4단계: 꾸러미 미리보기", await until(() => p.locator("dialog .packprev").innerText().then((t) => t.includes("생길 것: 블럭 4개") && t.includes("[체력] 태그 읽기") && t.includes("체력을(를) 태그대로 바꾸기 (0~100)"))), await p.locator("dialog").innerText().catch(() => ""));
+    const nbp = await blks(); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click();
+    ok("4단계: 넣으면 블럭 4개 + 꾸러미 표시", await until(async () => (await blks()) === nbp + 4 && (await p.locator(".nd.blk .bpack").count()) === 4), await blks());
+    ok("4단계: 기본 변수에 시작값", (await p.evaluate(() => duskEngine.DBState.db.characters.at(-1).defaultVariables)).includes("체력=100"));
+    await p.waitForTimeout(700); if (await p.locator(".test").isHidden().catch(() => true)) await btn("시험").click(); await pane("대화").catch(() => {}); answer = "칼에 베였다. [체력-30] [장소:시장] [돈+5]"; const n2 = got.length; await p.getByLabel("봇에게 말 걸기").fill("시장에 간다"); await p.getByLabel("봇에게 말 걸기").press("Enter");
+    ok("4단계: 태그가 변수에 반영", await until(async () => { const v = await vars(); return v.$체력 === "70" && v.$장소 === "시장" && v.$돈 === "5"; }, 15000), await vars());
+    ok("4단계: 태그는 화면에서 숨김", await until(() => p.locator(".test .msg").last().innerText().then((t) => t.includes("칼에 베였다") && !t.includes("[체력"))));
+    const sb = got.slice(n2).map((x) => x.b).join(""); ok("4단계: AI에게 규칙과 지금 값을 알림", sb.includes("[상태 태그 규칙]") && /지금 상태: 체력 100/.test(sb), sb.slice(-500));
+    await p.waitForTimeout(400); await shot("pack-status");
     await p.waitForTimeout(500); await shot("blocks-map");
     // 복사·붙여넣기(⌘C/⌘V)
-    const nb2 = await blks(); await p.locator(".nd.blk.sel .bh b").click(); await key("c"); await key("v");
+    const nb2 = await blks(); await p.locator(".nd.blk.sel .bh b").first().evaluate((e) => e.click()); await p.waitForTimeout(300); await p.locator(".map").focus(); await key("c"); await key("v");
     ok("블럭 ⌘C/⌘V", await until(async () => (await blks()) === nb2 + 1), await blks());
     // 처음 보는 사람 기준 시험: 빈 봇에서 팔레트만으로 '턴 끝에 턴수 +1'과 '출력 HP 태그 읽고 숨기기'
     await p.evaluate(() => { __dusk.S.view = "cards"; __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); }); await btn("빈 봇").click(); await p.evaluate(() => { __dusk.S.view = "map"; __dusk.draw(); });

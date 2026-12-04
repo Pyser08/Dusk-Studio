@@ -168,7 +168,7 @@ local function runPhase(phase, env)
     if not ok then return end
     for _, a in ipairs(b["do"] or {}) do
       if a.t == "set" and a.name ~= "" then doSet(a, tg)
-      elseif a.t == "prompt" and trim(a.text) ~= "" then prompts[#prompts + 1] = a.text
+      elseif a.t == "prompt" and trim(a.text) ~= "" then prompts[#prompts + 1] = (string.gsub(jsstr(a.text), "{{getvar::([^{}]+)}}", function(n) return jsstr(get(trim(n))) end))
       elseif a.t == "call" then run(BYID[a.id], tg, depth + 1) end
     end
   end

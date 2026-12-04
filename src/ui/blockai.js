@@ -26,6 +26,7 @@ export function applyBlockChanges(m, k, changes, note) {
     const b = normBlock({ id, name: c.name ?? src.name ?? (i >= 0 ? data.blocks[i].name : ""), on: src.on, when: src.when ?? (i >= 0 ? data.blocks[i].when : undefined), if: src.if ?? (i >= 0 ? data.blocks[i].if : undefined), do: src.do ?? (i >= 0 ? data.blocks[i].do : undefined) });
     if (!b) throw new Error("블럭 형식이 맞지 않아요");
     if (src.when?.t === "tag") b.when.name = String(src.when.name ?? "").trim();
+    if (i >= 0 && data.blocks[i].pack) { b.pack = data.blocks[i].pack; if (data.blocks[i].packCfg) b.packCfg = data.blocks[i].packCfg; } // 꾸러미 표시는 지키기
     if (i >= 0) data.blocks[i] = b; else data.blocks.push(b); note(blockTitle(b), c.why);
   }
   const errs = blockIssues(data.blocks, data.toggles).filter((x) => x.level === "err");

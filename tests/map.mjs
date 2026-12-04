@@ -263,3 +263,13 @@ test("꾸러미 F NPC 화면 밖 · I 출력 검사: 턴 흐름(JS 엔진)", asy
   assert.equal(c.scriptstate.$검사_금지어, "1"); assert.equal(c.scriptstate.$검사_대신쓰기, "1");
   turn("레이나 [레이나:등장]"); assert.equal(c.scriptstate["$부재_레이나"], "0");
 });
+
+test("겹치면 옮긴 것이 가장 가까운 빈칸으로(다른 것은 그대로)", async () => {
+  const { placeFree, GRID: G } = await import("../src/ui/map.js");
+  const items = [{ key: "a", x: 0, y: 44, w: 198, h: 66 }, { key: "b", x: 220, y: 44, w: 198, h: 66 }, { key: "m", x: 22, y: 66, w: 198, h: 66 }];
+  const mv = placeFree(items, ["m"], { minY: 44 });
+  assert.ok(!mv.a && !mv.b, "다른 노드는 안 움직임"); assert.ok(mv.m);
+  const m = { ...items[2], ...mv.m }, hit = (p, q) => p.x < q.x + q.w + G && q.x < p.x + p.w + G && p.y < q.y + q.h + G && q.y < p.y + p.h + G;
+  assert.ok(!hit(m, items[0]) && !hit(m, items[1]));
+  assert.deepEqual(placeFree([{ key: "m", x: 500, y: 500, w: 10, h: 10 }, items[0]], ["m"]), {}, "안 겹치면 그대로");
+});

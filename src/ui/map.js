@@ -145,6 +145,20 @@ export function resolveOverlaps(items, fixed = [], dir = "y", gap = GRID) {
   return out;
 }
 const snap = (v) => Math.round(v / GRID) * GRID;
+// 옮긴 것만 비키기 (순수): moved(방금 끌어 놓은 것)가 다른 것과 겹치면, 다른 것은 그대로 두고 옮긴 것을 가장 가까운 빈칸(격자)으로 보낸다.
+export function placeFree(items, moved, { gap = GRID, minY = GRID } = {}) {
+  const M = new Set(moved), placed = items.filter((a) => !M.has(a.key)).map((a) => ({ ...a })), out = {};
+  const hit = (a, b) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  for (const a0 of items.filter((a) => M.has(a.key))) {
+    let best = { ...a0 };
+    if (placed.some((q) => hit(best, q))) { const cands = [];
+      for (let r = 1; r <= 40; r++) for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) cands.push([dx, dy]), cands.push([dy, dx]);
+      cands.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+      for (const [dx, dy] of cands) { const c = { ...a0, x: a0.x + dx * GRID, y: a0.y + dy * GRID }; if (c.x < 0 || c.y < minY) continue; if (!placed.some((q) => hit(c, q))) { best = c; break; } } }
+    placed.push(best); if (best.x !== a0.x || best.y !== a0.y) out[a0.key] = { x: best.x, y: best.y };
+  }
+  return out;
+}
 // 처음 배치 (순수): 모든 것을 격자 칸 단위로 놓는다. 노드 9×3칸, 상자 머리 2칸, 여백 1칸.
 // 폴더는 한 줄에 노드 2개, 세계 열은 4개, 오른쪽 열(꾸미기·동작·변수)은 1개씩.
 export function autoLayout(M, fold = new Set()) {
@@ -398,10 +412,11 @@ export function mapEl(ctx) {
       x.style.left = v.x + "px"; x.style.top = v.y + "px"; x.style.width = v.w + "px"; if (x.classList.contains("ln2") || x.classList.contains("sysn")) { x.style.height = "auto"; x.style.minHeight = v.h + "px"; } else x.style.height = x.classList.contains("shut") ? 2 * GRID + "px" : v.h + "px"; }
     // 2) 상자 안에서 겹친 것은 밀어내고(방금 옮긴 것은 그대로), 상자는 안에 든 것이 다 들어가게 늘린다 (안쪽 상자부터)
     const fixed = ctx.fixed ?? [], sizeOf = (c) => { const q = L[c.dataset.key]; return { key: c.dataset.key, x: q.x, y: q.y, w: c.offsetWidth || q.w, h: c.offsetHeight || q.h }; };
-    const settle = (box, dir) => { const cs = kids(box).filter((c) => L[c.dataset.key] && !c.classList.contains("ghost")), mv = resolveOverlaps(cs.map(sizeOf), fixed, dir);
+    const moved = ctx.moved ?? [];
+    const settle = (box, dir) => { const cs = kids(box).filter((c) => L[c.dataset.key] && !c.classList.contains("ghost")), mine = cs.filter((c) => moved.includes(c.dataset.key)).map((c) => c.dataset.key), mv = mine.length ? placeFree(cs.map(sizeOf), mine, { minY: box === inner ? 0 : GRID * 2 }) : resolveOverlaps(cs.map(sizeOf), fixed, dir);
       for (const c of cs) { const m = mv[c.dataset.key]; if (!m) continue; Object.assign(L[c.dataset.key], m); c.style.left = m.x + "px"; c.style.top = m.y + "px"; changed = true; } };
     for (const b of [...inner.querySelectorAll("[data-box]")].reverse()) { if (!b.classList.contains("shut")) settle(b, "y"); if (b.classList.contains("shut")) continue; const v = L[b.dataset.key]; let mw = 0, mh = 0; for (const c of kids(b)) { const q = L[c.dataset.key]; if (!q) continue; mw = Math.max(mw, q.x + (c.offsetWidth || q.w) + GRID / 2); mh = Math.max(mh, q.y + (c.offsetHeight || q.h) + GRID / 2); } if (mw > v.w || mh > v.h) { v.w = Math.max(v.w, snap(mw + GRID / 2)); v.h = Math.max(v.h, snap(mh + GRID / 2)); b.style.width = v.w + "px"; b.style.height = v.h + "px"; changed = true; } }
-    settle(inner, "x"); ctx.fixed = null;
+    settle(inner, "x"); ctx.fixed = null; ctx.moved = null;
     if (changed) ctx.saveLayout?.();
   }
   // 끌기·크기: 노드는 몸통, 상자는 머리(폴더 머리·열 제목), 크기는 오른쪽 아래 모서리
@@ -420,9 +435,9 @@ export function mapEl(ctx) {
       if (tgt && tgt !== cur) { // 다른 상자로: 놓은 자리를 새 상자 기준으로 바꾸고, 로어북이면 실제 폴더도 옮긴다
         const r = it.getBoundingClientRect(), pb = tgt.getBoundingClientRect(); v.x = Math.max(0, snap((r.left - pb.left) / vp.z)); v.y = Math.max(GRID, snap((r.top - pb.top) / vp.z)); v.p = tgt.dataset.key;
         const fid = tgt.dataset.key.startsWith("f:") ? tgt.dataset.key.slice(2) : null, n = M.nodes.find((x) => keyOfNode(x) === k), f = [...M.folders.values()].find((x) => "f:" + x.fid === k);
-        ctx.fixed = [k]; ctx.saveLayout?.(); if (n || f) return ctx.reparent?.(n ? n.i : f.i, fid);
+        ctx.moved = [k]; ctx.saveLayout?.(); if (n || f) return ctx.reparent?.(n ? n.i : f.i, fid);
       }
-      ctx.fixed = [k, ...group.map((g) => g.q)]; ctx.saveLayout?.(); freeLayout(); wire(); };
+      if (rz) ctx.fixed = [k]; else ctx.moved = [k, ...group.map((g) => g.q)]; ctx.saveLayout?.(); freeLayout(); wire(); }; // 크기를 키웠으면 주변이 비키고, 옮겼으면 옮긴 것이 빈칸으로
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   });
   // 놓을 수 있는 상자: 로어북·폴더 → 세계 열이나 폴더(자기 안 빼고), 나머지 → 원래 열
@@ -478,7 +493,7 @@ export function mapEl(ctx) {
     else if (e.key === "Escape" && picked.size) { e.preventDefault(); setPick([]); }
     else if (e.key.startsWith("Arrow") && lore.length && !e.metaKey && !e.ctrlKey) { e.preventDefault(); const st = GRID * (e.shiftKey ? 4 : 1), dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
       for (const q of lore) { const v = L[q], x = inner.querySelector(`[data-key="${CSS.escape(q)}"]`); if (!v || !x) continue; v.x = Math.max(0, v.x + dx); v.y = Math.max(GRID, v.y + dy); x.style.left = v.x + "px"; x.style.top = v.y + "px"; }
-      ctx.fixed = lore; ctx.saveLayout?.(); freeLayout(); wire(); } });
+      ctx.moved = lore; ctx.saveLayout?.(); freeLayout(); wire(); } });
   el.addEventListener("pointerdown", () => el.focus({ preventScroll: true }));
   el.cleanup = () => { removeEventListener("keydown", onKey); removeEventListener("keyup", onKey); };
   setTimeout(bar);

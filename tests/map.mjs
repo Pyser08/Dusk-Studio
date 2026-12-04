@@ -84,7 +84,7 @@ test("겹침 풀기: 옮긴 것은 그대로, 겹친 것은 밀어냄", () => {
 import { rename, nameChanged } from "../src/ui/mapedit.js";
 test("인물 노드: 이름이 키워드로 따라감, 직접 고친 키워드는 유지", () => {
   const o = { globalLore: [], customscript: [], triggerscript: [] }, i = newNode(o, k, "person"), e = o.globalLore[i];
-  assert.equal(e.key, "새 인물"); rename(o, k, i, "유우카"); assert.equal(e.key, "유우카");
+  assert.equal(e.comment, ""); assert.equal(e.key, ""); rename(o, k, i, "유우카"); assert.equal(e.key, "유우카");
   const old = e.comment; e.comment = "유우카 선배"; nameChanged(e, old); assert.equal(e.key, "유우카 선배");
   e.key = "유우카, 회계"; rename(o, k, i, "하야세 유우카"); assert.equal(e.key, "유우카, 회계");
   const s = newNode(o, k, "setting", { name: "학교" }); assert.equal(o.globalLore[s].key, "");

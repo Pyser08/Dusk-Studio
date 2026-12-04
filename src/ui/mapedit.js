@@ -34,7 +34,7 @@ export function applyKind(e, kind) {
 }
 // 새 노드 → 넣은 자리(번호)
 export function newNode(o, k, kind = "setting", { parent = null, name } = {}) {
-  const lore = (o[k.lore] ??= []), e = { ...base(), comment: name || "새 " + NODE_KINDS[kind][0], extentions: {} };
+  const lore = (o[k.lore] ??= []), e = { ...base(), comment: name ?? (kind === "person" ? "" : "새 " + NODE_KINDS[kind][0]), extentions: {} }; // 인물은 이름 없이 시작(옆 패널 이름 칸에 바로 적으면 활성화 키도 그 이름으로)
   applyKind(e, kind); lore.push(e); if (parent) setParent(o, k, lore.length - 1, parent); syncRules(o, k);
   return lore.length - 1;
 }

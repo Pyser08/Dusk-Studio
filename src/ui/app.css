@@ -307,3 +307,4 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .ln2 .lact{display:block;width:100%;text-align:left;border-top:1px dashed var(--ln);padding:5px 11px 7px;color:var(--mu);font-size:11.5px}.ln2 .lact:hover{color:var(--ac)}
 .nd .pt.hint{animation:pthint .7s ease-in-out infinite alternate;border-color:var(--ac)!important;transform:scale(1.5)}@keyframes pthint{to{box-shadow:0 0 0 6px color-mix(in srgb,var(--ac) 25%,transparent)}}
 .nd.ln2:hover .pt::after{content:attr(data-tip);position:absolute;left:14px;top:-4px;white-space:nowrap;font-size:10.5px;background:var(--tx);color:var(--pane);padding:1px 6px;border-radius:5px}
+.ln2 .hd b.noname{color:var(--mu);font-weight:500;font-style:italic}

@@ -250,3 +250,16 @@ test("꾸러미 C 소지품 · D 퀘스트: 턴 흐름(JS 엔진)", async () => 
   assert.match(P[2], /목표 2\/3/); assert.match(P[3], /목표 3\/3/); assert.match(P[4], /모든 단계를 끝냈다/); turn("x"); assert.ok(!/모든 단계를 끝냈다/.test(P[5]), "완료 알림은 한 번");
   assert.equal(buildInventoryPack(INV_DEFAULT, { hasMoneyTag: true }).blocks.filter((b) => b.when.name === "돈").length, 0);
 });
+
+test("꾸러미 F NPC 화면 밖 · I 출력 검사: 턴 흐름(JS 엔진)", async () => {
+  const { buildNpcPack, buildLintPack } = await import("../src/ui/packs.js");
+  const { blockData, onStartJs, onOutputJs } = await import("../vendor/atelier/src/engine/blocks.js");
+  const F = buildNpcPack([{ name: "레이나", goal: "도둑 길드를 뒤쫓는다", turns: "2" }]), I = buildLintPack({ words: "갑자기, 순간", me: "유우", rule: "1" });
+  const d = blockData([...F.blocks, ...I.blocks], [...F.toggles, ...I.toggles]), c = { message: [], scriptstate: { "$부재_레이나": "0" } }, P = [];
+  const turn = (reply) => { c.message.push({ role: "user", data: "x" }); onStartJs(d, c, { rng: () => 0.5 }); P.push(JSON.parse(c.scriptstate.$da_bp).join("\n")); c.message.push({ role: "char", data: reply }); onOutputJs(d, c, { rng: () => 0.5 }); };
+  turn("레이나가 웃었다 [레이나:등장]"); turn("조용"); turn("갑자기 비가 왔다"); turn("유우: 가자"); turn("조용");
+  assert.ok(!/\[화면 밖\]/.test(P[2]) && /\[화면 밖\] 레이나은\(는\) .*도둑 길드/.test(P[3]), "2턴 넘게 안 나오면 화면 밖 지시");
+  assert.match(P[0], /\[출력 규칙\] 사용자\(유우\)/); assert.match(P[3], /\[검사\] 지난 대답에 쓰지 말아야 할 말/); assert.match(P[4], /사용자\(유우\)의 말을 대신 썼다/);
+  assert.equal(c.scriptstate.$검사_금지어, "1"); assert.equal(c.scriptstate.$검사_대신쓰기, "1");
+  turn("레이나 [레이나:등장]"); assert.equal(c.scriptstate["$부재_레이나"], "0");
+});

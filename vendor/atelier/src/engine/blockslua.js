@@ -132,6 +132,7 @@ local function runPhase(phase, env)
       for _, x in ipairs(c.list or {}) do if not test(x, tg) then return false end end return true
     end
     if c.t == "var" then return cmp(get(c.name), c.op, c.val) end
+    if c.t == "out" then return cmp(env.text or "", c.op, c.val) end
     if c.t == "prob" then
       local p
       if type(c.p) == "number" then p = c.p
@@ -234,7 +235,9 @@ local function start(id)
   keep[#keep + 1] = { turn = T, vals = vals }
   while #keep > MAX_SNAPS do table.remove(keep, 1) end
   writeVar(id, SNAP, json.encode(keep))
-  local patch, prompts, trace = runPhase("start", envOf(id, T, nil))
+  local msgs0, lastText = chatOf(id), ""
+  for i = #msgs0, 1, -1 do if msgs0[i].role ~= "user" then lastText = msgs0[i].data break end end
+  local patch, prompts, trace = runPhase("start", envOf(id, T, lastText))
   for _, kv in ipairs(patch) do writeVar(id, kv[1], kv[2]) end
   local q = decodeOr(readVar(id, QVAR), {})
   local all = {}

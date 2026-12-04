@@ -34,6 +34,8 @@ const BLOCKS = [
   { id: "b6", name: "불림", when: { t: "end" }, if: { mode: "any", list: [{ t: "var", name: "사건", op: ">=", val: "5" }, { t: "prob", p: "사건 * 10" }] }, do: [{ t: "prompt", text: "큰일이 난다" }, { t: "set", name: "로그", op: "=", val: "불림" }] },
   { id: "b7", name: "장소", when: { t: "tag", name: "장소" }, do: [{ t: "set", name: "장소", op: "tag" }] },
   { id: "b8", name: "모드", when: { t: "start" }, if: { list: [{ t: "toggle", key: "dusk_mode", op: "is", val: "1" }, { t: "group", mode: "any", list: [{ t: "var", name: "장소", op: "포함", val: "시장" }, { t: "var", name: "돈", op: "없음" }] }] }, do: [{ t: "set", name: "모드", op: "*", val: "2" }, { t: "set", name: "배", op: "expr", val: "turn * 2 + 1" }] },
+  { id: "b11", name: "금지어", when: { t: "end" }, if: { mode: "any", list: [{ t: "out", op: "포함", val: "회복" }, { t: "out", op: "포함", val: "장사" }] }, do: [{ t: "set", name: "검사", op: "+", val: "1" }, { t: "prompt", text: "금지어 썼음" }] },
+  { id: "b12", name: "지난 대답 확인", when: { t: "start" }, if: { list: [{ t: "out", op: "미포함", val: "HP" }] }, do: [{ t: "set", name: "조용", op: "+", val: "1" }] },
   { id: "b9", name: "꺼짐", on: false, when: { t: "end" }, do: [{ t: "set", name: "꺼짐", op: "=", val: "x" }] }
 ];
 const TOGGLES = [{ key: "dusk_hurt", name: "부상 연출", kind: "check", def: "1" }, { key: "dusk_mode", name: "모드", kind: "select", opts: ["보통", "어려움"], def: 0 }];

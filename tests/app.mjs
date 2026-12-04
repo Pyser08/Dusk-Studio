@@ -121,6 +121,14 @@ try {
     ok("7단계: 개수·퀘스트 단계 반영", await until(async () => { const v = await vars(); return v.$물약 === "1" && v.$퀘스트 === "1"; }, 15000), await vars());
     answer = "다음."; const n7 = got.length; await p.getByLabel("봇에게 말 걸기").fill("숲으로"); await p.getByLabel("봇에게 말 걸기").press("Enter"); await until(async () => got.length > n7, 15000); await p.waitForTimeout(500);
     const r7 = got.slice(n7).map((x) => x.b).join(""); ok("7단계: 다음 요청에 가진 것·지금 할 일", r7.includes("물약 1개") && r7.includes("[목표 2/3]") && !r7.includes("[목표 1/3]"), r7.slice(-500));
+    // 8단계: 꾸러미 F NPC 화면 밖 · I 출력 검사
+    await packBtn("NPC 화면 밖").click(); await p.locator("dialog .packrows input").nth(0).fill("레이나"); await p.locator("dialog .packrows input").nth(1).fill("도둑 길드를 뒤쫓는다"); await p.locator("dialog .packrows input").nth(2).fill("1"); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click(); await p.waitForTimeout(300);
+    await packBtn("출력 검사").click(); await p.locator("dialog input").nth(0).fill("갑자기"); await p.locator("dialog input").nth(1).fill("유우"); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click(); await p.waitForTimeout(700);
+    const send8 = async (a, t) => { answer = a; const n0 = got.length; await p.getByLabel("봇에게 말 걸기").fill(t); await p.getByLabel("봇에게 말 걸기").press("Enter"); await until(async () => got.length > n0, 15000); await p.waitForTimeout(600); return got.slice(n0).map((x) => x.b).join(""); };
+    await send8("갑자기 비가 왔다.", "하나"); const q2 = await send8("조용.", "둘"); const q3 = await send8("조용.", "셋");
+    ok("8단계: 금지어는 다음 턴에 경고", q2.includes("[검사] 지난 대답에 쓰지 말아야 할 말"), q2.slice(-400));
+    ok("8단계: 안 나온 인물은 화면 밖 지시", q3.includes("[화면 밖] 레이나"), q3.slice(-400));
+    ok("8단계: 등장 표시 규칙", q2.includes("[등장 표시]") && q2.includes("[출력 규칙] 사용자(유우)"));
     await p.locator(".bpal .ptabs").getByRole("button", { name: "블럭" }).click(); // 팔레트 탭은 저장되므로 되돌려 둔다
     await p.waitForTimeout(500); await shot("blocks-map");
     // 복사·붙여넣기(⌘C/⌘V)

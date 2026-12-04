@@ -12,6 +12,7 @@
 //       조건 { t: "var", name, op, val }          채팅 변수 비교. op는 lorerules VAR_OPS(= != > < >= <= 포함 미포함 있음 없음)
 //            { t: "prob", p }                     확률 %(숫자 또는 수식). 100 이상은 굴리지 않고 참, 0 이하는 거짓
 //            { t: "toggle", key, op: "on"|"off"|"is", val }  사용자 토글(사이드바). 아직 안 건드렸으면('null') 토글 기본값으로 본다
+//            { t: "out", op: "포함"|"미포함", val }  AI 대답 글에 그 말이 있는지(턴 끝·태그 블럭은 방금 대답, 턴 시작 블럭은 마지막 대답). 출력 검사용
 //            { t: "group", mode, list }           그리고/또는 묶음
 //     do    [동작]  차례로
 //       { t: "set", name, op, val, min?, max? }   변수 바꾸기. op = = + - * / expr(수식) tag(태그대로: + 더하기, - 빼기, = : 그 값)
@@ -32,7 +33,7 @@ export const TRACE_VAR = "da_bt";   // 마지막 판정 기록 { t: 턴, s: [턴
 export const MAX_SNAPS = 3;
 export const MAX_DEPTH = 4;
 export const WHEN_LABEL = { start: "턴 시작", end: "턴 끝", tag: "출력에 태그" };
-export const IF_LABEL = { var: "변수 비교", prob: "확률", toggle: "토글", group: "그리고/또는" };
+export const IF_LABEL = { var: "변수 비교", prob: "확률", toggle: "토글", out: "대답 글", group: "그리고/또는" };
 export const DO_LABEL = { set: "변수 바꾸기", prompt: "프롬프트에 넣기", hide: "태그 숨기기", call: "다른 블럭 부르기" };
 export const SET_OPS = ["=", "+", "-", "*", "/", "expr", "tag"];
 const VAR_OPS = ["=", "!=", ">", "<", ">=", "<=", "포함", "미포함", "있음", "없음"];
@@ -108,6 +109,7 @@ function normIf(c) {
   if (c.t === "group") return { t: "group", mode: c.mode === "any" ? "any" : "all", list: arr(c.list).map(normIf).filter(Boolean) };
   if (c.t === "var") return { t: "var", name: str(c.name).trim(), op: VAR_OPS.includes(c.op) ? c.op : "=", val: str(c.val) };
   if (c.t === "prob") return { t: "prob", p: typeof c.p === "number" ? c.p : str(c.p).trim() === "" ? 100 : str(c.p).trim() };
+  if (c.t === "out") return { t: "out", op: c.op === "미포함" ? "미포함" : "포함", val: str(c.val) };
   if (c.t === "toggle") return { t: "toggle", key: str(c.key).trim(), op: ["on", "off", "is"].includes(c.op) ? c.op : "on", val: str(c.val) };
   return null;
 }
@@ -177,6 +179,7 @@ export function runPhase(data, phase, env) {
   const test = (c, tg) => {
     if (c.t === "group") return c.mode === "any" ? c.list.some((x) => test(x, tg)) : c.list.every((x) => test(x, tg));
     if (c.t === "var") return cmp(get(c.name), c.op, c.val);
+    if (c.t === "out") return cmp(env.text ?? "", c.op, c.val);
     if (c.t === "prob") { let p; if (typeof c.p === "number") p = c.p; else if (!isNaN(Number(c.p))) p = Number(c.p); else { try { p = evalExpr(c.p, exprCtx(tg)); } catch { p = 0; } } if (p >= 100) return true; if (p <= 0) return false; return rng() * 100 < p; }
     if (c.t === "toggle") { const v = tog(c.key); if (c.op === "on") return v === "1"; if (c.op === "off") return v !== "1"; return v === str(c.val); }
     return false;
@@ -246,7 +249,8 @@ export function onStartJs(data, chat, { toggles = {}, rng = Math.random } = {}) 
   const vals = {}; for (const n of data.targets) { const v = readV(chat, n); if (v !== undefined) vals[n] = v; }
   snaps.push({ turn: T, vals }); while (snaps.length > MAX_SNAPS) snaps.shift();
   writeV(chat, SNAP_VAR, JSON.stringify(snaps));
-  const r = runPhase(data, "start", { get: (n) => readV(chat, n), toggle: (k) => toggles[k], rng, turn: T });
+  const lastChar = [...(chat.message ?? [])].reverse().find((m) => m.role !== "user");
+  const r = runPhase(data, "start", { get: (n) => readV(chat, n), toggle: (k) => toggles[k], rng, turn: T, text: lastChar?.data ?? "" });
   for (const [k, v] of Object.entries(r.vars)) writeV(chat, k, v);
   const q = parseJ(readV(chat, QUEUE_VAR) ?? "[]", []);
   writeV(chat, PROMPT_VAR, JSON.stringify([...(Array.isArray(q) ? q : []), ...r.prompts]));

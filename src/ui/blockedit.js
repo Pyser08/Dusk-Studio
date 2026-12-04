@@ -12,6 +12,7 @@ export const PALETTE = [
   { id: "i-var", group: "if", name: "변수가 ~이면", desc: "채팅 변수를 비교한다", ex: "체력이 30보다 작으면", alias: ["변수", "비교", "조건", "체력", "호감도"], make: () => ({ if: { t: "var", name: "", op: "<", val: "" } }) },
   { id: "i-prob", group: "if", name: "확률로", desc: "그만큼의 확률로만 한다(수식도 됨)", ex: "40% 확률로", alias: ["확률", "가끔", "랜덤", "주사위"], make: () => ({ if: { t: "prob", p: 50 } }) },
   { id: "i-toggle", group: "if", name: "토글이 켜져 있으면", desc: "사용자가 사이드바에서 켠 토글을 본다", ex: "토글 '상태창 보기'가 켜져 있으면", alias: ["토글", "스위치", "켜져", "설정"], make: (c) => ({ if: { t: "toggle", key: c?.toggles?.[0]?.key ?? "", op: "on" } }) },
+  { id: "i-out", group: "if", name: "대답에 ~이 있으면", desc: "AI 대답 글에 그 말이 있는지 본다(턴 끝은 방금 대답, 턴 시작은 지난 대답)", ex: "대답에 '회복'이 있으면", alias: ["대답", "출력", "글", "금지어", "검사", "포함"], make: () => ({ if: { t: "out", op: "포함", val: "" } }) },
   { id: "i-group", group: "if", name: "또는 묶음", desc: "안의 조건 중 하나만 맞아도 된다", ex: "(시장에 있거나 · 돈이 없으면)", alias: ["또는", "그리고", "묶음", "or"], make: () => ({ if: { t: "group", mode: "any", list: [] } }) },
   { id: "d-set", group: "do", name: "변수 바꾸기", desc: "채팅 변수를 정하거나 더하고 뺀다", ex: "턴수에 1 더하기", alias: ["변수", "더하기", "빼기", "정하기", "카운트", "체력"], make: () => ({ do: { t: "set", name: "", op: "+", val: "1" } }) },
   { id: "d-tagset", group: "do", name: "변수를 태그대로", desc: "태그의 +/−/값대로 변수를 바꾼다(출력 태그 블럭에서)", ex: "[HP-10]이면 HP에서 10 빼기", alias: ["태그", "상태 태그", "체력"], make: (c) => ({ do: { t: "set", name: c?.tag ?? "", op: "tag" } }) },
@@ -69,6 +70,7 @@ const fld = (f, v, kind, ph) => ({ f, v: v === undefined || v === null || String
 function condParts(c, path, ctx) {
   if (c.t === "var") return [fld([...path, "name"], c.name, "var", "변수"), "이(가)", ...(c.op === "있음" || c.op === "없음" ? [] : [fld([...path, "val"], c.val, "text", "값")]), { ...fld([...path, "op"], OPW[c.op] ?? c.op, "op"), empty: false }];
   if (c.t === "prob") return [fld([...path, "p"], c.p, "num", "50"), "% 확률로"];
+  if (c.t === "out") return ["대답에", fld([...path, "val"], c.val, "text", "말"), c.op === "미포함" ? "이(가) 없으면" : "이(가) 있으면"];
   if (c.t === "toggle") { const t = ctx.toggles.find((x) => x.key === c.key); const val = c.op === "is" ? (t?.kind === "select" ? t.opts?.[Number(c.val)] ?? c.val : c.val) : null; return ["토글", { ...fld([...path, "key"], t?.name ?? "", "toggle", "토글"), empty: !t }, c.op === "on" ? "이(가) 켜져 있으면" : c.op === "off" ? "이(가) 꺼져 있으면" : ["이(가)", fld([...path, "val"], val, "tval", "값"), "이면"]].flat(); }
   if (c.t === "group") return ["(", ...(c.list.length ? c.list.flatMap((x, i) => [i ? (c.mode === "any" ? "또는" : "그리고") : null, ...condParts(x, [...path, "list", i], ctx)].filter((y) => y !== null)) : [{ ...fld(path, "", "group", "옆 패널에서 조건 넣기"), empty: true }]), ")"];
   return [];

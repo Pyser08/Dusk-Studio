@@ -10,8 +10,8 @@ export const PACKS = [
   { id: "style", name: "문체·시점", ready: true, desc: "시점(1·2·3인칭)·분량을 사이드바 토글로 고르게 하고, 긴장도에 따라 템포 지시를 바꿔요. 문체 메모도 넣을 수 있어요." },
   { id: "inventory", name: "소지품·경제", ready: true, desc: "물건 목록(이름·시작 개수·가격)을 정하면 AI가 [물약-1] [돈-30] 태그로 개수와 돈을 바꿔요. 0개 아래로는 안 내려가요." },
   { id: "quest", name: "퀘스트·목표", ready: true, desc: "단계 목록을 정하면 지금 할 일 한 줄만 AI에게 알려 주고, 이루면 AI가 [퀘스트+1]로 다음 단계로 넘겨요. 끝나면 마무리를 한 번 지시해요." },
-  { id: "npc", name: "NPC 화면 밖 행동", ready: false, desc: "나오지 않은 인물도 자기 목표대로 움직여요" },
-  { id: "lint", name: "출력 검사", ready: false, desc: "사용자 대사 대신 쓰기·금지어·태그 빠짐을 잡아요" }
+  { id: "npc", name: "NPC 화면 밖 행동", ready: true, desc: "인물과 목표를 정하면, 그 인물이 몇 턴 안 나올 때 그동안 목표대로 움직이고 있다고 AI에게 알려 다시 나올 때 드러내게 해요." },
+  { id: "lint", name: "출력 검사", ready: true, desc: "AI 대답에 금지어나 '내 이름:'(내 대사 대신 쓰기)가 나오면 다음 턴에 경고하고 횟수를 세요. 출력 규칙도 매 턴 알려 줘요." }
 ];
 
 export const STATUS_DEFAULT = [
@@ -157,4 +157,35 @@ export function buildQuestPack(rows, { mkId = newId } = {}) {
   blocks.push(B("완료 알리기", { t: "start" }, [{ t: "var", name: "퀘스트", op: "=", val: String(N) }], [{ t: "prompt", text: "[목표] 모든 단계를 끝냈다. 이번 대답에서 그 결말을 자연스럽게 마무리한다." }, { t: "set", name: "퀘스트", op: "=", val: String(N + 1) }]));
   blocks.push(B("[퀘스트] 태그 읽기", { t: "tag", name: "퀘스트" }, [], [{ t: "set", name: "퀘스트", op: "tag", min: 0, max: N }, { t: "hide" }]));
   return { blocks, toggles: [{ key: "dusk_quest", name: "퀘스트", kind: "check", def: "1", pack: "quest" }], defaults: { 퀘스트: "0" } };
+}
+
+// ---- 꾸러미 F NPC 화면 밖 행동 ----
+// AI가 인물이 나오면 [이름:등장]을 적는다. 턴 시작마다 '부재_이름'을 1 늘리고, 등장 태그가 오면 0으로. N턴 넘게 안 나오면 그동안 목표대로 움직이고 있다고 지시한다.
+export const NPC_DEFAULT = [{ name: "", goal: "", turns: "3" }];
+export function buildNpcPack(rows, { mkId = newId } = {}) {
+  const list = rows.map((r) => ({ ...r, name: tagName(r.name), goal: String(r.goal ?? "").trim() })).filter((r) => r.name);
+  if (!list.length) throw new Error("인물을 하나 이상 넣어 주세요");
+  const on = { t: "toggle", key: "dusk_npc", op: "on" }, B = (name, when, list2, todo) => ({ id: mkId(), name, pack: "npc", on: true, when, if: { mode: "all", list: [on, ...list2] }, do: todo }), S = { t: "start" }, blocks = [];
+  for (const r of list) { const v = "부재_" + r.name, N = Math.max(1, Math.round(n(r.turns) ?? 3));
+    blocks.push(B(`${r.name} 안 나온 턴 세기`, S, [], [{ t: "set", name: v, op: "+", val: "1" }]));
+    blocks.push(B(`${r.name} 화면 밖`, S, [{ t: "var", name: v, op: ">=", val: String(N + 1) }], [{ t: "prompt", text: `[화면 밖] ${r.name}은(는) 지금 장면에 없지만 ${r.goal ? `'${r.goal}'을(를) 위해` : "자기 목표대로"} 움직이고 있다(${N}턴 넘게 안 나옴). 다시 나오면 그동안 한 일을 한두 문장으로 드러낸다. 억지로 등장시키지는 않는다.` }]));
+    blocks.push(B(`[${r.name}] 등장 읽기`, { t: "tag", name: r.name }, [], [{ t: "set", name: v, op: "=", val: "0" }, { t: "hide" }])); }
+  const guide = B("등장 표시 알려 주기", S, [], [{ t: "prompt", text: `[등장 표시] 다음 인물이 대답에 나오거나 말하면 그 대답 맨 끝에 [이름:등장]을 적는다(화면엔 안 보인다): ${list.map((r) => r.name).join(", ")}` }]);
+  guide.packCfg = list; blocks.unshift(guide);
+  return { blocks, toggles: [{ key: "dusk_npc", name: "NPC 화면 밖", kind: "check", def: "1", pack: "npc" }], defaults: Object.fromEntries(list.map((r) => ["부재_" + r.name, "0"])) };
+}
+
+// ---- 꾸러미 I 출력 검사 ----
+// 방금 대답에 금지어나 '내 이름:'(사용자 대사 대신 쓰기)가 있으면 다음 요청에 경고를 넣고 횟수를 센다.
+export const LINT_DEFAULT = { words: "", me: "", rule: "1" };
+export function buildLintPack(c, { mkId = newId } = {}) {
+  const words = String(c.words ?? "").split(",").map((x) => x.trim()).filter(Boolean), me = String(c.me ?? "").trim();
+  if (!words.length && !me && c.rule !== "1") throw new Error("금지어나 내 이름 중 하나는 넣어 주세요");
+  const on = { t: "toggle", key: "dusk_lint", op: "on" }, B = (name, when, mode, list2, todo) => ({ id: mkId(), name, pack: "lint", on: true, when, if: { mode: "all", list: [on, { t: "group", mode, list: list2 }] }, do: todo }), blocks = [];
+  if (c.rule === "1") blocks.push({ id: mkId(), name: "출력 규칙 알려 주기", pack: "lint", on: true, when: { t: "start" }, if: { mode: "all", list: [on] }, do: [{ t: "prompt", text: `[출력 규칙] 사용자${me ? `(${me})` : ""}의 대사·생각·행동을 대신 쓰지 않는다.${words.length ? ` 쓰지 않을 말: ${words.join(", ")}.` : ""}` }] });
+  if (words.length) blocks.push(B("금지어 잡기", { t: "end" }, "any", words.map((w) => ({ t: "out", op: "포함", val: w })), [{ t: "set", name: "검사_금지어", op: "+", val: "1" }, { t: "prompt", text: `[검사] 지난 대답에 쓰지 말아야 할 말(${words.join(", ")}) 중 하나가 있었다. 이번엔 쓰지 마라.` }]));
+  if (me) blocks.push(B("대사 대신 쓰기 잡기", { t: "end" }, "any", [`${me}:`, `${me} :`, `${me}："`].map((w) => ({ t: "out", op: "포함", val: w })), [{ t: "set", name: "검사_대신쓰기", op: "+", val: "1" }, { t: "prompt", text: `[검사] 지난 대답에서 사용자(${me})의 말을 대신 썼다. 사용자의 대사·행동은 쓰지 마라.` }]));
+  if (!blocks.length) throw new Error("만들 블럭이 없어요");
+  blocks[0].packCfg = { ...c };
+  return { blocks, toggles: [{ key: "dusk_lint", name: "출력 검사", kind: "check", def: "1", pack: "lint" }] };
 }

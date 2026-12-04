@@ -3,7 +3,7 @@
 import { h, B, I, ic, toast, ask, box } from "./lib.js";
 import { PALETTE, GROUP_LABEL, searchPalette, newBlock, attach, newToggle, setAt, getAt, removeAt, moveAt, blockTitle, blockIssues, VAR_OP_TEXT, SET_TEXT } from "./blockedit.js";
 import { blocksOf, setBlocks } from "./blockstore.js";
-import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults, HUD_FROM_STATUS, buildHudPack, CHOICE_DEFAULT, buildChoicePack, setBgPart, bgField, DIRECTOR_DEFAULT, buildDirectorPack, STYLE_DEFAULT, buildStylePack, INV_DEFAULT, buildInventoryPack, QUEST_DEFAULT, buildQuestPack } from "./packs.js";
+import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults, HUD_FROM_STATUS, buildHudPack, CHOICE_DEFAULT, buildChoicePack, setBgPart, bgField, DIRECTOR_DEFAULT, buildDirectorPack, STYLE_DEFAULT, buildStylePack, INV_DEFAULT, buildInventoryPack, QUEST_DEFAULT, buildQuestPack, NPC_DEFAULT, buildNpcPack, LINT_DEFAULT, buildLintPack } from "./packs.js";
 import { blockText } from "./blockedit.js";
 import { buildBlockLua } from "../../vendor/atelier/src/engine/blockslua.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
@@ -104,6 +104,8 @@ const PACK_UI = {
   style: { rows: false, fields: [["pov", "처음 시점", [["0", "3인칭"], ["1", "1인칭(캐릭터)"], ["2", "2인칭(너)"]]], ["len", "처음 분량", [["0", "짧게"], ["1", "보통"], ["2", "길게"]]], ["memo", "문체 메모(AI에게, 비워도 됨)", "예: 대사는 짧게, 의성어는 쓰지 않는다"], ["tempo", "긴장도로 템포 바꾸기", [["1", "씀 (연출 감독의 긴장도를 봐요)"], ["0", "안 씀"]]], ["low", "템포: 평온 기준"], ["high", "템포: 고조 기준"]], init: (d) => d.blocks.find((b) => b.pack === "style" && b.packCfg)?.packCfg ?? STYLE_DEFAULT, build: (c) => buildStylePack(c), note: "토글 3개(문체 지시·시점·분량 — 사용자가 사이드바에서 바꿔요)" },
   inventory: { rows: true, cols: [["name", "물건 이름", "예: 물약"], ["start", "시작 개수"], ["price", "값(AI에게, 비워도 됨)"]], blank: { name: "", start: "0", price: "" }, init: (d) => d.blocks.find((b) => b.pack === "inventory" && b.packCfg)?.packCfg ?? INV_DEFAULT, build: (c, d) => buildInventoryPack(c, { hasMoneyTag: (d?.blocks ?? []).some((b) => b.pack !== "inventory" && b.when?.t === "tag" && b.when.name === "돈") }), note: "토글 1개(소지품, 기본 켬) · 기본 변수에 개수·돈" },
   quest: { rows: true, cols: [["text", "단계 (할 일, 차례대로)", "예: 숲 입구에서 단서를 찾는다"]], blank: { text: "" }, init: (d) => d.blocks.find((b) => b.pack === "quest" && b.packCfg)?.packCfg ?? QUEST_DEFAULT, build: (c) => buildQuestPack(c), note: "토글 1개(퀘스트, 기본 켬) · 기본 변수 퀘스트=0" },
+  npc: { rows: true, cols: [["name", "인물 이름", "예: 레이나"], ["goal", "목표(화면 밖에서 하는 일)", "예: 도둑 길드를 뒤쫓는다"], ["turns", "몇 턴 안 나오면"]], blank: { name: "", goal: "", turns: "3" }, init: (d) => d.blocks.find((b) => b.pack === "npc" && b.packCfg)?.packCfg ?? NPC_DEFAULT, build: (c) => buildNpcPack(c), note: "토글 1개(NPC 화면 밖, 기본 켬) · 기본 변수 부재_이름" },
+  lint: { rows: false, fields: [["words", "금지어 (쉼표로)", "예: 갑자기, 순간"], ["me", "내 이름 (대사 대신 쓰기 감지)", "예: 유우"], ["rule", "출력 규칙 매 턴 알려 주기", [["1", "알려 줌"], ["0", "안 함"]]]], init: (d) => d.blocks.find((b) => b.pack === "lint" && b.packCfg)?.packCfg ?? LINT_DEFAULT, build: (c) => buildLintPack(c), note: "토글 1개(출력 검사, 기본 켬) · 변수 검사_금지어·검사_대신쓰기" },
   choice: { rows: false, fields: [["max", "항목 최대 개수 (2~6)"], ["when", "언제 쓰나", [["fork", "갈림길에서만"], ["always", "매 대답"]]], ["note", "항목 쓰는 법(AI에게)"]], init: (d) => d.blocks.find((b) => b.pack === "choice")?.packCfg ?? CHOICE_DEFAULT, build: (c) => buildChoicePack(c), note: "토글 1개(선택지 버튼, 기본 켬) · 화면에서 [선택: …]을 버튼으로 · 버튼 모양 스타일" }
 };
 // 미리보기 창: 고치면 생길 것이 바로 바뀌고, '넣기'로 깐다. 이미 깔려 있으면 그 설정으로 열고 통째로 바꾼다
@@ -157,6 +159,7 @@ export function blockSheet(env, p) {
     let f = [];
     if (c.t === "var") f = [inp(c.name, (v) => set("name", v), "변수", "blk-vars2"), sel(c.op, Object.entries(VAR_OP_TEXT), (v) => set("op", v)), c.op === "있음" || c.op === "없음" ? null : inp(c.val, (v) => set("val", v), "값")];
     else if (c.t === "prob") f = [inp(c.p, (v) => set("p", v), "50 또는 수식"), h("span", { class: "mu" }, "% 확률")];
+    else if (c.t === "out") f = [h("span", { class: "mu" }, "대답에"), inp(c.val, (v) => set("val", v), "말"), sel(c.op, [["포함", "이 있으면"], ["미포함", "이 없으면"]], (v) => set("op", v))];
     else if (c.t === "toggle") { const t = d.toggles.find((x) => x.key === c.key); f = [sel(c.key, [["", "토글 고르기"], ...d.toggles.map((x) => [x.key, x.name])], (v) => set("key", v)), sel(c.op, [["on", "켜져 있으면"], ["off", "꺼져 있으면"], ["is", "값이 ~이면"]], (v) => set("op", v)), c.op === "is" ? (t?.kind === "select" ? sel(c.val, t.opts.map((o, i) => [String(i), o]), (v) => set("val", v)) : inp(c.val, (v) => set("val", v), "값")) : null]; }
     else if (c.t === "group") f = [sel(c.mode, [["any", "하나라도 맞으면(또는)"], ["all", "모두 맞으면(그리고)"]], (v) => set("mode", v)), h("div", { class: "sub-conds" }, (c.list ?? []).map((x, i) => condRow(x, [...path, "list", i])), addCond([...path, "list"]))];
     return h("div", { class: "brow" }, h("div", { class: "bf" }, ...f.filter(Boolean)), rowBtns(path));

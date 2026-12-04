@@ -77,6 +77,8 @@ Dusk 규칙 항목의 데이터 규약은 `../Dusk-Atelier/HandOff/LORE-RULES-2.
 
 ## 3. 변경 타입 초안 (MCP·앱 내 API 공통)
 
+> **2026-12-04 구현됨 — 블럭·토글**: `block`(upsert/remove, id 또는 name) · `toggle`(upsert/remove, key 또는 name). 규약 설명 원문은 `src/mcp/blockdoc.cjs`(앱 안 AI 프롬프트와 MCP propose_changes 설명이 같이 씀). 적용은 `src/ui/blockai.js` applyBlockChanges — 고칠 곳(오류)이 있는 블럭은 거절하고 그 이유를 돌려준다. get_work 요약에 `flow: { blocks: [{ id, name, on, text(문장), json }], toggles }`. 검토 화면은 블럭을 JSON 대신 문장으로 비교한다(review.js blockItems). 앱 안 AI는 옆 패널이 블럭·토글이거나, 지도에서 블럭을 고른 채이거나, '전체'에서 요청에 블럭·토글이라는 말이 있으면 '블럭' 작업으로 간다.
+
 지금 있는 것: `lore`(upsert/remove) · `regex`(upsert/remove) · `field` · `lua`. 아래를 더한다.
 
 ```jsonc

@@ -96,6 +96,13 @@ try {
     ok("팔레트만으로 시험 블럭 2개", made.b.length === 2 && made.b[0].do[0].name === "턴수" && made.b[1].when.name === "HP" && made.b[1].do.map((x) => x.t + (x.op ?? "")).join() === "settag,hide" && made.b[1].do[0].name === "HP" && !/고칠 곳/.test(bar), JSON.stringify(made.b) + " " + bar);
     await p.waitForTimeout(800); ok("저장하면 Lua 트리거가 생김", await until(() => p.evaluate(() => (duskEngine.DBState.db.characters.at(-1).triggerscript ?? []).some((t) => String(t.effect?.[0]?.code ?? "").startsWith("-- DUSK-BLOCKS")))));
     await shot("blocks-fresh");
+    // 3단계: 앱 안 AI에 블럭을 말로 시키기 → 문장 비교 검토 → 적용
+    answer = JSON.stringify({ summary: "가끔 비가 오게", changes: [{ type: "block", op: "upsert", name: "비 오는 날", block: { when: { t: "start" }, if: { list: [{ t: "prob", p: 30 }] }, do: [{ t: "prompt", text: "창밖에 비가 내린다" }] }, why: "턴마다 30% 확률로 비 묘사" }, { type: "block", op: "upsert", name: "턴 끝 블럭", block: { do: [{ t: "set", name: "턴수", op: "+", val: "2" }] }, why: "두 배로" }] });
+    const n1b = await blks(); await p.getByLabel("AI에게 시키기").fill("블럭으로 가끔 비 오게 하고 턴수는 2씩 세 줘"); await p.getByLabel("AI에게 시키기").press("Enter");
+    ok("3단계: 블럭 수정안이 문장으로", await until(() => p.locator("body").innerText().then((t) => t.includes("비 오는 날") && t.includes("30% 확률로") && /턴수에 2 더하기/.test(t))), (await p.locator("body").innerText()).slice(-800));
+    const lastAsk = got.at(-1)?.b ?? ""; ok("3단계: 모델에 블럭 규약을 보냄", lastAsk.includes("출력에 태그") && lastAsk.includes("턴 끝 블럭"), lastAsk.slice(0, 200));
+    await p.getByRole("button", { name: "적용", exact: true }).first().click();
+    ok("3단계: 적용하면 블럭이 생기고 고쳐짐", await until(async () => (await blks()) === n1b + 1 && (await p.locator(".nd.blk", { hasText: "턴 끝" }).first().innerText()).includes("2")), await blks());
     await p.evaluate(() => { __dusk.S.view = "cards"; __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); });
   }
   { const big = await p.evaluate(async () => { const c = duskEngine.createBlankChar(); c.name = "큰 봇"; c.triggerscript = []; c.chats[0].fmIndex = -1; c.globalLore = Array.from({ length: 600 }, (_, i) => ({ key: "키워드" + i, comment: "설정 " + i, content: ("내용 " + i + " ").repeat(120), mode: "normal", insertorder: 100, alwaysActive: false, secondkey: "", selective: false })); duskEngine.DBState.db.characters.push(c); const S = __dusk.S; S.kind = "bot"; S.i = duskEngine.DBState.db.characters.length - 1; S.home = false; S.open = null; S.test = false; const t = performance.now(); __dusk.draw(); document.body.offsetHeight; return performance.now() - t; }); console.log("· 설정 600개 작업판 그리기(ms):", Math.round(big)); ok("큰 봇 작업판 0.8초 안", big < 800, String(big));

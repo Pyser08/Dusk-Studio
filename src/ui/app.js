@@ -15,6 +15,7 @@ import { rulePanel } from "./rulepanel.js";
 import { isBlockStore, setBlocks, TEST_BOT } from "./blockstore.js";
 import { paletteEl, blockAct, blockSheet, blockTitleOf, issuesOf } from "./blockui.js";
 import { mapModel } from "./map.js";
+import { blockSummary, blockAiMessages, readBlockAnswer } from "./blockai.js";
 import { affVarName } from "../../vendor/atelier/src/engine/lorerules.js";
 // 화면: 홈(작품 모음) → 작업판(모든 요소가 카드) → 카드 하나를 크게 열기. 아래 입력줄로 말로 고치고, 오른쪽에서 시험한다.
 const S = { home: true, kind: "bot", i: 0, open: null, test: false, pane: "chat", sent: [], why: new Map(), pick: new Set(), filter: "all", q: "", ai: null, aiKey: "", busy: null, hist: [], at: -1, probe: "", view: "map", homeQ: "", homeF: "all", homeKind: "bot", mapSel: null, mapFold: new Set(), mapVp: { x: 24, y: 16, z: 1 }, mapProbe: "", mapPick: new Set(), pv: false, pvTab: "view", pvText: "", pvBig: false, pvPrev: null, ext: null, exts: new Map(), live: null, rev: null, pvProp: false, autoApply: localStorage.getItem("dusk.autoApply") === "1" }, $ = {};
@@ -290,9 +291,15 @@ async function aiCtl() { const o = cur(); if (!o) return null; const key = S.kin
   const host = { kind: () => kind, getView: view, targetId: () => o.id ?? o.chaId, assets: () => (kind === "module" ? o.assets : o.additionalAssets) ?? [], replaceView: (n) => { hist.push(view()); put(n); }, undo: () => { const v = hist.pop(); if (v) put(v); }, canUndo: () => hist.length > 0 };
   const a = (S.ai = createAiBuild({ api, host })); await a.init(); a.subscribe(() => { if (S.ai === a) drawAi(); }); return a; }
 const FN = { name: "이름", desc: "소개", description: "설명", personality: "성격", scenario: "시나리오", firstMessage: "첫 장면", globalLore: "세계", customscript: "꾸미기", triggerscript: "동작", defaultVariables: "처음 변수", backgroundHTML: "배경" };
-const taskOf = () => { const t = S.open?.t, i = S.open?.i; return t === "intro" ? ["description", "소개"] : t === "first" && !i ? ["greeting", "첫 장면"] : t === "lore" ? ["lorebook", "이 설정"] : t === "regex" ? ["regex", "이 꾸미기"] : t === "lua" ? ["lua", "동작"] : ["workshop", "전체"]; };
+const taskOf = () => { const t = S.open?.t, i = S.open?.i; return t === "intro" ? ["description", "소개"] : t === "first" && !i ? ["greeting", "첫 장면"] : t === "lore" ? ["lorebook", "이 설정"] : t === "regex" ? ["regex", "이 꾸미기"] : t === "lua" ? ["lua", "동작"] : t === "block" || t === "btoggle" || (S.view === "map" && !t && S.mapSel?.startsWith("b:")) ? ["blocks", t === "btoggle" ? "토글" : "블럭"] : ["workshop", "전체"]; };
 const aiHint = () => { const [, t] = taskOf(); $.scope.textContent = t; $.ask.placeholder = t === "전체" ? "AI에게 말로 시키기 — “츤데레 소꿉친구로 바꾸고 학교 설정도 만들어 줘”" : `${t}만 어떻게 고칠까요?`; };
-async function askAi(v) { if (!v.trim()) return; if (!secrets.api.url) { toast("먼저 AI를 연결해 주세요."); return settings(); } const a = await aiCtl(), [t] = taskOf(), one = ["lore", "regex"].includes(S.open?.t), old = taskOf()[1]; if (a.state.job) return; if (!a.TASKS[t]) throw new Error("모듈에서는 쓸 수 없는 작업이에요."); a.setTask(t); a.setScopeOnly(one); if (one) a.setSelected(t, S.open.i); a.setRequest(t, v); S.aiOpen = true; drawAi(); await a.sendRequest(); }
+// 앱 안 '블럭' 작업: 블럭·토글 수정안을 받아 외부 에이전트 수정안과 같은 검토 화면에 띄운다
+async function blockAi(v) { const o = cur(), k = K(); S.blkBusy = true; S.aiOpen = true; drawAi(); const tn = toast("AI가 블럭을 짜는 중이에요…", { ms: 60000 });
+  try { const raw = await readAll(await api.runLLMModel({ messages: blockAiMessages(v, blockSummary(o, k), mapModel(o, k).vars.map((x) => x.name)), mode: "model" })); const j = readBlockAnswer(raw), P = buildProposal(o, k, S.kind === "module" ? "module" : "bot", j);
+    Object.assign(P, { id: E().v4().slice(0, 8), client: "앱 AI · 블럭", workKey: S.kind + ":" + (o.id ?? o.chaId), state: "pending", request: v }); S.exts.set(P.id, P); S.ext = P; S.extHidden = false; toast(`블럭 수정안 ${P.items.length}곳 — 검토하고 적용해요`); }
+  finally { S.blkBusy = false; document.getElementById("toasts")?.replaceChildren(); drawAi(); drawBoard(); drawPv(); } }
+const wantsBlocks = (v) => /블럭|블록|토글|언제\s*[·・]?\s*만약|하기 블/.test(v);
+async function askAi(v) { if (!v.trim()) return; if (!secrets.api.url) { toast("먼저 AI를 연결해 주세요."); return settings(); } if (taskOf()[0] === "blocks" || (taskOf()[0] === "workshop" && wantsBlocks(v))) return blockAi(v); const a = await aiCtl(), [t] = taskOf(), one = ["lore", "regex"].includes(S.open?.t), old = taskOf()[1]; if (a.state.job) return; if (!a.TASKS[t]) throw new Error("모듈에서는 쓸 수 없는 작업이에요."); a.setTask(t); a.setScopeOnly(one); if (one) a.setSelected(t, S.open.i); a.setRequest(t, v); S.aiOpen = true; drawAi(); await a.sendRequest(); }
 const diffText = (x) => (typeof x === "string" ? x : x == null ? "" : JSON.stringify(x, null, 1));
 function diffEl(k, b, n) { if (Array.isArray(n) && ["globalLore", "customscript"].includes(k)) { const B0 = b ?? []; return n.map((x, i) => { const y = B0[i]; return JSON.stringify(x) === JSON.stringify(y) ? null : h("div", { class: "df" }, h("b", {}, (x.comment || x.key || "(이름 없음)") + (y ? "" : " · 새 카드")), y ? h("del", {}, clip(y.content ?? y.out, 300)) : null, h("ins", {}, clip(x.content ?? x.out, 600)), x.key && x.key !== y?.key ? h("small", {}, "키워드: " + x.key) : null); }).concat(n.length < B0.length ? h("p", { class: "bad" }, `카드 ${B0.length - n.length}개가 줄어요.`) : []); } return h("div", { class: "df" }, h("b", {}, FN[k] ?? k), b?.length ? h("del", {}, clip(diffText(b), 300)) : null, h("ins", {}, diffText(n))); }
 // ---- 외부 에이전트 (MCP) ----
@@ -329,7 +336,7 @@ function drawLive() { const box = $.talk?.querySelector(".livebox"), L = S.live;
 async function explain(rev) { if (rev.ex || rev.exBusy || !rev.items.length) return; rev.exBusy = true; S.explaining = true; drawAi();
   try { const req = [...(S.ai.state.s.thread ?? [])].reverse().find((m) => m.role === "user")?.content ?? ""; rev.ex = readExplain(await readAll(await api.runLLMModel({ messages: explainMessages(req, rev.items), mode: "submodel" }))); }
   catch (e) { rev.ex = { summary: "", items: new Map(), err: String(e?.message ?? e) }; } finally { rev.exBusy = false; S.explaining = false; if (S.rev === rev) { drawAi(); drawBoard(); } } }
-const MARK = { new: "새로", chg: "수정", del: "삭제" }, GROUP = { lore: "세계", regex: "꾸미기", lua: "동작", field: "바탕" };
+const MARK = { new: "새로", chg: "수정", del: "삭제" }, GROUP = { lore: "세계", regex: "꾸미기", lua: "동작", field: "바탕", block: "블럭", toggle: "토글" };
 function reviewEl(rev, state) { const ex = rev.ex, pending = state === "ok";
   return [h("div", { class: "rsum" }, h("b", {}, `${rev.items.length}곳이 바뀌어요`), ...["new", "chg", "del"].map((m) => { const n = rev.items.filter((x) => x.mark === m).length; return n ? h("span", { class: "mk m-" + m }, `${MARK[m]} ${n}`) : null; }), state === "applied" ? h("span", { class: "mk" }, "적용됨") : null),
     h("p", { class: "exsum" + (ex?.err ? " bad" : "") }, ex ? (ex.err ? "설명을 받지 못했어요: " + ex.err : ex.summary || "") : h("span", { class: "exlive mu" }, rev.exBusy ? "AI가 변경을 설명하는 중…" : "")),

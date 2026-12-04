@@ -6,12 +6,28 @@ import { h } from "./lib.js";
 import { ruleOf, bodyOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { isLoreTrigger } from "../../vendor/atelier/src/engine/lorelua.js";
 import { mid } from "./preview.js";
+import { isBlockTrigger } from "../../vendor/atelier/src/engine/blockslua.js";
+import { blockText, blockTitle } from "./blockedit.js";
+const isStore = (x) => !!x?.extentions?.da_blocks;
+const TK = { check: "켜기/끄기", select: "고르기", text: "글 입력" };
+const toggleText = (t) => (t ? `${t.name} · ${TK[t.kind] ?? t.kind}${t.kind === "select" ? " · " + (t.opts ?? []).join("/") : ""} · 기본 ${t.kind === "select" ? t.opts?.[Number(t.def)] ?? t.def : t.kind === "check" ? (String(t.def) === "1" ? "켜짐" : "꺼짐") : t.def ?? ""}` : "");
+// 블럭은 JSON 대신 문장으로 비교한다 ("턴수에 1 더하기" → "턴수에 2 더하기")
+function blockItems(b0, a0) {
+  const out = [], B = b0 ?? {}, A = a0 ?? {}, cb = { blocks: B.blocks ?? [], toggles: B.toggles ?? [] }, ca = { blocks: A.blocks ?? [], toggles: A.toggles ?? [] };
+  const bm = new Map(cb.blocks.map((x) => [x.id, x])), am = new Map(ca.blocks.map((x) => [x.id, x]));
+  for (const [id, x] of am) { const y = bm.get(id), ta = blockText(x, ca); if (!y) out.push({ group: "block", name: blockTitle(x), mark: "new", before: "", after: ta }); else { const tb = blockText(y, cb); if (tb !== ta || blockTitle(x) !== blockTitle(y)) out.push({ group: "block", name: blockTitle(x), mark: "chg", before: (blockTitle(x) !== blockTitle(y) ? `(이름 ${blockTitle(y)})\n` : "") + tb, after: ta }); } }
+  for (const [id, y] of bm) if (!am.has(id)) out.push({ group: "block", name: blockTitle(y), mark: "del", before: blockText(y, cb), after: "" });
+  const tb = new Map(cb.toggles.map((t) => [t.key, t])), ta = new Map(ca.toggles.map((t) => [t.key, t]));
+  for (const [k, t] of ta) { const u = tb.get(k); if (!u) out.push({ group: "toggle", name: "토글 " + t.name, mark: "new", before: "", after: toggleText(t) }); else if (toggleText(u) !== toggleText(t)) out.push({ group: "toggle", name: "토글 " + t.name, mark: "chg", before: toggleText(u), after: toggleText(t) }); }
+  for (const [k, u] of tb) if (!ta.has(k)) out.push({ group: "toggle", name: "토글 " + u.name, mark: "del", before: toggleText(u), after: "" });
+  return out;
+}
 
 const LABEL = { name: "이름", desc: "소개", description: "설명", personality: "성격", scenario: "시나리오", firstMessage: "첫 장면", alternateGreetings: "다른 첫 장면", defaultVariables: "처음 변수", backgroundHTML: "배경 HTML", backgroundEmbedding: "배경 HTML", systemPrompt: "시스템 프롬프트", postHistoryInstructions: "기록 뒤 지시", exampleMessage: "예시 대화", customModuleToggle: "토글" };
 const keyOf = (x) => x?.comment || x?.key || "";
 const loreText = (x) => (x ? [x.key ? `키워드: ${x.key}` : "", (ruleOf(x) ? bodyOf(x.content) : x.content) ?? ""].filter(Boolean).join("\n") : "");
 const regexText = (x) => (x ? `찾기: ${x.in ?? ""}\n바꾸기: ${x.out ?? ""}\n언제: ${x.type ?? ""}` : "");
-const userLuaCode = (t) => (Array.isArray(t) ? t.filter((x) => !isLoreTrigger(x)).flatMap((x) => (x.effect ?? []).filter((e) => e.type === "triggerlua").map((e) => e.code ?? "")).join("\n\n-- ----\n\n") : "");
+const userLuaCode = (t) => (Array.isArray(t) ? t.filter((x) => !isLoreTrigger(x) && !isBlockTrigger(x)).flatMap((x) => (x.effect ?? []).filter((e) => e.type === "triggerlua").map((e) => e.code ?? "")).join("\n\n-- ----\n\n") : "");
 const asText = (v) => (typeof v === "string" ? v : v == null ? "" : JSON.stringify(v, null, 1));
 
 export function changeItems(d) {
@@ -19,7 +35,8 @@ export function changeItems(d) {
   for (const k of [...new Set(d.changed ?? [])]) {
     const b = d.before?.[k], a = d.after?.[k];
     if (["globalLore", "lorebook", "customscript", "regex"].includes(k) && (Array.isArray(a) || Array.isArray(b))) {
-      const lore = k === "globalLore" || k === "lorebook", txt = lore ? loreText : regexText, B = new Map((b ?? []).map((x) => [keyOf(x), x])), A = new Map((a ?? []).map((x) => [keyOf(x), x]));
+      const lore = k === "globalLore" || k === "lorebook", txt = lore ? loreText : regexText, B = new Map((b ?? []).filter((x) => !isStore(x)).map((x) => [keyOf(x), x])), A = new Map((a ?? []).filter((x) => !isStore(x)).map((x) => [keyOf(x), x]));
+      if (lore) { const sb = (b ?? []).find(isStore), sa = (a ?? []).find(isStore); if (sb || sa) out.push(...blockItems(sb?.extentions?.da_blocks, sa?.extentions?.da_blocks)); }
       for (const [n, x] of A) { if (lore && x.mode === "folder" && !B.has(n)) { out.push({ group: lore ? "lore" : "regex", name: n, mark: "new", before: "", after: "(폴더)" }); continue; } const y = B.get(n); if (!y) out.push({ group: lore ? "lore" : "regex", name: n, mark: "new", before: "", after: txt(x) }); else if (JSON.stringify(x) !== JSON.stringify(y)) { const tb = txt(y), ta = txt(x); out.push({ group: lore ? "lore" : "regex", name: n, mark: "chg", before: tb, after: ta === tb ? ta + "\n(설정 값이 바뀜)" : ta }); } }
       for (const [n, y] of B) if (!A.has(n)) out.push({ group: lore ? "lore" : "regex", name: n, mark: "del", before: txt(y), after: "" });
     } else if (k === "triggerscript" || k === "trigger") {

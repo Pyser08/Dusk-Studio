@@ -86,6 +86,8 @@ function doParts(a, path, ctx) {
   if (a.t === "call") { const t = ctx.blocks.find((x) => x.id === a.id); return [{ ...fld([...path, "id"], t ? blockTitle(t) : "", "block", "블럭"), empty: !t }, "부르기"]; }
   return [];
 }
+// 문장을 글로(검토 화면 비교·AI 요약용). 빈칸은 [빈칸 이름]
+export function blockText(b, ctx) { return sentence(b, ctx).map((ln) => (ln.lead ? ln.lead + " " : "") + ln.parts.map((p) => (typeof p === "string" ? p : p.empty ? `[${p.v}]` : p.v)).join(" ").replace(/ (이\(가\)|을\(를\)|에서|에|으로|로 |%|이면|\))/g, "$1")).join("\n") + (b.on === false ? "\n(꺼 둠)" : ""); }
 export function blockTitle(b) { return b.name?.trim() || (b.when.t === "tag" ? `[${b.when.name || "?"}] 태그` : WHEN_LABEL[b.when.t]) + " 블럭"; }
 export function sentence(b, ctx) {
   const lines = [];

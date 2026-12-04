@@ -198,3 +198,21 @@ test("블럭 검사: 절대 안 켜지는 조건", async () => {
   assert.match(by("b"), /0~100 사이로만/); assert.match(by("c"), /조건끼리 맞을 수 없어요/); assert.match(by("d"), /확률이 0%/); assert.match(by("d"), /없는 항목/);
   assert.equal(by("e"), "", "또는 묶음·범위 안의 조건은 경고 안 함");
 });
+
+test("AI 수정안: 블럭·토글 변경을 문장으로 비교, 틀린 블럭은 거절", async () => {
+  const { buildProposal } = await import("../src/ui/mcp.js");
+  const kk = { lore: "globalLore", regex: "customscript", trig: "triggerscript" };
+  const { setBlocks } = await import("../src/ui/blockstore.js");
+  const o = { name: "봇", globalLore: [], customscript: [], triggerscript: [] };
+  setBlocks(o, kk, { blocks: [{ id: "x1", name: "턴 세기", when: { t: "end" }, if: { mode: "all", list: [] }, do: [{ t: "set", name: "턴수", op: "+", val: "1" }] }], toggles: [] });
+  const P = buildProposal(o, kk, "bot", { summary: "s", changes: [
+    { type: "block", op: "upsert", id: "x1", block: { do: [{ t: "set", name: "턴수", op: "+", val: "2" }] }, why: "두 배로" },
+    { type: "block", op: "upsert", name: "비", block: { when: { t: "start" }, if: { list: [{ t: "prob", p: 30 }, { t: "toggle", key: "dusk_rain", op: "on" }] }, do: [{ t: "prompt", text: "비가 온다" }] }, why: "날씨" },
+    { type: "toggle", op: "upsert", key: "dusk_rain", name: "비 연출", kind: "check", def: "1", why: "끄고 켜게" }] });
+  const by = (n) => P.items.find((x) => x.name === n);
+  assert.equal(by("턴 세기").mark, "chg"); assert.match(by("턴 세기").before, /턴수에 1 더하기/); assert.match(by("턴 세기").after, /턴수에 2 더하기/);
+  assert.equal(by("비").mark, "new"); assert.match(by("비").after, /30% 확률로/); assert.match(by("비").after, /토글 비 연출이\(가\) 켜져 있으면/);
+  assert.equal(by("토글 비 연출").mark, "new"); assert.ok(!P.items.some((x) => /Dusk 블럭 \(자동/.test(x.name) || x.group === "lua"), "숨은 항목·자동 Lua는 항목으로 안 보임");
+  assert.equal(P.ex.items.get("비").what, "날씨");
+  assert.throws(() => buildProposal(o, kk, "bot", { changes: [{ type: "block", op: "upsert", name: "나쁨", block: { when: { t: "start" }, do: [{ t: "call", id: "없음" }] } }] }), /고칠 곳/);
+});

@@ -4,6 +4,7 @@ import { ruleOf, ridOf, folderIdOf, parentOf, bodyOf } from "../../vendor/atelie
 import { setParent, syncRules, userLua, ruledView } from "./map.js";
 import { newNode, newGroup, applyKind, rename, removeItems, kindOf } from "./mapedit.js";
 import { changeItems } from "./review.js";
+import { applyBlockChanges, blockSummary } from "./blockai.js";
 
 const plain = (e) => String(e?.comment || e?.key || "").replace(/^\[(소속|장소)\]\s*/, "");
 const FIELDS = { bot: ["desc", "personality", "scenario", "firstMessage", "alternateGreetings", "backgroundHTML", "defaultVariables", "systemPrompt", "postHistoryInstructions", "exampleMessage"], module: ["description", "backgroundEmbedding", "customModuleToggle"] };
@@ -25,6 +26,7 @@ export function summarize(o, k, kind) {
     regex: (o[k.regex] ?? []).map((x) => ({ name: x.comment || "(이름 없음)", when: x.type, in: String(x.in ?? "").slice(0, 80) })),
     lua: [...luaCode(o[k.trig]).matchAll(/function\s+([\w.:]+)\s*\(/g)].map((m) => m[1]),
     variables: String(o.defaultVariables ?? "").split("\n").filter((l) => l.includes("=")),
+    flow: blockSummary(o, k),
   };
 }
 export function readItems(o, k, kind, { names = [], fields = [] }) {
@@ -37,8 +39,9 @@ export function readItems(o, k, kind, { names = [], fields = [] }) {
 // 수정안 만들기 (순수): 복사본에 변경을 적용하고 전후 항목·설명을 만든다
 export function buildProposal(o, k, kind, { summary = "", changes = [] }) {
   if (!Array.isArray(changes) || !changes.length) throw new Error("changes가 비었어요");
-  const m = slice(o, k, kind), why = new Map(), changed = new Set(), lore = () => m[k.lore], find = (n) => lore().findIndex((x) => !folderIdOf(x) && plain(x) === n);
+  const m = slice(o, k, kind), why = new Map(), changed = new Set(), lore = () => m[k.lore], find = (n) => lore().findIndex((x) => !folderIdOf(x) && plain(x) === n), blockCh = [];
   for (const c of changes) {
+    if (c.type === "block" || c.type === "toggle") { blockCh.push(c); continue; }
     const note = (name) => { if (c.why) why.set(name, { what: c.why, why: "" }); };
     if (c.type === "lore") { changed.add(k.lore); if (!c.name) throw new Error("lore 변경에 name이 없어요");
       if (c.op === "remove") { const i = find(c.name); if (i < 0) throw new Error(`없는 로어북 항목: ${c.name}`); removeItems(m, k, [i]); note(c.name); continue; }
@@ -55,6 +58,7 @@ export function buildProposal(o, k, kind, { summary = "", changes = [] }) {
     } else if (c.type === "lua") { const t = m[k.trig]; if (userLua(t)) t[0].effect[0].code = String(c.code ?? ""); else t.unshift({ comment: "Lua", type: "start", conditions: [], effect: [{ type: "triggerlua", code: String(c.code ?? "") }] }); changed.add(k.trig); note("Lua");
     } else throw new Error(`모르는 변경 종류: ${c.type}`);
   }
+  if (blockCh.length) { applyBlockChanges(m, k, blockCh, (name, w) => { if (w) why.set(name, { what: w, why: "" }); }); changed.add(k.lore); }
   syncRules(m, k); if ((m[k.trig] ?? []).length !== (o[k.trig] ?? []).length || JSON.stringify(m[k.trig]) !== JSON.stringify(o[k.trig] ?? [])) changed.add(k.trig);
   const keys = [...changed], before = Object.fromEntries(keys.map((f) => [f, o[f]])), after = Object.fromEntries(keys.map((f) => [f, m[f]]));
   const items = changeItems({ changed: keys, before, after }); if (!items.length) throw new Error("바뀌는 것이 없어요");

@@ -134,6 +134,12 @@ AI가 무엇을 어떻게 고치는지는 [AI-EDIT-GUIDE.md](AI-EDIT-GUIDE.md), 
   - Dusk 엔진(collectManaged)은 원래 `enabled===false`를 건너뛴다. 시험: tests/map.mjs '항목 끄기', tests/engine.mjs '끈 항목'.
   - 원본 Dusk Atelier 플러그인 편집기에도 같은 문제가 있는지 확인이 필요하다.
 
+### 2026-12-04 꾸러미 B·G 만들며 확인한 것 (소스 + 앱 시험 창)
+- **클래스 이름 접두어**: 리스는 메시지·백그라운드 임베딩 HTML의 class를 `x-risu-이름`으로 바꾸고, `<style>` 선택자도 같이 바꾼다(ParseMarkdown). 그래서 작성자는 그냥 `.dusk-hud`로 쓰면 되지만, 앱·시험 코드에서 DOM을 찾을 때는 `[class*="dusk-hud"]`처럼 찾아야 한다.
+- **`{{:else}}`는 `{{#if}}` 안에서 안 먹는다**(리스바드 엔진에서 빈 글이 됨). 갈래가 필요하면 `{{#if {{notequal::A::B}}}}`·`{{#if {{less::…}}}}{{/if}}{{#if {{greaterequal::…}}}}{{/if}}`처럼 조건 두 개로. `notequal`(별칭 not_equal)·`less`·`greaterequal`·`min`·`max`·`{{? 식}}`은 세 앱 cbs.ts에 있다.
+- **버튼으로 바로 AI 대답을 받는 공통 방법은 없다**: 트리거 효과 sendAIprompt는 output 트리거 + 저수준 접근에서만 처리된다(index.svelte.ts). 그래서 선택지 버튼은 onButtonClick → `addChat(id, "user", 글)`로 내 메시지를 넣고, 사용자가 **빈 입력으로 보내기**를 누르면 리스가 마지막 내 메시지로 생성한다(DefaultChatScreen: 빈 입력 + 마지막이 user면 그대로 진행). 포켓·바드도 같은 구조로 보이나 실기기 확인 필요.
+- 빈 입력으로 보내면 editInput(Lua)이 안 돈다 → Dusk 로어북 엔진(editInput에서 판정)은 그 턴을 새로 판정하지 않을 수 있다. 블럭 엔진은 onStart라 영향 없음. 실기기 확인 필요.
+
 ## 4. Dusk 엔진·블럭이 지킬 호환 규칙 (공통 부분집합)
 
 1. CBS·Lua·트리거·데코레이터는 **RISU-API-LIST에서 태그 없는(공통) 이름만** 쓴다. 블럭 해석기 Lua는 생성 후 공통 이름 검사기를 통과해야 한다(만들 것).

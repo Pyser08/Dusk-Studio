@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { blockData, runPhase, findTags, stripTags, toggleLines, validateBlocks, normBlock, onStartJs, onOutputJs, editRequestJs, editDisplayJs, SNAP_VAR } from "../vendor/atelier/src/engine/blocks.js";
+import { blockData, runPhase, findTags, stripTags, toggleLines, validateBlocks, normBlock, onStartJs, onOutputJs, editRequestJs, editDisplayJs, buttonJs, renderChoices, SNAP_VAR } from "../vendor/atelier/src/engine/blocks.js";
 import { buildBlockLua, syncBlockTrigger, isBlockTrigger } from "../vendor/atelier/src/engine/blockslua.js";
 import { buildLoreLua } from "../vendor/atelier/src/engine/lorelua.js";
 import { checkLuaNames } from "../vendor/atelier/src/engine/luacheck.js";
@@ -75,6 +75,15 @@ test("공통 이름 검사: 블럭 Lua·로어북 Lua 통과, 바드 전용 이�
   assert.deepEqual(checkLuaNames('local function setGlobalVar() end\nsetGlobalVar() -- 지역 정의는 괜찮음\nprint("getFoo(")'), []);
 });
 
+test("선택지 버튼: 표시·누르기·요청에서 빼기·토글 (JS)", () => {
+  const d = blockData(BLOCKS, TOGGLES, { choices: { toggle: "dusk_hurt" } });
+  const html = renderChoices("어쩌지?\n[선택: 싸운다 / 도망친다 /  / \"숨는다\" & <기다린다>]", d, () => "1");
+  assert.equal(html, '어쩌지?\n<div class="dusk-choices"><button class="dusk-choice" risu-btn="dusk_choice|싸운다">싸운다</button><button class="dusk-choice" risu-btn="dusk_choice|도망친다">도망친다</button><button class="dusk-choice" risu-btn="dusk_choice|&quot;숨는다&quot; &amp; &lt;기다린다&gt;">&quot;숨는다&quot; &amp; &lt;기다린다&gt;</button></div>');
+  assert.equal(renderChoices("[선택: a / b]", d, () => "0"), "[선택: a / b]", "토글 끄면 그대로");
+  const c = { message: [] }; buttonJs(d, c, "dusk_choice|도망친다"); buttonJs(d, c, "다른버튼"); assert.deepEqual(c.message, [{ role: "user", data: "도망친다" }]);
+  assert.deepEqual(editRequestJs(d, { scriptstate: {} }, [{ role: "assistant", content: "좋아\n[선택: a / b]" }]), [{ role: "assistant", content: "좋아" }]);
+});
+
 // ---- Lua = JS ----
 const PRELUDE = `
 json = require 'json'
@@ -94,6 +103,7 @@ async function luaHost(code) {
   lua.global.set("setChatVar", (_id, k, v) => { host.chat.scriptstate["$" + k] = String(v); });
   lua.global.set("getGlobalVar", (_id, k) => { const v = host.toggles[String(k).replace(/^toggle_/, "")]; return v === undefined ? "null" : String(v); });
   lua.global.set("DUSK_RNG", () => host.rng());
+  lua.global.set("addChat", (_id, role, v) => { host.chat.message.push({ role: role === "user" ? "user" : "char", data: String(v) }); });
   await lua.doString(PRELUDE); await lua.doString(code);
   const call = async (src) => lua.doString(src);
   return {
@@ -101,7 +111,8 @@ async function luaHost(code) {
     async start(chat, toggles, rng) { Object.assign(host, { chat, toggles, rng }); await call(`onStart("k")`); },
     async output(chat, toggles, rng) { Object.assign(host, { chat, toggles, rng }); await call(`onOutput("k")`); },
     async request(chat, req) { host.chat = chat; lua.global.set("__in", JSON.stringify(req)); return JSON.parse(await call(`return __req("k", __in)`)); },
-    async display(chat, text) { host.chat = chat; lua.global.set("__in", text); return call(`return __disp("k", __in)`); },
+    async display(chat, text, toggles = {}) { host.chat = chat; host.toggles = toggles; lua.global.set("__in", text); return call(`return __disp("k", __in)`); },
+    async button(chat, v) { host.chat = chat; lua.global.set("__in", v); await call(`onButtonClick("k", __in)`); },
     close() { lua.global.close(); }
   };
 }
@@ -142,6 +153,15 @@ test("Lua 엔진 = JS (턴·리롤·태그·토글·요청·화면)", { skip }, 
     }
   } catch (e) { console.log("WHERE", where); throw e; } finally { L.close(); }
   }
+});
+test("선택지 버튼 Lua = JS", { skip }, async () => {
+  const d = blockData(BLOCKS, TOGGLES, { choices: { toggle: "dusk_hurt" } }), L = await luaHost(buildBlockLua(BLOCKS, TOGGLES, { choices: { toggle: "dusk_hurt" } }));
+  try {
+    for (const [t, tg] of [["어쩌지?\n[선택: 싸운다 / 도망친다 /  / \"숨는다\" & <기다린다>] [HP-3]", {}], ["[선택: a/b/c/d/e/f/g]", { dusk_hurt: "1" }], ["[선택: a / b]", { dusk_hurt: "0" }], ["[선택:]", {}]]) assert.equal(await L.display({ message: [], scriptstate: {} }, t, tg), editDisplayJs(d, t, tg), t);
+    const c = { message: [], scriptstate: {} }; await L.button(c, "dusk_choice|도망친다"); await L.button(c, "남의버튼"); assert.deepEqual(c.message, [{ role: "user", data: "도망친다" }]);
+    const req = [{ role: "user", content: "x" }, { role: "assistant", content: "좋아 [HP-2]\n  [선택: a / b]" }];
+    assert.deepEqual(await L.request(c, req), editRequestJs(d, c, req));
+  } finally { L.close(); }
 });
 test("리롤해도 턴 끝 +1은 한 번, 버려진 응답의 태그 효과는 사라짐 (Lua)", { skip }, async () => {
   const L = await luaHost(buildBlockLua(BLOCKS, TOGGLES)), c = { message: [], scriptstate: { $HP: "50" } }, t = { dusk_hurt: "0" }, r = () => 0.99;

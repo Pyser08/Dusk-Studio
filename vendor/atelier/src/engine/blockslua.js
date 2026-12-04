@@ -4,7 +4,7 @@
 //   - 쓰는 리스 API는 세 앱 공통 이름만(getChatVar·setChatVar·getGlobalVar·getFullChat·listenEdit). 저장 전에 luacheck.js로 검사한다.
 //   - 값·수식 계산 함수는 로어북 Lua 엔진(lorelua.js LUA_ENGINE)의 것을 잘라 그대로 쓴다 — 두 엔진의 숫자·비교 규칙이 같게.
 import { LUA_ENGINE } from "./lorelua.js";
-import { blockData, SNAP_VAR, PROMPT_VAR, QUEUE_VAR, TRACE_VAR, MAX_SNAPS, MAX_DEPTH } from "./blocks.js";
+import { blockData, SNAP_VAR, PROMPT_VAR, QUEUE_VAR, TRACE_VAR, MAX_SNAPS, MAX_DEPTH, CHOICE_PREFIX, MAX_CHOICES } from "./blocks.js";
 
 export const BLOCK_MARK = "-- DUSK-BLOCKS";
 export const BLOCK_TRIGGER_NAME = "Dusk 블럭 흐름 (자동 생성)";
@@ -20,9 +20,9 @@ const COMMON = () => [cut("-- 값 → 글자", "local function splitKeys"), cut(
 const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
 const longString = (s) => { let eq = "="; while (s.includes(`]${eq}]`)) eq += "="; return `[${eq}[${s}]${eq}]`; };
 
-export function buildBlockLua(rawBlocks, rawToggles = []) {
-  const data = blockData(rawBlocks, rawToggles);
-  if (!data.blocks.length) return null;
+export function buildBlockLua(rawBlocks, rawToggles = [], opts = {}) {
+  const data = blockData(rawBlocks, rawToggles, opts);
+  if (!data.blocks.length && !data.choices) return null;
   const json = JSON.stringify(data);
   return `${BLOCK_MARK} v${data.v} hash=${fnv(json)}\n-- Dusk가 블럭으로 만든 코드예요. 직접 고치지 말고 Dusk에서 블럭을 고치면 다시 만들어져요.\nlocal DATA = json.decode(${longString(json)})\nlocal MAX_HIST = 50\nlocal BOUNDARY = "short"\nlocal function rng() return (DUSK_RNG or math.random)() end\n${COMMON()}\n${BLOCK_ENGINE}`;
 }
@@ -30,8 +30,8 @@ const codeOf = (t) => (t?.effect?.[0]?.type === "triggerlua" ? String(t.effect[0
 export const isBlockTrigger = (t) => codeOf(t).startsWith(BLOCK_MARK);
 export const makeBlockTrigger = (code) => ({ comment: BLOCK_TRIGGER_NAME, type: "start", conditions: [], effect: [{ type: "triggerlua", code }], lowLevelAccess: false });
 // 지금 블럭에 맞는 트리거로 맞춘다. { triggers, changed }
-export function syncBlockTrigger(triggers, rawBlocks, rawToggles = []) {
-  const list = Array.isArray(triggers) ? triggers : [], code = buildBlockLua(rawBlocks, rawToggles), cur = list.find(isBlockTrigger);
+export function syncBlockTrigger(triggers, rawBlocks, rawToggles = [], opts = {}) {
+  const list = Array.isArray(triggers) ? triggers : [], code = buildBlockLua(rawBlocks, rawToggles, opts), cur = list.find(isBlockTrigger);
   if (!code) return cur ? { triggers: list.filter((t) => !isBlockTrigger(t)), changed: true } : { triggers: list, changed: false };
   if (cur && codeOf(cur) === code) return { triggers: list, changed: false };
   return { triggers: [...list.filter((t) => !isBlockTrigger(t)), makeBlockTrigger(code)], changed: true };
@@ -77,6 +77,28 @@ local function stripTags(text, names)
   end
   return table.concat(out, "\n")
 end
+local CPRE, MAXC = "${CHOICE_PREFIX}", ${MAX_CHOICES}
+local function escH(s) return (jsstr(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")) end
+local function choiceOn(id)
+  local c = DATA.choices
+  if not c then return false end
+  if not c.toggle then return true end
+  local v = getGlobalVar(id, "toggle_" .. c.toggle)
+  if v == nil or v == "null" or jsstr(v) == "" then local d = TOGGLES[c.toggle] if d then return jsstr(d.def) == "1" end return true end
+  return jsstr(v) == "1"
+end
+local function renderChoices(id, text)
+  if not choiceOn(id) then return jsstr(text) end
+  return (string.gsub(jsstr(text), "%[선택:[ \t]*([^%]\n]*)%]", function(body)
+    local items = {}
+    for part in string.gmatch(body, "[^/]+") do local t = trimA(part) if t ~= "" and #items < MAXC then items[#items + 1] = t end end
+    if #items == 0 then return nil end
+    local b = {}
+    for _, x in ipairs(items) do b[#b + 1] = '<button class="dusk-choice" risu-btn="' .. CPRE .. escH(x) .. '">' .. escH(x) .. '</button>' end
+    return '<div class="dusk-choices">' .. table.concat(b) .. '</div>'
+  end))
+end
+local function stripChoices(text) return (string.gsub(jsstr(text), "\n?[ \t]*%[선택:[^%]\n]*%]", "")) end
 local function readVar(id, n)
   local v = getChatVar(id, n)
   if v == nil or v == "null" then return nil end
@@ -247,7 +269,10 @@ listenEdit("editRequest", function(id, value)
   local ok, res = pcall(function()
     local out = {}
     for _, m in ipairs(value or {}) do
-      if type(m) == "table" and m.role == "assistant" and #HIDES > 0 and type(m.content) == "string" then m.content = stripTags(m.content, HIDES) end
+      if type(m) == "table" and m.role == "assistant" and type(m.content) == "string" then
+        if #HIDES > 0 then m.content = stripTags(m.content, HIDES) end
+        if DATA.choices then m.content = stripChoices(m.content) end
+      end
       out[#out + 1] = m
     end
     local ps = decodeOr(readVar(id, PVAR), {})
@@ -262,9 +287,14 @@ listenEdit("editRequest", function(id, value)
   return value
 end)
 listenEdit("editDisplay", function(id, value)
-  if #HIDES == 0 then return value end
-  local ok, res = pcall(stripTags, value, HIDES)
+  if #HIDES == 0 and not DATA.choices then return value end
+  local ok, res = pcall(function() return renderChoices(id, stripTags(value, HIDES)) end)
   if ok then return res end
   return value
 end)
+function onButtonClick(id, data)
+  local s = jsstr(data)
+  if string.sub(s, 1, #CPRE) ~= CPRE then return end
+  addChat(id, "user", string.sub(s, #CPRE + 1))
+end
 `;

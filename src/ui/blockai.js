@@ -10,7 +10,7 @@ export const { BLOCK_SCHEMA, BLOCK_CHANGE_DOC } = BLOCKDOC;
 
 // 수정안에 블럭·토글 변경 적용 (m은 복사본). 틀린 블럭이면 오류를 던져 AI가 고치게
 export function applyBlockChanges(m, k, changes, note) {
-  const d = blocksOf(m, k), data = { blocks: JSON.parse(JSON.stringify(d.blocks)), toggles: JSON.parse(JSON.stringify(d.toggles)) };
+  const d = blocksOf(m, k), data = { blocks: JSON.parse(JSON.stringify(d.blocks)), toggles: JSON.parse(JSON.stringify(d.toggles)), ui: JSON.parse(JSON.stringify(d.ui ?? {})) };
   for (const c of changes) {
     if (c.type === "toggle") {
       const i = data.toggles.findIndex((t) => (c.key && t.key === c.key) || (!c.key && c.name && t.name === c.name));

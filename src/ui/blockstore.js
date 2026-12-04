@@ -11,14 +11,14 @@ import { checkLuaNames } from "../../vendor/atelier/src/engine/luacheck.js";
 export const isBlockStore = (e) => !!e?.extentions?.da_blocks;
 export function blocksOf(o, k) {
   const e = (o?.[k.lore] ?? []).find(isBlockStore), d = e?.extentions?.da_blocks ?? {};
-  return { blocks: Array.isArray(d.blocks) ? d.blocks : [], toggles: Array.isArray(d.toggles) ? d.toggles : [] };
+  return { blocks: Array.isArray(d.blocks) ? d.blocks : [], toggles: Array.isArray(d.toggles) ? d.toggles : [], ui: d.ui && typeof d.ui === "object" ? d.ui : {} };
 }
-export function setBlocks(o, k, { blocks, toggles }) {
+export function setBlocks(o, k, { blocks, toggles, ui }) {
   const lore = (o[k.lore] ??= []);
   let e = lore.find(isBlockStore);
-  if (!blocks?.length && !toggles?.length) { if (e) lore.splice(lore.indexOf(e), 1); return; }
+  if (!blocks?.length && !toggles?.length && !Object.keys(ui ?? {}).length) { if (e) lore.splice(lore.indexOf(e), 1); return; }
   if (!e) lore.push((e = { key: "", comment: "Dusk 블럭 (자동 · 지우지 마세요)", content: "", mode: "normal", insertorder: 0, alwaysActive: false, secondkey: "", selective: false, extentions: {} }));
-  e.extentions.da_blocks = { v: 1, blocks: blocks ?? [], toggles: toggles ?? [] };
+  e.extentions.da_blocks = { v: 1, blocks: blocks ?? [], toggles: toggles ?? [], ...(ui && Object.keys(ui).length ? { ui } : {}) };
 }
 
 const G0 = "dusk_blk=Dusk 블럭=group", G1 = "dusk_blk_end=끝=groupEnd";
@@ -33,12 +33,12 @@ export function mergeToggleText(text, lines) {
 export let lastBlockIssues = [];
 // 돌려줌: 바뀌었는지
 export function syncBlocks(o, k) {
-  const { blocks, toggles } = blocksOf(o, k);
+  const { blocks, toggles, ui } = blocksOf(o, k);
   let changed = false;
-  const code = buildBlockLua(blocks, toggles);
+  const code = buildBlockLua(blocks, toggles, ui);
   lastBlockIssues = code ? checkLuaNames(code) : [];
   const want = lastBlockIssues.length ? [] : blocks;
-  const r = syncBlockTrigger(o[k.trig] ?? [], want, toggles);
+  const r = syncBlockTrigger(o[k.trig] ?? [], want, toggles, lastBlockIssues.length ? {} : ui);
   if (r.changed) { o[k.trig] = r.triggers; changed = true; }
   const tk = "customModuleToggle", next = mergeToggleText(o[tk], toggleLines(toggles));
   if ((o[tk] ?? "") !== next) { o[tk] = next; changed = true; }

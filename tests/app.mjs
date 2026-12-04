@@ -92,6 +92,20 @@ try {
     ok("4단계: 태그는 화면에서 숨김", await until(() => p.locator(".test .msg").last().innerText().then((t) => t.includes("칼에 베였다") && !t.includes("[체력"))));
     const sb = got.slice(n2).map((x) => x.b).join(""); ok("4단계: AI에게 규칙과 지금 값을 알림", sb.includes("[상태 태그 규칙]") && /지금 상태: 체력 100/.test(sb), sb.slice(-500));
     await p.waitForTimeout(400); await shot("pack-status");
+    // 5단계: 꾸러미 B 상태창(상태 태그 변수로 시작) · G 선택지 버튼
+    const packBtn = (nm) => p.locator(".bpal .pk2").filter({ has: p.locator(".pn", { hasText: new RegExp("^" + nm) }) });
+    await packBtn("상태창").click(); ok("5단계: 상태창 미리보기는 상태 태그 변수로", await until(() => p.locator("dialog .packrows input").first().inputValue().then((v) => v === "체력")), await p.locator("dialog").innerText().catch(() => ""));
+    await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click();
+    ok("5단계: 백그라운드 임베딩에 상태창", await until(() => p.evaluate(() => /<!-- dusk:hud -->[\s\S]*dusk-hud[\s\S]*<!-- \/dusk:hud -->/.test(duskEngine.DBState.db.characters.at(-1).backgroundHTML ?? ""))));
+    ok("5단계: 시험 창에 상태창과 값", await until(() => p.locator('.test [class*="dusk-hud"]').first().innerText().then((t) => /체력[\s\S]*70/.test(t))), await p.locator(".test").innerText().catch(() => ""));
+    await packBtn("선택지 버튼").click(); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click(); await p.waitForTimeout(700);
+    answer = "갈림길이다.\n[선택: 싸운다 / 도망친다]"; await pane("대화").catch(() => {}); await p.getByLabel("봇에게 말 걸기").fill("어떡하지"); await p.getByLabel("봇에게 말 걸기").press("Enter");
+    ok("5단계: 선택지가 버튼으로", await until(() => p.locator(".test .msg").last().locator('button[risu-btn^="dusk_choice|"]').count().then((n) => n === 2)), await p.locator(".test .msg").last().innerHTML().catch(() => ""));
+    await p.locator(".test .msg").last().locator('button[risu-btn^="dusk_choice|"]', { hasText: "도망친다" }).click();
+    ok("5단계: 누르면 내 메시지로", await until(() => p.evaluate(() => { const c = duskEngine.DBState.db.characters.at(-1), m = c.chats[c.chatPage ?? 0].message; return m.at(-1)?.role === "user" && m.at(-1)?.data === "도망친다"; })));
+    answer = "뛰었다."; const n3 = got.length; await p.getByLabel("봇에게 말 걸기").press("Enter"); await until(async () => got.length > n3, 15000);
+    const rb = got.slice(n3).map((x) => x.b).join(""); ok("5단계: 빈 보내기로 이어지고, 요청엔 지난 선택지 줄이 없음", rb.includes("도망친다") && !rb.includes("[선택: 싸운다") && rb.includes("[선택지 규칙]"), rb.slice(-400));
+    await shot("pack-hud-choice");
     await p.locator(".bpal .ptabs").getByRole("button", { name: "블럭" }).click(); // 팔레트 탭은 저장되므로 되돌려 둔다
     await p.waitForTimeout(500); await shot("blocks-map");
     // 복사·붙여넣기(⌘C/⌘V)

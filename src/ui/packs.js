@@ -4,8 +4,8 @@ import { newId } from "../../vendor/atelier/src/engine/util.js";
 
 export const PACKS = [
   { id: "status", name: "상태 태그", ready: true, desc: "AI 대답의 [체력-10] [돈+50] [장소:시장] 같은 태그를 읽어 변수에 반영하고, 화면에서는 숨겨요. AI에게 태그 쓰는 법과 지금 값을 매 턴 알려 줘요. 다른 꾸러미(상태창·소지품·퀘스트)의 바탕이에요." },
-  { id: "hud", name: "상태창", ready: false, desc: "변수를 골라 막대·아이콘 상태창(HTML)을 만들어요" },
-  { id: "choice", name: "선택지 버튼", ready: false, desc: "[선택: A / B / C]를 버튼으로, 누르면 그 말을 보내요" },
+  { id: "hud", name: "상태창", ready: true, desc: "변수를 골라 막대·숫자·아이콘 상태창을 백그라운드 임베딩에 넣어요. 값이 낮으면 빨갛게 바뀌어요. 상태 태그 꾸러미가 있으면 그 변수로 시작해요." },
+  { id: "choice", name: "선택지 버튼", ready: true, desc: "AI가 대답 끝에 [선택: A / B / C]를 쓰게 하고, 화면에서 버튼으로 바꿔요. 누르면 그 말이 내 메시지로 들어가고, 보내기를 누르면 AI가 이어서 대답해요." },
   { id: "director", name: "연출 감독", ready: false, desc: "긴장도에 따라 사건을 부르거나 쉬어 가게 해요" },
   { id: "style", name: "문체·시점", ready: false, desc: "시점·길이·템포 지시를 상황에 따라 바꿔요" },
   { id: "inventory", name: "소지품·경제", ready: false, desc: "아이템·개수·가격(상태 태그로 늘고 줄어요)" },
@@ -46,4 +46,47 @@ export function mergeDefaults(text, defaults) {
   const lines = String(text ?? "").split("\n").filter((l, i, a) => l.trim() || i < a.length - 1), has = new Set(lines.map((l) => l.split("=")[0].trim()).filter(Boolean));
   for (const [k, v] of Object.entries(defaults)) if (!has.has(k)) lines.push(`${k}=${v}`);
   return lines.filter((l) => l.trim()).join("\n");
+}
+
+// ---- 백그라운드 임베딩 안의 꾸러미 몫: <!-- dusk:id --> … <!-- /dusk:id --> 사이만 고친다(작성자가 쓴 HTML은 그대로) ----
+export function setBgPart(text, id, html) {
+  const a = `<!-- dusk:${id} -->`, b = `<!-- /dusk:${id} -->`, src = String(text ?? ""), i = src.indexOf(a), j = src.indexOf(b, i + 1);
+  const rest = i >= 0 && j > i ? (src.slice(0, i).replace(/\n$/, "") + src.slice(j + b.length).replace(/^\n/, "")) : src;
+  return html ? (rest ? rest.replace(/\n*$/, "\n") : "") + `${a}\n${html}\n${b}` : rest;
+}
+export const bgField = (kind) => (kind === "module" ? "backgroundEmbedding" : "backgroundHTML");
+
+// ---- 꾸러미 B 상태창 ----
+// 행: { name: 변수, label, icon, kind: "bar"|"num"|"text", min, max, low(이 값보다 작으면 빨강) }. 리스 CBS(세 앱 공통)로 그린다 — 값이 바뀌면 화면을 다시 그릴 때 따라 바뀐다.
+export const HUD_FROM_STATUS = (cfg) => (cfg ?? STATUS_DEFAULT).map((v) => ({ name: v.name, label: v.name, icon: v.name === "체력" ? "❤️" : v.name === "돈" ? "💰" : v.name === "장소" ? "📍" : "", kind: v.kind === "text" ? "text" : n(v.min) !== undefined && n(v.max) !== undefined ? "bar" : "num", min: v.min ?? "", max: v.max ?? "", low: v.kind !== "text" && n(v.max) !== undefined ? String(Math.round(((n(v.max) - (n(v.min) ?? 0)) * 0.3 + (n(v.min) ?? 0)))) : "" }));
+const g = (name) => `{{getvar::${name}}}`;
+export function hudHtml(rows, toggleKey = "dusk_hud") {
+  const list = rows.filter((r) => String(r.name ?? "").trim());
+  if (!list.length) throw new Error("보여 줄 변수를 하나 이상 넣어 주세요");
+  const row = (r) => {
+    const v = g(r.name.trim()), lab = `<span class="dh-i">${r.icon ?? ""}</span><span class="dh-l">${r.label || r.name}</span>`;
+    const color = r.kind !== "text" && n(r.low) !== undefined ? `{{#if {{less::${v}::${n(r.low)}}}}}#e5484d{{/if}}{{#if {{greaterequal::${v}::${n(r.low)}}}}}#3fae7a{{/if}}` : "#3fae7a"; // {{:else}}는 #if에서 안 먹어서 두 번
+    if (r.kind === "bar") { const lo = n(r.min) ?? 0, hi = n(r.max) ?? 100; if (hi <= lo) throw new Error(`'${r.name}': 최대가 최소보다 커야 해요`); return `<div class="dh-row">${lab}<div class="dh-bar"><i style="width:{{min::100::{{max::0::{{? (${v}-(${lo}))/(${hi - lo})*100}}}}}}%;background:${color}"></i></div><b>${v}</b></div>`; }
+    if (r.kind === "num") return `<div class="dh-row">${lab}<b style="color:${color}">${v}</b></div>`;
+    return `<div class="dh-row">${lab}<b>${v}</b></div>`;
+  };
+  return `{{#if {{notequal::{{getglobalvar::toggle_${toggleKey}}}::0}}}}<div class="dusk-hud">${list.map(row).join("")}</div>{{/if}}
+<style>.dusk-hud{position:sticky;top:6px;z-index:5;margin:6px auto;max-width:520px;padding:8px 12px;border-radius:12px;background:rgba(20,20,28,.72);color:#fff;font:13px/1.4 sans-serif;display:flex;flex-direction:column;gap:4px}.dh-row{display:flex;align-items:center;gap:8px}.dh-i{width:18px;text-align:center}.dh-l{min-width:52px;opacity:.85}.dh-bar{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}.dh-bar i{display:block;height:100%;border-radius:99px}.dh-row b{min-width:34px;text-align:right}</style>`;
+}
+export function buildHudPack(rows) {
+  return { blocks: [], toggles: [{ key: "dusk_hud", name: "상태창 보기", kind: "check", def: "1", pack: "hud", packCfg: rows }], bg: { hud: hudHtml(rows) } };
+}
+
+// ---- 꾸러미 G 선택지 버튼 ----
+// cfg: { max: 2~6, when: "always"|"fork", note }. 사용법 블럭이 AI에게 [선택: A / B / C]를 쓰게 하고, 엔진이 화면에서 버튼으로 바꾼다
+export const CHOICE_DEFAULT = { max: "3", when: "fork", note: "사용자가 할 행동이나 말로, 각 20자 이내" };
+export function buildChoicePack(cfg, { mkId = newId } = {}) {
+  const max = Math.max(2, Math.min(6, Math.round(Number(cfg.max) || 3)));
+  const text = `[선택지 규칙] ${cfg.when === "always" ? "매 대답" : "이야기가 갈림길에 오면 그 대답"} 맨 끝에 [선택: 첫째 / 둘째 / 셋째] 한 줄을 적는다. 항목은 2~${max}개, '/'로 나눈다.${cfg.note ? " " + cfg.note + "." : ""} 사용자는 이것을 버튼으로 본다.`;
+  return {
+    blocks: [{ id: mkId(), name: "선택지 쓰는 법 알려 주기", pack: "choice", packCfg: { ...cfg, max: String(max) }, on: true, when: { t: "start" }, if: { mode: "all", list: [{ t: "toggle", key: "dusk_choice", op: "on" }] }, do: [{ t: "prompt", text }] }],
+    toggles: [{ key: "dusk_choice", name: "선택지 버튼", kind: "check", def: "1", pack: "choice" }],
+    ui: { choices: { toggle: "dusk_choice" } },
+    bg: { choice: `<style>.dusk-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dusk-choice{padding:6px 12px;border-radius:99px;border:1px solid rgba(127,127,127,.45);background:rgba(127,127,127,.12);color:inherit;cursor:pointer;font:inherit}.dusk-choice:hover{background:rgba(127,127,127,.25)}</style>` }
+  };
 }

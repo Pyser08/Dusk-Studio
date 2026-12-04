@@ -86,6 +86,21 @@ export function stripTags(text, names) {
 // 프롬프트 글 안의 {{getvar::이름}}만 지금 값으로 바꾼다(리스 CBS와 같은 모양). 다른 CBS는 그대로 둔다 — editRequest 뒤에는 리스가 CBS를 처리하지 않는다
 export const fillVars = (text, get) => str(text).replace(/\{\{getvar::([^{}]+)\}\}/g, (_, n) => str(get(n.trim())));
 
+// ---------- 선택지 버튼 (꾸러미 G) ----------
+// AI 대답의 [선택: A / B / C]를 화면(editDisplay)에서 버튼으로 바꾼다. 누르면 onButtonClick이 그 글을 사용자 메시지로 넣는다(addChat).
+// 그다음 리스에서 빈 입력으로 보내기를 누르면 AI가 이어서 대답한다(리스 DefaultChatScreen: 빈 입력 + 마지막이 사용자면 그대로 생성).
+// 버튼으로 바로 생성까지 하는 공통 API는 세 앱에 없다(sendAIprompt는 output 트리거·저수준 접근에서만). 요청에서는 지난 선택지 줄을 뺀다.
+export const CHOICE_PREFIX = "dusk_choice|";
+export const MAX_CHOICES = 6;
+const CHOICE_RE = /\[선택:[ \t]*([^\]\n]*)\]/g, CHOICE_STRIP = /\n?[ \t]*\[선택:[^\]\n]*\]/g;
+const escH = (s) => str(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const choiceOn = (data, tog) => { const c = data.choices; if (!c) return false; if (!c.toggle) return true; const v = tog(c.toggle); return (isNullish(v) ? (data.toggles ?? []).find((t) => t.key === c.toggle)?.def ?? "1" : str(v)) === "1"; };
+export function renderChoices(text, data, tog = () => undefined) {
+  if (!choiceOn(data, tog)) return str(text);
+  return str(text).replace(CHOICE_RE, (all, body) => { const items = body.split("/").map(trimA).filter(Boolean).slice(0, MAX_CHOICES); if (!items.length) return all; return `<div class="dusk-choices">${items.map((x) => `<button class="dusk-choice" risu-btn="${CHOICE_PREFIX}${escH(x)}">${escH(x)}</button>`).join("")}</div>`; });
+}
+export const stripChoices = (text) => str(text).replace(CHOICE_STRIP, "");
+
 // ---------- 정리·검사 ----------
 const arr = (v) => (Array.isArray(v) ? v : []);
 function normIf(c) {
@@ -201,9 +216,12 @@ export function runPhase(data, phase, env) {
 }
 
 // ---------- Lua에 넣을 데이터 ----------
-export function blockData(rawBlocks, rawToggles = []) {
+// opts.choices: { toggle?: 토글 키 } — 선택지 버튼 켜기(꾸러미 G)
+export function blockData(rawBlocks, rawToggles = [], opts = {}) {
   const blocks = arr(rawBlocks).map(normBlock).filter(Boolean), toggles = arr(rawToggles).map(normToggle).filter(Boolean);
-  return { v: BLOCK_VERSION, blocks: blocks.filter((b) => b.on), toggles, targets: blockTargets(blocks.filter((b) => b.on)), hides: hiddenTags(blocks.filter((b) => b.on)) };
+  const d = { v: BLOCK_VERSION, blocks: blocks.filter((b) => b.on), toggles, targets: blockTargets(blocks.filter((b) => b.on)), hides: hiddenTags(blocks.filter((b) => b.on)) };
+  if (opts.choices) d.choices = opts.choices.toggle ? { toggle: str(opts.choices.toggle) } : {};
+  return d;
 }
 
 // ---------- 토글 줄 ----------
@@ -246,9 +264,10 @@ export function onOutputJs(data, chat, { toggles = {}, rng = Math.random } = {})
 }
 // 요청 직전: 넣을 글을 마지막 메시지 바로 앞에 system으로, 응답들의 숨길 태그는 뺀다
 export function editRequestJs(data, chat, req) {
-  const out = req.map((m) => (m.role === "assistant" && data.hides.length ? { ...m, content: stripTags(m.content, data.hides) } : m));
+  const out = req.map((m) => (m.role === "assistant" && (data.hides.length || data.choices) ? { ...m, content: data.choices ? stripChoices(stripTags(m.content, data.hides)) : stripTags(m.content, data.hides) } : m));
   const ps = parseJ(readV(chat, PROMPT_VAR) ?? "[]", []);
   if (Array.isArray(ps) && ps.length) out.splice(Math.max(0, out.length - 1), 0, ...ps.map((t) => ({ role: "system", content: str(t) })));
   return out;
 }
-export const editDisplayJs = (data, text) => stripTags(text, data.hides);
+export const editDisplayJs = (data, text, toggles = {}) => renderChoices(stripTags(text, data.hides), data, (k) => toggles[k]);
+export function buttonJs(data, chat, value) { const v = str(value); if (!v.startsWith(CHOICE_PREFIX)) return; (chat.message ??= []).push({ role: "user", data: v.slice(CHOICE_PREFIX.length) }); }

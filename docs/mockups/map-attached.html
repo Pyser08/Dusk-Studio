@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>노드에 붙은 블럭 목업</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f6f8;--pane:#ffffff;--ln:#e7e7ec;--ln2:#d9d9e0;--tx:#16161a;--tx2:#4a4a55;--mu:#8e8e99;--ac:#5b4bd6;--lore:#5b4bd6;--var:#d9466b;--rule:#1f9d7a;--if:#c98a12;--sys:#3d6fd9}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111114;--pane:#1a1a1f;--ln:#2a2a31;--ln2:#36363f;--tx:#f0f0f3;--tx2:#c4c4cc;--mu:#8a8a95}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.5 "Noto Sans KR",-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.bar{display:flex;gap:14px;align-items:baseline;padding:12px 20px;background:var(--pane);border-bottom:1px solid var(--ln)}.bar b{font-size:14px;font-weight:600}.bar span{color:var(--mu);font-size:12px}
+.map{position:relative;padding:24px;min-height:calc(100vh - 47px);background-image:radial-gradient(var(--ln) 1px,transparent 1px);background-size:24px 24px}
+.fb{position:absolute;z-index:1;border:1px solid var(--ln2);background:color-mix(in srgb,var(--fc) 3%,var(--pane));border-radius:14px}
+.fb>h3{position:absolute;top:10px;left:14px;margin:0;font-size:12px;font-weight:600;color:var(--tx2);display:flex;gap:8px;align-items:center;letter-spacing:.01em}.fb>h3 i{width:6px;height:6px;border-radius:50%;background:var(--fc)}.fb>h3 small{color:var(--mu);font-weight:400}
+svg.w{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.e{fill:none;stroke-width:1.4;opacity:.38;transition:opacity .2s,stroke-width .2s}.e.hot{opacity:1;stroke-width:2}.e.off{opacity:.07}
+.nd,.var{z-index:3}
+.nd{position:absolute;width:228px;background:var(--pane);border:1px solid var(--ln2);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .15s,box-shadow .15s,opacity .2s;cursor:pointer}
+.nd:hover{border-color:color-mix(in srgb,var(--ac) 40%,var(--ln2))}
+.nd .hd{display:flex;align-items:center;gap:8px;padding:10px 12px 0}.nd .hd b{font-size:13.5px;font-weight:600;flex:1}.k{font-size:11px;font-weight:600;border-radius:5px;padding:1px 7px;line-height:1.6;letter-spacing:.01em;flex:none}.k.person{color:#5b4bd6;background:#5b4bd614;box-shadow:inset 0 0 0 1px #5b4bd633}.k.setting{color:#2f7d9a;background:#2f7d9a14;box-shadow:inset 0 0 0 1px #2f7d9a33}.k.place{color:#c2410c;background:#c2410c12;box-shadow:inset 0 0 0 1px #c2410c33}.k.system{color:#3d6fd9;background:#3d6fd914;box-shadow:inset 0 0 0 1px #3d6fd933}.k.kvar{color:#d9466b;background:#d9466b12;box-shadow:inset 0 0 0 1px #d9466b33}.k.rule{color:#1f9d7a;background:#1f9d7a12;box-shadow:inset 0 0 0 1px #1f9d7a33}.nd .hd .on{width:6px;height:6px;border-radius:50%;background:var(--rule);align-self:center}
+.nd .keys{padding:1px 12px 8px;font-size:11.5px;color:var(--mu)}
+.links{display:flex;flex-direction:column;gap:2px;padding:0 12px 10px}
+.ln{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2);cursor:pointer;border-radius:5px;padding:1px 4px;margin:0 -4px}.ln:hover{background:var(--bg)}
+.ln .dir{font-size:10.5px;color:var(--mu);width:28px;flex:none}.ln .nm{font-weight:500;color:var(--lore)}.ln .nm.v{color:var(--var)}.ln .note{color:var(--mu);font-size:11.5px;margin-left:auto}
+.att{border-top:1px solid var(--ln);padding:8px 12px 10px;display:flex;flex-direction:column;gap:5px}
+.att .ah{display:flex;gap:6px;align-items:center;font-size:11.5px;font-weight:600;color:var(--tx2)}
+.rl{font-size:12px;line-height:1.65;color:var(--tx2);padding-left:9px;border-left:2px solid var(--rule)}.rl.if{border-left-color:var(--if)}.rl .w{color:var(--mu)}
+.ref{font-weight:600;cursor:pointer;border-bottom:1px solid transparent}.ref.l{color:var(--lore)}.ref.v{color:var(--var)}.ref:hover{border-bottom-color:currentColor}
+.addr{font-size:11.5px;color:var(--mu);cursor:pointer;padding-left:9px}.addr:hover{color:var(--ac)}
+.var{position:absolute;display:flex;align-items:center;gap:8px;background:var(--pane);border:1px solid var(--ln2);border-radius:8px;padding:7px 12px;transition:.15s;cursor:pointer;min-width:228px}
+.var b{font-size:13px;font-weight:600}.var em{font-style:normal;color:var(--tx2);font-variant-numeric:tabular-nums}.var .who{font-size:11px;color:var(--mu);margin-left:auto}
+
+.glow{border-color:var(--ac)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 18%,transparent)!important}
+.selx{border-color:var(--ac)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 22%,transparent),0 6px 18px rgba(0,0,0,.08)!important}
+.fade{opacity:.3}
+.legend{position:fixed;right:18px;bottom:18px;z-index:5;background:var(--pane);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;font-size:11.5px;color:var(--mu);display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.legend b{grid-column:1/-1;color:var(--tx);font-weight:600;font-size:12px}.sw{width:22px;height:0;border-top:2px solid}
+</style></head><body>
+<div class="bar"><b>학원 도시 봇</b><span>지도 · 이어진 것은 노드 안에 이름으로 · 블럭은 로어북 아래에 · 이름에 올리면 그 노드가 강조돼요 · 노드를 누르면 이어진 선만 진해져요</span></div>
+<div class="map" id="map">
+<div class="fb" style="--fc:#5b4bd6;left:24px;top:24px;width:500px;height:470px"><h3><i></i>게헨나 <small>5</small></h3></div>
+<div class="fb" style="--fc:#d9466b;left:548px;top:24px;width:262px;height:470px"><h3><i></i>장소 <small>2</small></h3></div>
+<svg class="w" id="w"></svg>
+
+<div class="nd" id="hina" style="left:40px;top:58px"><div class="hd"><b>히나</b><span class="k person">인물</span><span class="on" title="지난 턴 켜짐"></span></div><div class="keys">히나, 히선배</div>
+<div class="links"><div class="ln" data-r="chinatsu"><span class="dir">켜면</span><span class="nm">치나츠</span><span class="note">연쇄 70%</span></div><div class="ln" data-r="cafe"><span class="dir">켜면</span><span class="nm">카페</span><span class="note">연쇄</span></div></div>
+<div class="att"><div class="ah"><span class="k rule">블럭</span>켜지면</div><div class="rl"><span class="ref v" data-r="aff">호감도_히나</span> +5</div><div class="rl if"><span class="w">만약</span> <span class="ref v" data-r="aff">호감도_히나</span> ≥ 100 <span class="w">이면</span> <span class="ref l" data-r="ako">아코</span> 켜기</div><div class="addr">+ 켜지면 할 일</div></div></div>
+
+<div class="nd" id="ako" style="left:284px;top:58px"><div class="hd"><b>아코</b><span class="k person">인물</span></div><div class="keys">아코</div>
+<div class="links"><div class="ln" data-r="hina"><span class="dir">켜짐</span><span class="nm">히나</span><span class="note">규칙</span></div></div></div>
+
+<div class="nd" id="chinatsu" style="left:284px;top:196px"><div class="hd"><b>치나츠</b><span class="k person">인물</span></div><div class="keys">치나츠</div>
+<div class="links"><div class="ln" data-r="hina"><span class="dir">켜짐</span><span class="nm">히나</span><span class="note">연쇄</span></div><div class="ln" data-r="hosp"><span class="dir">켜면</span><span class="nm">병원</span><span class="note">연쇄</span></div></div></div>
+
+<div class="nd" id="iori" style="left:40px;top:372px"><div class="hd"><b>선도부 규칙</b><span class="k setting">설정</span></div><div class="keys">선도부, 규율</div></div>
+<div class="nd" id="makoto" style="left:284px;top:372px"><div class="hd"><b>마코토</b><span class="k person">인물</span></div><div class="keys">마코토</div></div>
+
+<div class="nd" id="hosp" style="left:565px;top:58px"><div class="hd"><b>병원</b><span class="k place">장소</span></div><div class="keys">병원</div>
+<div class="links"><div class="ln" data-r="chinatsu"><span class="dir">켜짐</span><span class="nm">치나츠</span><span class="note">연쇄</span></div><div class="ln" data-r="turn"><span class="dir">켜짐</span><span class="nm">매 턴</span><span class="note">규칙</span></div></div>
+<div class="att"><div class="ah"><span class="k rule">블럭</span>켜지면</div><div class="rl"><span class="ref v" data-r="hp">체력</span> +10</div><div class="addr">+ 켜지면 할 일</div></div></div>
+<div class="nd" id="cafe" style="left:565px;top:262px"><div class="hd"><b>카페</b><span class="k place">장소</span></div><div class="keys">카페</div><div class="links"><div class="ln" data-r="hina"><span class="dir">켜짐</span><span class="nm">히나</span><span class="note">연쇄</span></div></div></div>
+
+<div class="nd sys" id="turn" style="left:840px;top:58px"><div class="hd"><b>매 턴</b><span class="k system">시스템</span></div><div class="keys">로어북과 상관없는 블럭</div>
+<div class="att"><div class="ah"><span class="k rule">블럭</span>턴 시작에</div><div class="rl if"><span class="w">만약</span> <span class="ref v" data-r="hp">체력</span> &lt; 30 <span class="w">이면</span> <span class="ref l" data-r="hosp">병원</span> 켜기</div><div class="rl">일차 +1</div><div class="addr">+ 매 턴 할 일</div></div></div>
+
+<div class="var" id="aff" style="left:840px;top:300px"><span class="k kvar">변수</span><b>호감도_히나</b><em>120</em><span class="who">히나가 바꿈</span></div>
+<div class="var" id="hp" style="left:840px;top:348px"><span class="k kvar">변수</span><b>체력</b><em>25</em><span class="who">병원 · 매 턴</span></div>
+</div>
+<div class="legend"><b>읽는 법</b><span style="display:flex;gap:4px;flex-wrap:wrap;grid-column:1/-1"><span class="k person">인물</span><span class="k setting">설정</span><span class="k place">장소</span><span class="k system">시스템</span><span class="k kvar">변수</span><span class="k rule">블럭</span></span><span class="sw" style="border-color:var(--lore)"></span>로어북을 켬 (연쇄·규칙)<span class="sw" style="border-color:var(--var)"></span>변수를 바꾸거나 읽음<span style="color:var(--rule);font-weight:600">켜지면</span>로어북 아래 = 붙은 블럭<span style="color:var(--tx2)">켜면 · 켜짐</span>노드 안 = 이어진 것</div>
+<script>
+const map=document.getElementById("map"),W=document.getElementById("w");
+const E=[["hina","chinatsu","l"],["hina","cafe","l"],["hina","aff","v"],["hina","ako","l"],["chinatsu","hosp","l"],["hosp","hp","v"],["turn","hosp","l"],["hp","turn","v"]];
+const box=(id)=>{const e=document.getElementById(id),r=e.getBoundingClientRect(),m=map.getBoundingClientRect();return{x:r.left-m.left,y:r.top-m.top,w:r.width,h:r.height};};
+let sel=null;
+function draw(){let s="";for(const[a,b,k]of E){const A=box(a),B=box(b);const back=B.x+B.w/2<A.x+A.w/2;const x1=back?A.x:A.x+A.w,x2=back?B.x+B.w:B.x,y1=A.y+22,y2=B.y+(B.h>40?22:B.h/2);const same=Math.abs(A.x-B.x)<40;let d;if(same){const xx=A.x+A.w,bend=40;d=`M${xx} ${y1} C ${xx+bend} ${y1}, ${xx+bend} ${y2}, ${B.x+B.w} ${y2}`;}else{const dx=Math.max(40,Math.abs(x2-x1)/2)*(back?-1:1);d=`M${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}`;}
+const cls=sel?(a===sel||b===sel?"hot":"off"):"";s+=`<path class="e ${cls}" d="${d}" stroke="${k==="l"?"var(--lore)":"var(--var)"}" ${k==="v"?'stroke-dasharray="4 3"':""}/>`;}W.innerHTML=s;}
+map.addEventListener("mouseover",(e)=>{const c=e.target.closest("[data-r]");for(const x of map.querySelectorAll(".glow"))x.classList.remove("glow");if(c)document.getElementById(c.dataset.r)?.classList.add("glow");});
+map.addEventListener("click",(e)=>{const n=e.target.closest(".nd,.var");sel=n&&n.id!==sel?n.id:null;const near=new Set(sel?[sel,...E.filter(x=>x[0]===sel||x[1]===sel).flatMap(x=>[x[0],x[1]])]:[]);for(const x of map.querySelectorAll(".nd,.var")){x.classList.toggle("selx",x.id===sel);x.classList.toggle("fade",!!sel&&!near.has(x.id));}draw();});
+addEventListener("resize",draw);draw();
+</script></body></html>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>로어북 100개 화면 시안</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f3f7;--panel:#fff;--canvas:#fbfafd;--ln:#e8e5ee;--ln2:#d9d4e2;--tx:#1d1b22;--mu:#8a8494;--ac:#6d4ed8;--lore:#7c5cff;--var:#ef4870;--rule:#0ea5a4;--when:#3b82f6;--do:#10b981;--if:#f59e0b;--sh:0 1px 2px rgba(20,16,40,.05),0 4px 14px rgba(20,16,40,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121116;--panel:#1b1a21;--canvas:#16151b;--ln:#2c2a34;--ln2:#3a3744;--tx:#efedf3;--mu:#9a95a5;--sh:0 1px 2px #0007,0 4px 14px #0006}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 "Noto Sans KR",-apple-system,sans-serif;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--ln);flex-wrap:wrap}.top b{font-size:14px}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px}.tabs button{border:0;background:transparent;color:var(--mu);font:inherit;padding:5px 12px;border-radius:8px;cursor:pointer}.tabs button.on{background:var(--panel);color:var(--tx);font-weight:700;box-shadow:var(--sh)}
+.search{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--ln);border-radius:9px;padding:4px 10px;width:240px}.search input{border:0;background:transparent;outline:0;font:inherit;color:var(--tx);flex:1}
+.desc{font-size:12px;color:var(--mu);flex-basis:100%}
+.main{flex:1;display:grid;grid-template-columns:1fr 330px;min-height:0}
+.stage{position:relative;overflow:auto;background:var(--canvas)}
+svg.ed{position:absolute;left:0;top:0;pointer-events:none;z-index:2}
+.e{fill:none;stroke-width:1.8}.lbl{font-size:10.5px;font-weight:700;paint-order:stroke;stroke:var(--canvas);stroke-width:4px}
+.dim{opacity:.2!important}.hot{box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 35%,transparent)!important;border-color:var(--ac)!important;opacity:1!important;z-index:3}
+.nb{border-color:var(--lore)!important;background:color-mix(in srgb,var(--lore) 8%,var(--panel))!important;opacity:1!important}
+.hit{outline:2px solid #f59e0b;outline-offset:1px}
+.rb{font-size:10px;font-weight:700;color:var(--rule)}.on{color:var(--do)}
+/* 공통 오른쪽 */
+.right{background:var(--panel);border-left:1px solid var(--ln);overflow:auto;padding:14px 16px}.right h2{font-size:15px;margin:0}.right .sub{color:var(--mu);font-size:11.5px;margin-bottom:10px}
+.lf{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.lf span{font-size:11px;color:var(--mu)}.lf input,.lf textarea{border:1px solid var(--ln);border-radius:8px;padding:6px 8px;font:inherit;background:var(--bg);color:var(--tx)}
+.right h4{font-size:11px;color:var(--mu);margin:12px 0 6px}
+.rcard{border:1px solid var(--ln);border-left:4px solid var(--rule);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12.5px}.rcard .s{display:flex;gap:6px;align-items:baseline;margin:2px 0}.rcard .s i{font-style:normal;font-size:10px;font-weight:900;width:38px;flex:none}
+.c{display:inline-block;border-radius:5px;padding:0 5px;font-weight:700}.c.l{background:color-mix(in srgb,var(--lore) 12%,transparent);color:var(--lore)}.c.v{background:color-mix(in srgb,var(--var) 12%,transparent);color:var(--var)}
+.link{display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:7px;cursor:pointer;font-size:12.5px}.link:hover{background:var(--bg)}.link small{margin-left:auto;color:var(--mu)}
+.addb{border:1.5px dashed var(--ln2);border-radius:10px;padding:6px;text-align:center;color:var(--mu);font-size:12px;cursor:pointer}
+/* A 열 보드 */
+.cols{display:flex;gap:10px;padding:12px;align-items:flex-start;min-width:max-content}
+.col{width:170px;background:var(--panel);border:1px solid var(--ln);border-radius:14px;padding:8px;box-shadow:var(--sh)}.col h3{margin:2px 4px 6px;font-size:12.5px;display:flex;justify-content:space-between}.col h3 small{color:var(--mu);font-weight:500}
+.t{display:flex;align-items:center;gap:5px;padding:4px 7px;margin-bottom:3px;border-radius:8px;border:1px solid transparent;cursor:pointer;background:var(--bg);position:relative;transition:opacity .15s}.t:hover{border-color:var(--ln2)}.t b{font-weight:500;font-size:12.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcol .t{background:color-mix(in srgb,var(--var) 8%,var(--panel))}.rcol .t{background:color-mix(in srgb,var(--rule) 8%,var(--panel))}
+/* B 도시 지도 */
+.city{position:relative;width:1080px;height:820px;margin:10px}
+.dist{position:absolute;border-radius:22px;padding:28px 10px 10px;display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;border:1.5px solid}.dist h3{position:absolute;top:6px;left:12px;margin:0;font-size:12.5px}
+.chip{padding:3px 9px;border-radius:99px;background:var(--panel);border:1px solid var(--ln2);font-size:12px;cursor:pointer;white-space:nowrap;transition:opacity .15s;position:relative}.chip .rb{margin-left:3px}
+/* C 표 */
+table.lt{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}.lt th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:11px;color:var(--mu);padding:6px 8px;border-bottom:1px solid var(--ln);z-index:2}
+.lt td{padding:3px 8px;border-bottom:1px solid var(--ln);vertical-align:middle;white-space:nowrap}.lt tr{cursor:pointer}.lt tr:hover td{background:var(--bg)}.lt tr.hot td{background:color-mix(in srgb,var(--ac) 10%,transparent)}.lt tr.nb td{background:color-mix(in srgb,var(--lore) 6%,transparent)}
+.lt .grp td{background:var(--bg);font-weight:700;font-size:11.5px;color:var(--mu)}.pill{display:inline-block;border-radius:99px;padding:0 7px;margin-right:3px;font-size:11.5px;background:color-mix(in srgb,var(--lore) 10%,transparent);color:var(--lore)}.pill.v{background:color-mix(in srgb,var(--var) 10%,transparent);color:var(--var)}.pill.r{background:color-mix(in srgb,var(--rule) 10%,transparent);color:var(--rule)}
+.lt td.k{color:var(--mu);max-width:140px;overflow:hidden;text-overflow:ellipsis}
+/* D 레인 */
+.lanes{position:relative;padding:10px 14px 10px 110px}
+.lane{display:flex;gap:5px;align-items:center;min-height:42px;padding:4px 0;border-bottom:1px dashed var(--ln);position:relative;flex-wrap:wrap}.lane h3{position:absolute;left:-100px;width:92px;margin:0;font-size:12px;text-align:right;color:var(--mu)}
+.dn{flex:none;width:64px;height:30px;border-radius:9px;background:var(--panel);border:1px solid var(--ln2);font-size:11.5px;display:grid;place-items:center;text-align:center;line-height:1.1;cursor:pointer;position:relative;transition:opacity .15s;overflow:hidden}
+.dn .rb{position:absolute;right:3px;top:1px;font-size:9px}
+</style></head><body>
+<div class="top"><b>🌙 학원 도시 봇</b><span style="color:var(--mu)">로어북 100 · 규칙 14 · 변수 6</span>
+<div class="tabs" id="tabs"><button data-v="A" class="on">A. 폴더 열 보드</button><button data-v="B">B. 도시 지도</button><button data-v="C">C. 표 + 관계 칸</button><button data-v="D">D. 레인 그래프</button></div>
+<div class="search">🔍<input id="q" placeholder="찾기 (예: 히나, 병원)"></div>
+<div class="desc" id="desc"></div></div>
+<div class="main"><div class="stage" id="st"></div><aside class="right" id="rp"></aside></div>
+<script>
+const G=[["게헨나","🔥",["히나","아코","이오리","치나츠","마코토","이로하","이부키","사츠키","하루나","아카리","준코","이즈미","카스미","메구","후우카","주리"]],["트리니티","🕊️",["나기사","미카","세이아","하스미","츠루기","마시로","하나코","코하루","아즈사","히후미","사쿠라코","미네","세리나","하나에","마리","히나타"]],["밀레니엄","💻",["유우카","노아","코유키","리오","히마리","네루","아스나","카린","아카네","토키","유즈","모모이","미도리","아리스","하레","코타마"]],["아비도스","🏜️",["호시노","시로코","노노미","세리카","아야네","유메","대책위","폐교"]],["장소","📍",["샬레","카페","병원","역","공원","옥상","도서관","체육관","기숙사","상점가","항구","전망대","지하수로","해변","신사","광장","시계탑","온천","교실","식당"]],["시스템","⚙️",["세계관","시대 배경","말투 규칙","호감도 규칙","날씨","시간","전투 규칙","이벤트 덱","엔딩","돈 규칙","시험 기간","축제","정전","비상사태"]]];
+const L=[];G.forEach(([g,ic,ns],gi)=>ns.forEach((n,i)=>L.push({id:"L"+L.length,g:gi,name:n,keys:n+(i%3?"":", "+n.slice(0,1)+"선배"),on:(i*7+gi)%9===0})));
+const V=[["hp","체력"],["aff","호감도_히나"],["money","돈"],["tens","긴장"],["day","일차"],["quest","퀘스트"]];
+const id=(n)=>L.find(l=>l.name===n)?.id;
+const RU=[["R0","히나가 켜지면 호감도_히나 +5",[id("히나")],["aff"],[]],["R1","호감도_히나 ≥ 100이면 아코 켜기",["aff"],[id("아코")],["aff"]],["R2","병원이 켜지면 체력 +10",[id("병원")],["hp"],[]],["R3","매 턴, 체력 < 30이면 병원 켜기",["hp"],[id("병원")],["hp"]],["R4","호감도_히나 ≥ 200이면 엔딩 켜기",["aff"],[id("엔딩")],["aff"]],["R5","정전이 켜지면 긴장 +30",[id("정전")],["tens"],[]],["R6","긴장 ≥ 70이면 비상사태 켜기",["tens"],[id("비상사태")],["tens"]],["R7","축제가 켜지면 돈 −20",[id("축제")],["money"],[]],["R8","시험 기간이면 도서관 켜기",[id("시험 기간")],[id("도서관")],[]],["R9","매 턴 일차 +1",[],["day"],[]],["R10","일차 ≥ 7이면 축제 켜기",["day"],[id("축제")],["day"]],["R11","유우카가 켜지면 돈 −5",[id("유우카")],["money"],[]],["R12","호시노가 켜지면 대책위 켜기",[id("호시노")],[id("대책위")],[]],["R13","퀘스트 = 2이면 지하수로 켜기",["quest"],[id("지하수로")],["quest"]]];
+const CH=[["히나","치나츠"],["히나","아코"],["나기사","미카"],["미카","세이아"],["유우카","노아"],["노아","코유키"],["호시노","시로코"],["시로코","노노미"],["카페","샬레"],["날씨","시간"],["아리스","모모이"],["모모이","미도리"]].map(([a,b])=>[id(a),id(b)]);
+// 이웃: 연쇄 + 규칙(트리거·대상·변수)
+const EDGES=[];CH.forEach(([a,b])=>EDGES.push([a,b,"lore","연쇄"]));RU.forEach(([r,t,from,to,reads])=>{from.forEach(f=>EDGES.push([f,r,f.startsWith("L")?"lore":"read",f.startsWith("L")?"켜지면":"읽음"]));to.forEach(x=>EDGES.push([r,x,x.startsWith("L")?"lore":"var",x.startsWith("L")?"켜기":"바꿈"]));});
+const nb1=(x)=>{const s=new Set([x]);EDGES.forEach(([a,b])=>{if(a===x)s.add(b);if(b===x)s.add(a);});return s;};
+const nb=(x)=>{const s=nb1(x);if(!x.startsWith("R"))for(const r of [...s])if(r.startsWith("R"))for(const y of nb1(r))s.add(y);return s;}; // 규칙을 거친 것(규칙이 바꾸는 변수 등)까지
+const nameOf=(x)=>L.find(l=>l.id===x)?.name??V.find(v=>v[0]===x)?.[1]??RU.find(r=>r[0]===x)?.[1]??x;
+const ruleCount=(x)=>RU.filter(r=>r[2].includes(x)||r[3].includes(x)).length;
+let view="A",sel=null;const st=document.getElementById("st"),rp=document.getElementById("rp"),q=document.getElementById("q");
+const DESC={A:"폴더마다 세로 열 하나 · 한 줄에 로어북 하나 · 규칙·변수도 열로. 누르면 이어진 것이 다른 열에서도 빛나고 선이 그어져요.",B:"폴더가 '동네'인 지도 · 로어북은 알약 · 모든 것이 한눈에. 누르면 이어진 알약만 남고 선이 그어져요.",C:"리스 로어북 목록 같은 표 · 줄마다 '켜면 → / ← 켜는 것 / 규칙' 칸. 누르면 이어진 줄이 같이 칠해져요. 줄 순서 그대로 편집.",D:"폴더가 가로 레인 · 로어북은 작은 상자 · 선은 고른 것만. 위아래로 훑어보며 관계가 레인을 건너는 게 보여요."};
+function lines(pairs,box,off){let s="";for(const[a,b,k,lb]of pairs){const A=box(a),B=box(b);if(!A||!B)continue;const ax=A.x+A.w,ay=A.y+A.h/2,bx=B.x,by=B.y+B.h/2;const back=bx<ax-10;const x1=back?A.x:ax,x2=back?B.x+B.w:bx,dx=Math.max(30,Math.abs(x2-x1)/2)*(back?-1:1);const col=k==="lore"?"#7c5cff":"#ef4870";s+=`<path class="e" d="M${x1} ${ay} C ${x1+dx} ${ay}, ${x2-dx} ${by}, ${x2} ${by}" stroke="${col}"${k==="read"?' stroke-dasharray="4 4"':""}/>`+`<text class="lbl" x="${(x1+x2)/2}" y="${(ay+by)/2-4}" text-anchor="middle" fill="${col}">${lb}</text>`;}return s;}
+function drawEdges(){st.querySelector("svg.ed")?.remove();if(!sel)return;const r0=st.getBoundingClientRect();const box=(x)=>{const e=st.querySelector(`[data-id="${x}"]`);if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left-r0.left+st.scrollLeft,y:r.top-r0.top+st.scrollTop,w:r.width,h:r.height};};const pairs=EDGES.filter(([a,b])=>a===sel||b===sel||(sel.startsWith("R")?false:nb(sel).has(a)&&a.startsWith("R")&&nb(sel).has(b)));const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.classList.add("ed");svg.setAttribute("width",st.scrollWidth);svg.setAttribute("height",st.scrollHeight);svg.innerHTML=lines(pairs,box);st.appendChild(svg);}
+function mark(){const s=sel?nb(sel):null,qq=q.value.trim();for(const e of st.querySelectorAll("[data-id]")){const x=e.dataset.id;e.classList.toggle("hot",x===sel);e.classList.toggle("nb",!!s&&s.has(x)&&x!==sel);e.classList.toggle("dim",!!s&&!s.has(x));e.classList.toggle("hit",!!qq&&nameOf(x).includes(qq));}drawEdges();panel();}
+const badge=(x)=>{const n=ruleCount(x),on=L.find(l=>l.id===x)?.on;return(n?`<span class="rb">⚡${n}</span>`:"")+(on?`<span class="rb on">●</span>`:"");};
+function render(){document.getElementById("desc").textContent=DESC[view];let h="";
+ if(view==="A"){h=`<div class="cols">${G.map(([g,ic],gi)=>{const ls=L.filter(l=>l.g===gi);return`<div class="col"><h3>${ic} ${g}<small>${ls.length}</small></h3>${ls.map(l=>`<div class="t" data-id="${l.id}"><b>${l.name}</b>${badge(l.id)}</div>`).join("")}</div>`}).join("")}<div class="col rcol"><h3>⚡ 규칙<small>${RU.length}</small></h3>${RU.map(r=>`<div class="t" data-id="${r[0]}"><b title="${r[1]}">${r[1]}</b></div>`).join("")}<div class="addb">＋ 규칙</div></div><div class="col vcol"><h3>♥ 변수<small>${V.length}</small></h3>${V.map(v=>`<div class="t" data-id="${v[0]}"><b>${v[1]}</b></div>`).join("")}</div></div>`;}
+ if(view==="B"){const D=[[20,20,330,250,"#7c5cff"],[370,20,330,250,"#0ea5e9"],[720,20,330,250,"#10b981"],[20,290,240,170,"#f59e0b"],[280,290,420,250,"#ef4870"],[720,290,330,250,"#64748b"]];h=`<div class="city">${G.map(([g,ic],gi)=>{const[x,y,w,hh,c]=D[gi];return`<div class="dist" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px;border-color:${c}55;background:${c}0d"><h3 style="color:${c}">${ic} ${g}</h3>${L.filter(l=>l.g===gi).map(l=>`<span class="chip" data-id="${l.id}">${l.name}${badge(l.id)}</span>`).join("")}</div>`}).join("")}<div class="dist" style="left:20px;top:560px;width:680px;height:240px;border-color:#0ea5a455;background:#0ea5a40d"><h3 style="color:#0ea5a4">⚡ 규칙</h3>${RU.map(r=>`<span class="chip" data-id="${r[0]}" style="border-color:#0ea5a466">${r[1]}</span>`).join("")}</div><div class="dist" style="left:720px;top:560px;width:330px;height:240px;border-color:#ef487055;background:#ef48700d"><h3 style="color:#ef4870">♥ 변수</h3>${V.map(v=>`<span class="chip" data-id="${v[0]}" style="border-color:#ef487066">${v[1]}</span>`).join("")}</div></div>`;}
+ if(view==="C"){const out=(x)=>EDGES.filter(e=>e[0]===x).map(e=>e[1]),inn=(x)=>EDGES.filter(e=>e[1]===x).map(e=>e[0]);const cell=(arr)=>arr.map(y=>`<span class="pill${y.startsWith("R")?" r":V.some(v=>v[0]===y)?" v":""}">${y.startsWith("R")?"⚡ "+nameOf(y).slice(0,14)+"…":nameOf(y)}</span>`).join("");h=`<table class="lt"><tr><th>이름</th><th>활성화 키</th><th>켜면 → (연쇄·규칙)</th><th>← 이걸 켜는 것</th><th>상태</th></tr>${G.map(([g,ic],gi)=>`<tr class="grp"><td colspan="5">${ic} ${g} · ${L.filter(l=>l.g===gi).length}</td></tr>`+L.filter(l=>l.g===gi).map(l=>`<tr data-id="${l.id}"><td><b>${l.name}</b></td><td class="k">${l.keys}</td><td>${cell(out(l.id))}</td><td>${cell(inn(l.id))}</td><td>${l.on?'<span class="rb on">● 켜짐</span>':""}</td></tr>`).join("")).join("")}</table>`;}
+ if(view==="D"){h=`<div class="lanes">${G.map(([g,ic],gi)=>`<div class="lane"><h3>${ic} ${g}</h3>${L.filter(l=>l.g===gi).map(l=>`<div class="dn" data-id="${l.id}">${l.name}${ruleCount(l.id)?`<span class="rb">⚡${ruleCount(l.id)}</span>`:""}</div>`).join("")}</div>`).join("")}<div class="lane"><h3>⚡ 규칙</h3>${RU.map(r=>`<div class="dn" data-id="${r[0]}" style="width:120px;border-color:#0ea5a466;font-size:10.5px">${r[1]}</div>`).join("")}</div><div class="lane"><h3>♥ 변수</h3>${V.map(v=>`<div class="dn" data-id="${v[0]}" style="border-color:#ef487066">${v[1]}</div>`).join("")}</div></div>`;}
+ st.innerHTML=h;mark();}
+function panel(){if(!sel){rp.innerHTML=`<h2>전체</h2><div class="sub">아무거나 누르면 이어진 것이 빛나고 선이 그어져요. 다시 누르거나 빈 곳을 누르면 풀려요.</div><h4>공통</h4><div class="link">⚡ 숫자 = 붙은 규칙 수</div><div class="link"><span class="rb on">●</span> 지난 턴에 켜짐</div><div class="link">찾기 칸 = 노란 테두리</div>`;return;}
+ const lo=L.find(l=>l.id===sel),ru=RU.find(r=>r[0]===sel),va=V.find(v=>v[0]===sel),rel=[...nb(sel)].filter(x=>x!==sel);
+ const rc=(r)=>`<div class="rcard"><div class="s"><i style="color:var(--when)">언제</i><span>${r[2].length?r[2].map(x=>`<span class="c ${x.startsWith("L")?"l":"v"}">${nameOf(x)}</span>`).join(" ")+(r[2][0]?.startsWith("L")?" 켜지면":" 보고"):"매 턴"}</span></div><div class="s"><i style="color:var(--do)">그러면</i><span>${r[3].map(x=>`<span class="c ${x.startsWith("L")?"l":"v"}">${nameOf(x)}</span>`).join(" ")} ${r[1].split("이면 ").pop().split("켜지면 ").pop()}</span></div></div>`;
+ if(lo){const my=RU.filter(r=>r[2].includes(sel)||r[3].includes(sel));rp.innerHTML=`<h2>📖 ${lo.name}</h2><div class="sub">${G[lo.g][0]} · 리스식 편집</div><label class="lf"><span>활성화 키</span><input value="${lo.keys}"></label><label class="lf"><span>프롬프트</span><textarea rows="3">${lo.name}에 대한 설정…</textarea></label><h4>붙은 규칙 ${my.length}</h4>${my.map(rc).join("")}<div class="addb">＋ 이 로어북이 켜지면…</div><h4>이어진 것 ${rel.length}</h4>${rel.map(x=>`<div class="link" data-go="${x}">${x.startsWith("R")?"⚡":V.some(v=>v[0]===x)?"♥":"📖"} ${nameOf(x)}</div>`).join("")}`;}
+ else if(ru){rp.innerHTML=`<h2>⚡ 규칙</h2><div class="sub">언제 · 만약 · 그러면</div>${rc(ru)}<h4>이어진 것</h4>${rel.map(x=>`<div class="link" data-go="${x}">${x.startsWith("L")?"📖":"♥"} ${nameOf(x)}</div>`).join("")}`;}
+ else{rp.innerHTML=`<h2>♥ ${va[1]}</h2><div class="sub">변수</div><h4>바꾸는 규칙</h4>${RU.filter(r=>r[3].includes(sel)).map(rc).join("")||"없음"}<h4>읽는 규칙</h4>${RU.filter(r=>r[2].includes(sel)).map(rc).join("")||"없음"}`;}}
+document.getElementById("tabs").onclick=(e)=>{const b=e.target.closest("button");if(!b)return;for(const x of e.currentTarget.children)x.classList.toggle("on",x===b);view=b.dataset.v;sel=null;render();};
+st.addEventListener("click",(e)=>{const t=e.target.closest("[data-id]");sel=t&&t.dataset.id!==sel?t.dataset.id:null;mark();});
+rp.addEventListener("click",(e)=>{const t=e.target.closest("[data-go]");if(t){sel=t.dataset.go;mark();st.querySelector(`[data-id="${sel}"]`)?.scrollIntoView({block:"nearest",inline:"nearest"});}});
+q.oninput=mark;st.addEventListener("scroll",drawEdges);addEventListener("resize",drawEdges);render();
+</script></body></html>

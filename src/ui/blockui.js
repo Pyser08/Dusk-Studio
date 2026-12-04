@@ -30,7 +30,8 @@ export async function usePalette(env, item, target) {
     edit(env, "블럭에 붙였어요", (data) => { const b = data.blocks.find((x) => x.id === onto); if (b) attach(b, part); });
     return env.select("b:" + onto);
   }
-  const b = newBlock(part.when ? part : { when: { t: "start" }, ...part }, newId);
+  const when = target?.when ? { when: target.when === "tag" ? { t: "tag", name: "" } : { t: target.when } } : null;
+  const b = newBlock(part.when ? part : { ...(when ?? { when: { t: "start" } }), ...part }, newId);
   edit(env, "블럭을 만들었어요", (data) => data.blocks.push(b));
   place(env, "b:" + b.id, target?.at, BLK); env.select("b:" + b.id, true);
 }

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지도와 규칙 카드 목업</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f3f7;--panel:#fff;--canvas:#fbfafd;--ln:#e6e3ec;--ln2:#d6d1df;--tx:#1d1b22;--mu:#86808f;--ac:#6d4ed8;
+--lore:#7c5cff;--var:#ef4870;--rule:#0ea5a4;--when:#3b82f6;--if:#f59e0b;--do:#10b981;--sh:0 1px 2px rgba(20,16,40,.05),0 6px 18px rgba(20,16,40,.07)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121116;--panel:#1b1a21;--canvas:#16151b;--ln:#2c2a34;--ln2:#3a3744;--tx:#efedf3;--mu:#9a95a5;--sh:0 1px 2px #0007,0 6px 18px #0006}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--tx);font:13.5px/1.5 "Noto Sans KR",-apple-system,sans-serif;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--ln)}.bar b{font-size:14px}.bar .seg{display:flex;background:var(--bg);border-radius:10px;padding:3px}.bar .seg span{padding:4px 12px;border-radius:8px;font-size:12.5px;color:var(--mu)}.bar .seg .on{background:var(--panel);color:var(--tx);font-weight:700;box-shadow:var(--sh)}
+.bar .sp{flex:1}.bar .help{font-size:12px;color:var(--mu)}
+.main{flex:1;display:grid;grid-template-columns:220px 1fr 360px;min-height:0}
+/* 왼쪽 */
+.left{background:var(--panel);border-right:1px solid var(--ln);padding:14px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.left h4{margin:0 0 6px;font-size:11.5px;color:var(--mu);font-weight:700}.add{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--ln);cursor:grab;background:var(--panel);margin-bottom:6px}.add:hover{border-color:var(--ac)}
+.add i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;color:#fff;font-size:13px;flex:none}.add b{font-size:13px;display:block}.add small{color:var(--mu);font-size:11.5px}
+.key{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mu)}.key span{display:flex;align-items:center;gap:8px}.key svg{flex:none}
+/* 판 */
+.canvas{position:relative;background:var(--canvas);background-image:radial-gradient(var(--ln) 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+svg#edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.e{fill:none;stroke-width:1.8;transition:opacity .2s}.e.lore{stroke:var(--lore)}.e.var{stroke:var(--var)}.e.read{stroke-dasharray:4 4}.lbl{font-size:10.5px;font-weight:700;paint-order:stroke;stroke:var(--canvas);stroke-width:4px;transition:opacity .2s}
+.n{position:absolute;transition:opacity .2s,box-shadow .2s,transform .2s;cursor:pointer;user-select:none}
+.lore{background:var(--panel);border:1.5px solid var(--ln2);border-radius:14px;padding:9px 12px;width:168px;box-shadow:var(--sh)}
+.lore .k{font-size:10.5px;font-weight:700;color:var(--lore);display:flex;align-items:center;gap:5px}.lore b{display:block;font-size:14px;margin-top:1px}.lore small{color:var(--mu);font-size:11.5px}
+.lore .badge{position:absolute;right:8px;top:8px;font-size:10px;color:var(--do);font-weight:700}
+.var{background:var(--panel);border:1.5px solid var(--var);border-radius:99px;padding:5px 12px 5px 6px;display:flex;align-items:center;gap:7px;box-shadow:var(--sh)}
+.var i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;background:color-mix(in srgb,var(--var) 14%,transparent);font-size:12px}.var b{font-size:13px}.var em{font-style:normal;color:var(--mu);font-size:12px}
+.rule{background:var(--panel);border:1.5px solid var(--ln2);border-left:5px solid var(--rule);border-radius:12px;padding:8px 11px;width:230px;box-shadow:var(--sh)}
+.rule .t{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--rule)}.rule .t .st{margin-left:auto;color:var(--do)}
+.rule p{margin:3px 0 0;font-size:12.8px;line-height:1.5}
+.c{display:inline-block;border-radius:6px;padding:0 5px;font-weight:700;font-size:12.5px}.c.l{background:color-mix(in srgb,var(--lore) 12%,transparent);color:var(--lore)}.c.v{background:color-mix(in srgb,var(--var) 12%,transparent);color:var(--var)}.c.n{background:var(--bg)}
+.pack{position:absolute;border:1.5px dashed color-mix(in srgb,var(--ac) 45%,transparent);border-radius:18px;background:color-mix(in srgb,var(--ac) 3%,transparent);transition:opacity .2s}
+.pack .ph{position:absolute;top:-11px;left:14px;background:var(--canvas);padding:0 8px;font-size:11.5px;font-weight:700;color:var(--ac);display:flex;gap:6px;align-items:center}
+.n.sel{box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 35%,transparent),var(--sh);border-color:var(--ac)}
+.dim{opacity:.18}
+.tip{position:absolute;left:14px;bottom:14px;background:var(--panel);border:1px solid var(--ln);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--mu);box-shadow:var(--sh)}
+/* 오른쪽 */
+.right{background:var(--panel);border-left:1px solid var(--ln);overflow:auto;padding:16px 18px}
+.right h2{font-size:16px;margin:0 0 2px}.right .sub{color:var(--mu);font-size:12px;margin-bottom:14px}
+.rw{display:flex;gap:10px;margin-bottom:12px}.rw .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;flex:none}.rw .lab{font-size:10.5px;font-weight:900;letter-spacing:.04em}.rw .txt{font-size:14px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:1px}
+.pill{display:inline-flex;align-items:center;border:1.5px solid var(--ln2);border-radius:8px;padding:1px 8px;font-weight:700;background:var(--bg);cursor:pointer}.pill.l{border-color:color-mix(in srgb,var(--lore) 40%,transparent);color:var(--lore);background:color-mix(in srgb,var(--lore) 8%,transparent)}.pill.v{border-color:color-mix(in srgb,var(--var) 40%,transparent);color:var(--var);background:color-mix(in srgb,var(--var) 8%,transparent)}
+.addstep{color:var(--mu);font-size:12.5px;margin:2px 0 14px 36px;cursor:pointer}.addstep:hover{color:var(--ac)}
+.rel{border-top:1px solid var(--ln);padding-top:12px;margin-top:6px}.rel h4{font-size:11.5px;color:var(--mu);margin:0 0 8px}.rel div{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:6px}
+.lf{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}.lf>span{font-size:11.5px;color:var(--mu)}.lf input,.lf textarea{border:1px solid var(--ln);border-radius:8px;padding:7px 9px;font:inherit;background:var(--bg);color:var(--tx)}
+</style></head><body>
+<div class="bar"><b>🌙 마리의 봇</b><div class="seg"><span>카드</span><span class="on">지도</span></div><span class="help">노드를 누르면 이어진 것만 또렷해져요 · 빈 곳을 누르면 전체 보기</span><span class="sp"></span><span class="help">선: <b style="color:var(--lore)">보라</b> 로어북 켜기 · <b style="color:var(--var)">빨강</b> 변수 바꿈 · 점선 읽기만</span></div>
+<div class="main">
+<aside class="left">
+<div><h4>판에 놓기 (끌어서)</h4>
+<div class="add"><i style="background:var(--lore)">📖</i><div><b>로어북</b><small>인물·설정·장소</small></div></div>
+<div class="add"><i style="background:var(--var)">♥</i><div><b>변수</b><small>체력·호감도 같은 숫자</small></div></div>
+<div class="add"><i style="background:var(--rule)">⚡</i><div><b>규칙</b><small>언제 → 만약 → 그러면</small></div></div></div>
+<div><h4>꾸러미 (완성 기능)</h4>
+<div class="add"><i style="background:var(--ac)">❤️</i><div><b>체력·돈 상태</b><small>태그로 숫자 바꾸기</small></div></div>
+<div class="add"><i style="background:var(--ac)">🔘</i><div><b>선택지 버튼</b><small>대답 끝 버튼</small></div></div>
+<div class="add"><i style="background:var(--ac)">🎬</i><div><b>사건 일으키기</b><small>조용하면 사건</small></div></div></div>
+<div class="key"><h4>판 읽는 법</h4>
+<span><svg width="34" height="8"><path d="M0 4h34" stroke="#7c5cff" stroke-width="2"/></svg>켜기 (로어북)</span>
+<span><svg width="34" height="8"><path d="M0 4h34" stroke="#ef4870" stroke-width="2"/></svg>바꿈 (변수)</span>
+<span><svg width="34" height="8"><path d="M0 4h34" stroke="#ef4870" stroke-width="2" stroke-dasharray="4 4"/></svg>읽기만</span>
+<span><span style="width:34px;height:12px;border:1.5px dashed #6d4ed8;border-radius:5px"></span>꾸러미 묶음</span></div>
+</aside>
+
+<div class="canvas" id="cv">
+<svg id="edges"></svg>
+<div class="pack" style="left:560px;top:330px;width:260px;height:220px" data-pack><div class="ph">❤️ 꾸러미 · 체력·돈 상태 <span style="color:var(--mu);font-weight:500">규칙 4개 접힘</span></div></div>
+
+<div class="n lore" id="guild" style="left:40px;top:60px"><div class="k">⚔️ 설정</div><b>길드 습격</b><small>활성화 키 · 습격, 기습</small></div>
+<div class="n lore" id="hosp" style="left:40px;top:330px"><div class="k">🏥 장소</div><b>병원</b><small>활성화 키 · 병원</small><span class="badge">● 켜짐</span></div>
+<div class="n lore" id="mari" style="left:40px;top:470px"><div class="k">🙋‍♀️ 인물</div><b>마리</b><small>활성화 키 · 마리</small></div>
+<div class="n lore" id="guard" style="left:300px;top:40px;width:150px"><div class="k">🛡️ 인물</div><b>경비대장</b><small>연쇄로 같이 켜짐</small></div>
+
+<div class="n rule" id="r1" style="left:270px;top:170px"><div class="t">⚡ 규칙 <span class="st">● 지난 턴</span></div><p><span class="c l">길드 습격</span>이 켜지면 <span class="c v">체력</span> −20</p></div>
+<div class="n rule" id="r2" style="left:270px;top:280px;width:200px"><div class="t">⚡ 규칙</div><p>매 턴, <span class="c v">체력</span> &lt; 30 이면 <span class="c l">병원</span> 켜기 · "숨이 가쁘다"</p></div>
+<div class="n var" id="hp" style="left:560px;top:180px"><i>♥</i><b>체력</b><em>25</em></div>
+<div class="n var" id="money" style="left:330px;top:600px"><i>💰</i><b>돈</b><em>40</em></div>
+<div class="n rule" id="r3" style="left:580px;top:360px;width:220px"><div class="t">⚡ [체력±] 태그 읽기</div><p>대답의 <span class="c n">[체력-10]</span> → <span class="c v">체력</span></p></div>
+<div class="n rule" id="r4" style="left:580px;top:455px;width:220px"><div class="t">⚡ [돈±] 태그 읽기</div><p>대답의 <span class="c n">[돈+50]</span> → <span class="c v">돈</span></p></div>
+<div class="tip">💡 <b>체력</b>을 눌러 보세요 — 체력을 바꾸는 규칙(빨강 실선)과 읽는 규칙(점선)만 남아요.</div>
+</div>
+
+<aside class="right" id="rp"></aside>
+</div>
+<script>
+const E=[["guild","r1","lore","켜지면"],["r1","hp","var","−20"],["hp","r2","var read","읽음"],["r2","hosp","lore","켜기"],["guild","guard","lore","연쇄 70%"],["r3","hp","var","바꿈"],["r4","money","var","바꿈"],["mari","r2","",""]].filter(e=>e[2]);
+const cv=document.getElementById("cv"),svg=document.getElementById("edges");
+function box(id){const el=document.getElementById(id),r=el.getBoundingClientRect(),c=cv.getBoundingClientRect();return{x:r.left-c.left,y:r.top-c.top,w:r.width,h:r.height};}
+function draw(focus){let s="";for(const[a,b,k,l] of E){const A=box(a),B=box(b);const ax=A.x+A.w,ay=A.y+A.h/2,bx=B.x,by=B.y+B.h/2;const back=bx<ax;const x1=back?A.x:ax,x2=back?B.x+B.w:bx,dx=Math.max(40,Math.abs(x2-x1)/2)*(back?-1:1);const d=`M${x1} ${ay} C ${x1+dx} ${ay}, ${x2-dx} ${by}, ${x2} ${by}`;const on=!focus||focus.has(a)&&focus.has(b);const cls=k.split(" ").map(x=>x).join(" ");
+s+=`<path class="e ${cls}" d="${d}" style="opacity:${on?1:.1}" marker-end="url(#m-${k.split(" ")[0]})"/>`;if(l){const mx=(x1+x2)/2,my=(ay+by)/2;s+=`<text class="lbl" x="${mx}" y="${my-5}" text-anchor="middle" fill="${k.startsWith("lore")?"#7c5cff":"#ef4870"}" style="opacity:${on?1:.1}">${l}</text>`;}}
+svg.innerHTML=`<defs><marker id="m-lore" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c5cff"/></marker><marker id="m-var" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ef4870"/></marker></defs>`+s;}
+const RP=document.getElementById("rp");
+const panels={
+ r1:`<h2>⚡ 습격당하면 다친다</h2><div class="sub">규칙 · 판에서는 한 줄, 여기서는 전체 문장</div>
+ <div class="rw"><div class="dot" style="background:var(--when)">⏰</div><div><div class="lab" style="color:var(--when)">언제</div><div class="txt"><span class="pill l">📖 길드 습격</span> 로어북이 켜지면</div></div></div>
+ <div class="rw"><div class="dot" style="background:var(--do)">✓</div><div><div class="lab" style="color:var(--do)">그러면</div><div class="txt"><span class="pill v">♥ 체력</span> 에서 <span class="pill">20</span> 빼기</div></div></div>
+ <div class="addstep">＋ 단계 추가 (만약 · 그러면)</div>
+ <div class="rel"><h4>이 규칙과 이어진 것</h4><div>📖 길드 습격 <span style="color:var(--mu)">→ 이 규칙을 켬</span></div><div>♥ 체력 <span style="color:var(--mu)">← 이 규칙이 바꿈</span></div></div>`,
+ hp:`<h2>♥ 체력</h2><div class="sub">변수 · 지금 25 · 기본값 100</div><div class="rel"><h4>체력을 바꾸는 것</h4><div>⚡ 습격당하면 다친다 <span style="color:var(--mu)">−20</span></div><div>⚡ [체력±] 태그 읽기 <span style="color:var(--mu)">꾸러미 · 체력·돈 상태</span></div><h4 style="margin-top:12px">체력을 읽는 것</h4><div>⚡ 다치면 숨이 가쁘게 <span style="color:var(--mu)">&lt; 30이면</span></div></div>`,
+ guild:`<h2>📖 길드 습격</h2><div class="sub">로어북 · 리스 편집 순서</div><label class="lf"><span>활성화 키</span><input value="습격, 기습"></label><label class="lf"><span>프롬프트</span><textarea rows="4">길드 본부가 밤중에 습격당한다…</textarea></label><div class="rel"><h4>이 로어북과 이어진 것</h4><div>🛡️ 경비대장 <span style="color:var(--mu)">연쇄 70%</span></div><div>⚡ 습격당하면 다친다 <span style="color:var(--mu)">켜지면 → 체력 −20</span></div></div>`,
+};
+const neigh=(id)=>{const s=new Set([id]);for(const[a,b] of E){if(a===id)s.add(b);if(b===id)s.add(a);}if(id==="hp")for(const[a,b] of E){if(s.has(a)&&a.startsWith("r"))s.add(b);}return s;};
+function focus(id){const s=id?neigh(id):null;for(const n of cv.querySelectorAll(".n")){n.classList.toggle("dim",!!s&&!s.has(n.id));n.classList.toggle("sel",n.id===id);}cv.querySelector("[data-pack]").classList.toggle("dim",!!s&&!["r3","r4","hp","money"].some(x=>s.has(x)));draw(s);RP.innerHTML=panels[id]??(id?`<h2>${document.getElementById(id).querySelector("b,p").textContent}</h2><div class="sub">목업에서는 길드 습격·체력·습격 규칙만 패널을 채웠어요.</div>`:`<h2>전체 보기</h2><div class="sub">로어북 4 · 규칙 4 · 변수 2 · 꾸러미 1</div><div class="rel"><h4>읽는 순서</h4><div>1. 보라 노드 = 로어북</div><div>2. 청록 줄 카드 = 규칙(한 줄 문장)</div><div>3. 빨간 알약 = 변수</div><div>4. 선 위 글자 = 무엇을 하는지</div></div>`);}
+cv.addEventListener("click",(e)=>{const n=e.target.closest(".n");focus(n?.id??null);});
+addEventListener("resize",()=>draw());draw();focus(null);
+</script>
+</body></html>

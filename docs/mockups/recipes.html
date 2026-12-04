@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레시피 카드 목업</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f1f7;--card:#fff;--ln:#e7e3ef;--tx:#1f1d26;--mu:#8a8496;--ac:#6a4fc4;--when:#3b82f6;--if:#f59e0b;--do:#10b981;--lore:#8b5cf6;--var:#f43f5e;--sh:0 1px 2px rgba(30,20,60,.06),0 8px 24px rgba(30,20,60,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141218;--card:#1f1c26;--ln:#322e3c;--tx:#f1eef7;--mu:#a19bae;--sh:0 1px 2px #0006,0 8px 24px #0005}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 "Noto Sans KR",-apple-system,sans-serif}
+.top{display:flex;align-items:center;gap:14px;padding:16px 24px}.top h1{font-size:18px;margin:0;font-weight:900}.top p{margin:0;color:var(--mu);font-size:13px}
+.wrap{display:grid;grid-template-columns:270px 1fr;gap:18px;padding:0 24px 40px}@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:12px}
+.box{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:16px}
+.box h3{margin:0 0 10px;font-size:13px;color:var(--mu);font-weight:700;letter-spacing:.02em}
+.tpl{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;cursor:pointer;transition:.15s}.tpl:hover{background:var(--bg)}
+.tpl .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:none}.tpl b{display:block;font-size:14px}.tpl small{color:var(--mu);font-size:12px}
+.board{position:relative;background:var(--card);border-radius:24px;box-shadow:var(--sh);min-height:640px;padding:22px;overflow:hidden;background-image:radial-gradient(color-mix(in srgb,var(--ln) 80%,transparent) 1.2px,transparent 1.2px);background-size:24px 24px}
+.btitle{display:flex;align-items:center;gap:10px;margin-bottom:14px}.btitle b{font-size:15px}.btitle span{color:var(--mu);font-size:12.5px}
+.grid{display:grid;grid-template-columns:240px 1fr;gap:22px}@media(max-width:1100px){.grid{grid-template-columns:1fr}}
+/* 로어북 카드 */
+.lcol{display:flex;flex-direction:column;gap:12px}.lcol h4,.rcol h4{margin:0;font-size:12px;color:var(--mu);font-weight:700}
+.lc{background:var(--card);border:1.5px solid var(--ln);border-radius:16px;padding:12px 14px;cursor:grab;transition:.18s;position:relative}
+.lc .row{display:flex;align-items:center;gap:8px}.lc .em{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:17px;background:color-mix(in srgb,var(--lore) 14%,transparent)}
+.lc b{font-size:14px}.lc .kind{font-size:11px;color:var(--lore);font-weight:700}.lc .keys{font-size:12px;color:var(--mu);margin-top:6px}
+.lc.glow,.vc.glow{border-color:var(--lore);box-shadow:0 0 0 4px color-mix(in srgb,var(--lore) 22%,transparent);transform:translateY(-2px)}
+.vc{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--ln);border-radius:99px;padding:6px 12px 6px 8px;width:max-content;transition:.18s;cursor:grab}
+.vc .em{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:color-mix(in srgb,var(--var) 14%,transparent)}.vc b{font-size:13px}.vc .v{font-size:12px;color:var(--mu)}
+.vc.glow{border-color:var(--var);box-shadow:0 0 0 4px color-mix(in srgb,var(--var) 22%,transparent)}
+/* 레시피 카드 */
+.rcol{display:flex;flex-direction:column;gap:16px}
+.rc{background:var(--card);border-radius:22px;box-shadow:var(--sh);border:1px solid var(--ln);overflow:hidden;max-width:560px}
+.rh{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}.rh .em{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:linear-gradient(135deg,#ede9fe,#e0f2fe)}
+.rh b{font-size:15px;flex:1}.sw{width:38px;height:22px;border-radius:99px;background:var(--do);position:relative;flex:none;cursor:pointer}.sw::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.2s}.sw.off{background:#cfcad8}.sw.off::after{right:19px}
+.steps{padding:4px 16px 14px;position:relative}
+.st{display:flex;gap:12px;position:relative;padding-bottom:10px}
+.st .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;flex:none;z-index:1;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.st:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--ln)}
+.st .body{flex:1;padding-top:4px}.st .lab{font-size:11px;font-weight:900;letter-spacing:.04em}.st .txt{font-size:15px;font-weight:500;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}
+.w .dot{background:var(--when)}.w .lab{color:var(--when)}.i .dot{background:var(--if)}.i .lab{color:var(--if)}.d .dot{background:var(--do)}.d .lab{color:var(--do)}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 10px 2px 6px;border-radius:99px;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;border:1.5px solid transparent}
+.chip .e{font-size:13px}.ch-var{background:color-mix(in srgb,var(--var) 12%,transparent);color:var(--var)}.ch-lore{background:color-mix(in srgb,var(--lore) 12%,transparent);color:var(--lore)}.ch-val{background:var(--bg);color:var(--tx);border-color:var(--ln)}
+.chip:hover{border-color:currentColor}
+.add{display:flex;align-items:center;gap:8px;margin:2px 0 0 46px;color:var(--mu);font-size:13px;cursor:pointer;width:max-content;padding:4px 10px;border-radius:99px}.add:hover{background:var(--bg);color:var(--ac)}
+.slot{display:inline-flex;align-items:center;gap:6px;border:2px dashed var(--ln);border-radius:12px;padding:4px 12px;color:var(--mu);font-size:13px;transition:.15s}
+.slot.can{border-color:var(--lore);color:var(--lore);background:color-mix(in srgb,var(--lore) 7%,transparent);animation:pulse 1.2s infinite}.slot.canv{border-color:var(--var);color:var(--var);background:color-mix(in srgb,var(--var) 7%,transparent);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 18%,transparent)}}
+.slot.no{opacity:.35}
+.foot{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--ln);background:color-mix(in srgb,var(--bg) 60%,transparent);font-size:12.5px;color:var(--mu)}.foot .ok{color:var(--do);font-weight:700}
+/* 꾸러미 */
+.pack{border-radius:22px;padding:2px;background:linear-gradient(135deg,#a78bfa,#60a5fa);max-width:560px}
+.pack>div{background:var(--card);border-radius:20px;padding:14px 16px}.pack .ph{display:flex;align-items:center;gap:10px}.pack .ph .em{font-size:22px}.pack .ph b{font-size:15px;flex:1}.pack .tag{font-size:11px;font-weight:700;color:#7c3aed;background:#ede9fe;border-radius:99px;padding:2px 8px}
+.pack p{margin:6px 0 10px;color:var(--mu);font-size:13px}.pack .mini{display:flex;flex-wrap:wrap;gap:6px}.pack .mini span{font-size:12.5px;padding:4px 10px;border-radius:99px;background:var(--bg)}
+.btn{border:0;border-radius:12px;padding:8px 14px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;background:var(--bg);color:var(--tx)}.btn.pri{background:var(--ac);color:#fff}
+.acts{display:flex;gap:8px;margin-top:12px}
+/* 고르기 창 */
+.picker{position:absolute;background:var(--card);border-radius:18px;box-shadow:0 20px 50px rgba(30,20,60,.25);padding:10px;width:290px;z-index:20;display:none}
+.picker .pi{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer}.picker .pi:hover{background:var(--bg)}.picker .pi .ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;font-size:15px}.picker .pi small{display:block;color:var(--mu);font-size:11.5px}
+.picker h5{margin:4px 8px 6px;font-size:11px;color:var(--mu)}
+.hint{position:absolute;right:22px;top:22px;background:#1f1d26;color:#fff;font-size:12.5px;border-radius:12px;padding:8px 12px;max-width:260px;box-shadow:var(--sh)}
+</style></head><body>
+<div class="top"><div><h1>레시피 카드 — "언제 → 만약 → 그러면"을 큰 카드로</h1><p>초보자는 위에서 아래로 읽기만 하면 돼요. 로어북·변수는 칩으로 들어가고, 칩에 마우스를 올리면 그 카드가 빛나요. 로어북을 끌어서 빈자리에 놓아 보세요.</p></div></div>
+<div class="wrap">
+<div class="side">
+<div class="box"><h3>무엇을 만들고 싶나요?</h3>
+<div class="tpl"><div class="ic" style="background:#fee2e2">❤️</div><div><b>체력·돈 같은 상태</b><small>AI 대답에 따라 숫자가 바뀌어요</small></div></div>
+<div class="tpl"><div class="ic" style="background:#dbeafe">🔘</div><div><b>선택지 버튼</b><small>대답 끝에 고를 수 있는 버튼</small></div></div>
+<div class="tpl"><div class="ic" style="background:#fef3c7">🎬</div><div><b>심심하면 사건 일으키기</b><small>조용한 턴이 이어지면</small></div></div>
+<div class="tpl"><div class="ic" style="background:#dcfce7">🎒</div><div><b>소지품</b><small>물건 얻고 쓰기</small></div></div>
+<div class="tpl"><div class="ic" style="background:#ede9fe">✨</div><div><b>빈 레시피로 직접</b><small>언제 · 만약 · 그러면을 하나씩</small></div></div>
+</div>
+<div class="box" style="font-size:12.5px;color:var(--mu)"><h3>이렇게 읽어요</h3>
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="chip" style="background:var(--when);color:#fff;padding:2px 10px">⏰ 언제</span>이 레시피가 도는 때</div>
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="chip" style="background:var(--if);color:#fff;padding:2px 10px">❓ 만약</span>이럴 때만 (없어도 돼요)</div>
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="chip" style="background:var(--do);color:#fff;padding:2px 10px">✅ 그러면</span>하는 일</div>
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="chip ch-lore">📖 로어북</span>보라 칩 = 로어북</div>
+<div style="display:flex;gap:8px;align-items:center"><span class="chip ch-var">♥ 변수</span>빨간 칩 = 숫자·상태</div>
+</div>
+</div>
+
+<div class="board" id="board">
+<div class="hint" id="hint">💡 왼쪽의 <b>‘병원’</b> 로어북 카드를 끌어서 레시피의 점선 자리에 놓아 보세요. 들어갈 수 있는 자리만 빛나요.</div>
+<div class="btitle"><b>🌙 마리의 봇</b><span>로어북 4 · 레시피 2 · 꾸러미 1</span></div>
+<div class="grid">
+<div class="lcol">
+<h4>📖 로어북</h4>
+<div class="lc" draggable="true" data-id="guild" data-kind="lore"><div class="row"><div class="em">⚔️</div><div><div class="kind">설정</div><b>길드 습격</b></div></div><div class="keys">활성화 키 · 습격, 기습</div></div>
+<div class="lc" draggable="true" data-id="hospital" data-kind="lore"><div class="row"><div class="em">🏥</div><div><div class="kind">장소</div><b>병원</b></div></div><div class="keys">활성화 키 · 병원, 의사</div></div>
+<div class="lc" draggable="true" data-id="mari" data-kind="lore"><div class="row"><div class="em">🙋‍♀️</div><div><div class="kind">인물</div><b>마리</b></div></div><div class="keys">활성화 키 · 마리</div></div>
+<h4 style="margin-top:8px">♥ 변수</h4>
+<div class="vc" draggable="true" data-id="hp" data-kind="var"><span class="em">♥</span><b>체력</b><span class="v">70</span></div>
+<div class="vc" draggable="true" data-id="hurt" data-kind="var"><span class="em">🩹</span><b>부상 횟수</b><span class="v">1</span></div>
+</div>
+
+<div class="rcol">
+<h4>🧩 레시피</h4>
+<div class="rc">
+<div class="rh"><div class="em">🩹</div><b>다치면 숨이 가쁘게</b><div class="sw"></div></div>
+<div class="steps">
+<div class="st w"><div class="dot">⏰</div><div class="body"><div class="lab">언제</div><div class="txt">매 턴 시작할 때</div></div></div>
+<div class="st i"><div class="dot">❓</div><div class="body"><div class="lab">만약</div><div class="txt"><span class="chip ch-var" data-ref="hp"><span class="e">♥</span>체력</span>이 <span class="chip ch-val">30</span> 보다 낮으면</div></div></div>
+<div class="st d"><div class="dot">✅</div><div class="body"><div class="lab">그러면</div><div class="txt">AI에게 <span class="chip ch-val">"숨이 가쁘고 다리를 전다"</span> 알려 주기</div></div></div>
+<div class="st d"><div class="dot">✅</div><div class="body"><div class="lab">그리고</div><div class="txt"><span class="chip ch-lore" data-ref="hospital" id="dropTarget1"><span class="e">📖</span>병원</span> 로어북 켜기</div></div></div>
+</div>
+<div class="add" data-pick>＋ 단계 추가</div>
+<div class="foot"><span class="ok">● 지난 턴에 했어요</span><span>· 체력 25라서</span></div>
+</div>
+
+<div class="rc">
+<div class="rh"><div class="em">⚔️</div><b>습격당하면 다친다</b><div class="sw"></div></div>
+<div class="steps">
+<div class="st w"><div class="dot">📖</div><div class="body"><div class="lab">언제</div><div class="txt"><span class="chip ch-lore" data-ref="guild"><span class="e">📖</span>길드 습격</span> 로어북이 켜지면</div></div></div>
+<div class="st d"><div class="dot">✅</div><div class="body"><div class="lab">그러면</div><div class="txt"><span class="chip ch-var" data-ref="hp"><span class="e">♥</span>체력</span> 에서 <span class="chip ch-val">20</span> 빼기</div></div></div>
+<div class="st d"><div class="dot">✅</div><div class="body"><div class="lab">그리고</div><div class="txt"><span class="slot" data-accept="lore">📖 로어북을 여기에 끌어 놓기</span> 켜기</div></div></div>
+</div>
+<div class="add" data-pick>＋ 단계 추가</div>
+<div class="foot"><span>○ 아직 안 했어요 · ‘습격’이라는 말이 나오면 돌아요</span></div>
+</div>
+
+<div class="pack"><div>
+<div class="ph"><span class="em">❤️</span><b>체력·돈 상태</b><span class="tag">꾸러미</span><div class="sw"></div></div>
+<p>AI가 대답 끝에 [체력-10] [돈+50]을 쓰면 숫자가 바뀌고, 화면에선 숨겨요. 매 턴 지금 값을 AI에게 알려 줘요.</p>
+<div class="mini"><span>♥ 체력 0~100</span><span>💰 돈</span><span>📍 장소</span></div>
+<div class="acts"><button class="btn pri">설정</button><button class="btn">안에 든 레시피 보기 (4)</button></div>
+</div></div>
+</div></div>
+
+<div class="picker" id="picker">
+<h5>그러면 — 무엇을 할까요?</h5>
+<div class="pi"><div class="ic" style="background:var(--do)">💬</div><div><b>AI에게 알려 주기</b><small>이번 턴 대답에 한 줄 지시</small></div></div>
+<div class="pi"><div class="ic" style="background:var(--var)">♥</div><div><b>숫자 바꾸기</b><small>체력 +10, 돈 −50</small></div></div>
+<div class="pi"><div class="ic" style="background:var(--lore)">📖</div><div><b>로어북 켜기</b><small>다른 설정을 같이 넣기</small></div></div>
+<div class="pi"><div class="ic" style="background:#64748b">🙈</div><div><b>태그 숨기기</b><small>[체력-10]을 화면에서 안 보이게</small></div></div>
+<h5>만약 — 언제만 할까요?</h5>
+<div class="pi"><div class="ic" style="background:var(--if)">🔢</div><div><b>숫자가 ~보다 크면/작으면</b><small>체력이 30보다 낮으면</small></div></div>
+<div class="pi"><div class="ic" style="background:var(--if)">🎲</div><div><b>가끔 (확률)</b><small>40%로</small></div></div>
+</div>
+</div></div>
+<script>
+const board=document.getElementById("board");
+// 칩에 올리면 가리키는 카드가 빛남
+board.addEventListener("mouseover",(e)=>{const c=e.target.closest("[data-ref]");for(const x of board.querySelectorAll(".glow"))x.classList.remove("glow");if(c)board.querySelector(`[data-id="${c.dataset.ref}"]`)?.classList.add("glow");});
+// 끌기: 받을 수 있는 자리만 빛남
+let dragKind=null,dragEl=null;
+board.addEventListener("dragstart",(e)=>{dragEl=e.target.closest("[data-kind]");dragKind=dragEl?.dataset.kind;for(const s of board.querySelectorAll(".slot"))s.classList.add(s.dataset.accept===dragKind?(dragKind==="var"?"canv":"can"):"no");});
+board.addEventListener("dragend",()=>{for(const s of board.querySelectorAll(".slot"))s.classList.remove("can","canv","no");});
+board.addEventListener("dragover",(e)=>{const s=e.target.closest(".slot");if(s&&s.dataset.accept===dragKind)e.preventDefault();});
+board.addEventListener("drop",(e)=>{const s=e.target.closest(".slot");if(!s||s.dataset.accept!==dragKind)return;e.preventDefault();const name=dragEl.querySelector("b").textContent,id=dragEl.dataset.id;const chip=document.createElement("span");chip.className="chip ch-lore";chip.dataset.ref=id;chip.innerHTML=`<span class="e">📖</span>${name}`;s.replaceWith(chip);document.getElementById("hint").innerHTML="✅ 들어갔어요! 이제 ‘길드 습격’이 켜지면 ‘"+name+"’도 같이 켜져요. 칩에 마우스를 올려 보세요.";});
+// 단계 추가 고르기 창
+const pk=document.getElementById("picker");
+board.addEventListener("click",(e)=>{const a=e.target.closest("[data-pick]");if(a){const r=a.getBoundingClientRect(),b=board.getBoundingClientRect();pk.style.left=(r.left-b.left)+"px";pk.style.top=(r.bottom-b.top+6)+"px";pk.style.display="block";e.stopPropagation();return;}if(!e.target.closest("#picker"))pk.style.display="none";const sw=e.target.closest(".sw");if(sw)sw.classList.toggle("off");});
+</script>
+</body></html>

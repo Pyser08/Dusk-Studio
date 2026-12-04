@@ -4,7 +4,7 @@
 //   - 쓰는 리스 API는 세 앱 공통 이름만(getChatVar·setChatVar·getGlobalVar·getFullChat·listenEdit). 저장 전에 luacheck.js로 검사한다.
 //   - 값·수식 계산 함수는 로어북 Lua 엔진(lorelua.js LUA_ENGINE)의 것을 잘라 그대로 쓴다 — 두 엔진의 숫자·비교 규칙이 같게.
 import { LUA_ENGINE } from "./lorelua.js";
-import { blockData, SNAP_VAR, PROMPT_VAR, QUEUE_VAR, MAX_SNAPS, MAX_DEPTH } from "./blocks.js";
+import { blockData, SNAP_VAR, PROMPT_VAR, QUEUE_VAR, TRACE_VAR, MAX_SNAPS, MAX_DEPTH } from "./blocks.js";
 
 export const BLOCK_MARK = "-- DUSK-BLOCKS";
 export const BLOCK_TRIGGER_NAME = "Dusk 블럭 흐름 (자동 생성)";
@@ -45,7 +45,7 @@ local BYID = {}
 for _, b in ipairs(BLOCKS) do BYID[b.id] = b end
 local TARGETS = DATA.targets or {}
 local HIDES = DATA.hides or {}
-local SNAP, PVAR, QVAR = "${SNAP_VAR}", "${PROMPT_VAR}", "${QUEUE_VAR}"
+local SNAP, PVAR, QVAR, TVAR = "${SNAP_VAR}", "${PROMPT_VAR}", "${QUEUE_VAR}", "${TRACE_VAR}"
 local MAX_SNAPS, MAX_DEPTH = ${MAX_SNAPS}, ${MAX_DEPTH}
 local WS = "\t\n\v\f\r "
 local TAG_PAT = "%[([^%[%]\t\n\v\f\r :=+%-]+)[\t\n\v\f\r ]*([:=+%-])[\t\n\v\f\r ]*([^%[%]]-)%]"
@@ -93,7 +93,7 @@ local function turnOf(msgs) local n = 0 for _, m in ipairs(msgs) do if m.role ==
 
 -- 한 단계 판정 (runPhase)
 local function runPhase(phase, env)
-  local ov, prompts, changed = {}, {}, {}
+  local ov, prompts, changed, trace = {}, {}, {}, {}
   local function get(n) if ov[n] ~= nil then return ov[n] end return env.get(n) end
   local function tog(key)
     local v = env.toggle(key)
@@ -156,14 +156,15 @@ local function runPhase(phase, env)
   run = function(b, tg, depth)
     if not b or b.on == false or depth > MAX_DEPTH then return end
     local list = (b["if"] and b["if"].list) or {}
-    local ok
+    local ok, cs = nil, ""
     if b["if"] and b["if"].mode == "any" then
       ok = #list == 0
-      for _, c in ipairs(list) do if test(c, tg) then ok = true break end end
+      for _, c in ipairs(list) do local r = test(c, tg) cs = cs .. (r and "1" or "0") if r then ok = true break end end
     else
       ok = true
-      for _, c in ipairs(list) do if not test(c, tg) then ok = false break end end
+      for _, c in ipairs(list) do local r = test(c, tg) cs = cs .. (r and "1" or "0") if not r then ok = false break end end
     end
+    trace[#trace + 1] = { b.id, ok and 1 or 0, cs }
     if not ok then return end
     for _, a in ipairs(b["do"] or {}) do
       if a.t == "set" and a.name ~= "" then doSet(a, tg)
@@ -181,7 +182,7 @@ local function runPhase(phase, env)
   end
   local out = {}
   for _, n in ipairs(changed) do if jsstr(env.get(n)) ~= ov[n] then out[#out + 1] = { n, ov[n] } end end
-  return out, prompts
+  return out, prompts, trace
 end
 
 local function chatOf(id)
@@ -211,7 +212,7 @@ local function start(id)
   keep[#keep + 1] = { turn = T, vals = vals }
   while #keep > MAX_SNAPS do table.remove(keep, 1) end
   writeVar(id, SNAP, json.encode(keep))
-  local patch, prompts = runPhase("start", envOf(id, T, nil))
+  local patch, prompts, trace = runPhase("start", envOf(id, T, nil))
   for _, kv in ipairs(patch) do writeVar(id, kv[1], kv[2]) end
   local q = decodeOr(readVar(id, QVAR), {})
   local all = {}
@@ -219,13 +220,18 @@ local function start(id)
   for _, x in ipairs(prompts) do all[#all + 1] = x end
   writeVar(id, PVAR, (#all == 0) and "[]" or json.encode(all))
   writeVar(id, QVAR, "[]")
+  writeVar(id, TVAR, json.encode({ t = T, s = trace }))
 end
 local function finish(id)
   local msgs = chatOf(id)
   local last = msgs[#msgs]
   if not last or last.role == "user" then return end
-  local patch, prompts = runPhase("end", envOf(id, turnOf(msgs), last.data))
+  local T = turnOf(msgs)
+  local patch, prompts, trace = runPhase("end", envOf(id, T, last.data))
   for _, kv in ipairs(patch) do writeVar(id, kv[1], kv[2]) end
+  local bt = decodeOr(readVar(id, TVAR), {})
+  if type(bt) == "table" and bt.t == T then bt.e = trace else bt = { t = T, e = trace } end
+  writeVar(id, TVAR, json.encode(bt))
   if #prompts > 0 then
     local q = decodeOr(readVar(id, QVAR), {})
     local all = {}

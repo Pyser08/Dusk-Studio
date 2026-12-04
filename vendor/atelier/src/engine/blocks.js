@@ -28,6 +28,7 @@ export const BLOCK_VERSION = 1;
 export const SNAP_VAR = "da_bs";   // 턴 스냅샷
 export const PROMPT_VAR = "da_bp";  // 이번 요청에 넣을 글(JSON 배열)
 export const QUEUE_VAR = "da_bq";   // 다음 요청에 넣을 글(JSON 배열)
+export const TRACE_VAR = "da_bt";   // 마지막 판정 기록 { t: 턴, s: [턴 시작], e: [턴 끝] } — 항목 [블럭 id, 했으면 1, 조건별 "1"/"0"(본 것만)]. 앱의 '왜 안 켜졌나' 표시용
 export const MAX_SNAPS = 3;
 export const MAX_DEPTH = 4;
 export const WHEN_LABEL = { start: "턴 시작", end: "턴 끝", tag: "출력에 태그" };
@@ -172,9 +173,13 @@ export function runPhase(data, phase, env) {
     if ((a.min !== undefined || a.max !== undefined) && jsnum(v) !== null && str(v).trim() !== "") { let n = Number(v); if (a.min !== undefined && n < a.min) n = a.min; if (a.max !== undefined && n > a.max) n = a.max; v = fmtNum(n); }
     ov.set(a.name, str(v));
   };
+  const trace = [];
   const run = (b, tg, depth) => {
     if (!b || !b.on || depth > MAX_DEPTH) return;
-    const ok = b.if.mode === "any" ? !b.if.list.length || b.if.list.some((c) => test(c, tg)) : b.if.list.every((c) => test(c, tg));
+    const list = b.if.list; let ok, cs = "";
+    if (b.if.mode === "any") { ok = !list.length; for (const c of list) { const r = test(c, tg); cs += r ? "1" : "0"; if (r) { ok = true; break; } } }
+    else { ok = true; for (const c of list) { const r = test(c, tg); cs += r ? "1" : "0"; if (!r) { ok = false; break; } } }
+    trace.push([b.id, ok ? 1 : 0, cs]);
     if (!ok) return;
     for (const a of b.do) {
       if (a.t === "set" && a.name) doSet(a, tg);
@@ -189,7 +194,7 @@ export function runPhase(data, phase, env) {
   }
   const vars = {};
   for (const [k, v] of ov) if (str(env.get(k)) !== v) vars[k] = v;
-  return { vars, prompts };
+  return { vars, prompts, trace };
 }
 
 // ---------- Lua에 넣을 데이터 ----------
@@ -225,6 +230,7 @@ export function onStartJs(data, chat, { toggles = {}, rng = Math.random } = {}) 
   const q = parseJ(readV(chat, QUEUE_VAR) ?? "[]", []);
   writeV(chat, PROMPT_VAR, JSON.stringify([...(Array.isArray(q) ? q : []), ...r.prompts]));
   writeV(chat, QUEUE_VAR, "[]");
+  writeV(chat, TRACE_VAR, JSON.stringify({ t: T, s: r.trace }));
 }
 export function onOutputJs(data, chat, { toggles = {}, rng = Math.random } = {}) {
   const msgs = chat.message ?? [], last = msgs.at(-1);
@@ -232,6 +238,7 @@ export function onOutputJs(data, chat, { toggles = {}, rng = Math.random } = {})
   const T = turnOf(msgs);
   const r = runPhase(data, "end", { get: (n) => readV(chat, n), toggle: (k) => toggles[k], rng, turn: T, text: last.data });
   for (const [k, v] of Object.entries(r.vars)) writeV(chat, k, v);
+  const bt = parseJ(readV(chat, TRACE_VAR) ?? "{}", {}); writeV(chat, TRACE_VAR, JSON.stringify(bt && bt.t === T ? { ...bt, e: r.trace } : { t: T, e: r.trace }));
   if (r.prompts.length) { const q = parseJ(readV(chat, QUEUE_VAR) ?? "[]", []); writeV(chat, QUEUE_VAR, JSON.stringify([...(Array.isArray(q) ? q : []), ...r.prompts])); }
 }
 // 요청 직전: 넣을 글을 마지막 메시지 바로 앞에 system으로, 응답들의 숨길 태그는 뺀다

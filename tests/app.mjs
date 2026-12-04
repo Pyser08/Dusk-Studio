@@ -64,6 +64,11 @@ try {
     // 2단계: 지도의 왼쪽 팔레트로 블럭 만들기·붙이기·칸 고치기·끌어 놓기
     await p.evaluate(() => { __dusk.S.view = "map"; __dusk.S.open = null; __dusk.draw(); });
     ok("팔레트가 펴져 있음", await until(() => p.locator(".bpal .pi").count()));
+    const tb = p.locator(".nd.blk", { hasText: "턴 끝에 턴수 +1" }).first();
+    ok("3단계: 시험 뒤 블럭에 '했음'과 마지막 판정", await until(async () => (await tb.innerText()).includes("✓ 했음") && /마지막 판정 \(턴 2\)[\s\S]*턴 끝: 조건 없음 → 했어요/.test(await tb.getAttribute("title"))), await tb.getAttribute("title").catch(() => ""));
+    const memo = p.locator(".nd.blk", { hasText: "토글 켜면 메모" }).first();
+    ok("3단계: 조건별 참/거짓", await until(async () => /턴 시작: 조건1 참 → 했어요/.test(await memo.getAttribute("title"))), await memo.getAttribute("title").catch(() => ""));
+    if (await p.locator(".test").isVisible().catch(() => false)) { await p.locator(".test").getByRole("button", { name: "변수", exact: true }).click(); ok("3단계: 바뀐 변수 강조", await until(() => p.locator(".test .f.chg").count()), await p.locator(".test").innerText()); }
     const blks = () => p.locator(".nd.blk").count(), n0b = await until(() => blks());
     await p.locator(".bpal .pi", { hasText: "턴 시작에" }).first().click();
     ok("누르면 새 블럭", await until(async () => (await blks()) === n0b + 1), await blks());

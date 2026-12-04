@@ -108,6 +108,7 @@ async function luaHost(code) {
 const normState = (st) => Object.fromEntries(Object.entries(st).map(([k, v]) => {
   if (k === "$" + SNAP_VAR) { const a = JSON.parse(v); return [k, a.map((s) => ({ turn: s.turn, vals: Array.isArray(s.vals) ? {} : s.vals }))]; }
   if (k === "$da_bp" || k === "$da_bq") return [k, JSON.parse(v)];
+  if (k === "$da_bt") { const o = JSON.parse(v); const fix = (a) => (Array.isArray(a) ? a : a && typeof a === "object" && !Object.keys(a).length ? [] : a); return [k, { t: o.t, s: fix(o.s), e: fix(o.e) }]; }
   return [k, v];
 }));
 const SAY = ["안녕", "시장에 가자", "싸우자", "쉬자", "돈을 벌자"];
@@ -151,5 +152,6 @@ test("리롤해도 턴 끝 +1은 한 번, 버려진 응답의 태그 효과는 �
     c.message.push({ role: "user", data: "다음" }); await L.start(c, t, r); c.message.push({ role: "char", data: "끝" }); await L.output(c, t, r);
     assert.equal(c.scriptstate.$턴수, "2");
     assert.equal(await L.display(c, "아야 [HP-5] [장소:집]"), "아야 [장소:집]");
+    const bt = JSON.parse(c.scriptstate.$da_bt); assert.equal(bt.t, 2); assert.deepEqual(bt.s.find((x) => x[0] === "b4"), ["b4", 0, "0"], "부상: HP<30 거짓에서 멈춤(토글은 안 봄)"); assert.ok(bt.e.some((x) => x[0] === "b1" && x[1] === 1));
   } finally { L.close(); }
 });

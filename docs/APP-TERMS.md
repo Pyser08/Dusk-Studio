@@ -16,34 +16,39 @@
 | 모듈 | 봇에 묶이지 않는 묶음 | `RisuModule` |
 | 페르소나, 나 | 사용자 쪽 인물 | `RisuPersona` |
 | 지도, 지도 보기 | 기본 화면: 항목을 노드로 펼친 판 | (화면) |
-| 카드 보기, 작업판 | 예전 목록 화면 | (화면) |
+| 카드 보기, 작업판 | 봇의 모든 요소를 카드로 보는 화면 | (화면) |
 | 옆 패널 | 오른쪽 편집 칸 | (화면) |
 | 미리보기 창 | 오른쪽 아래: 화면·흐름·변수 | (화면) |
 | 시험 창, 시험 | 리스처럼 대화해 보는 창 | (화면) |
 | 수정안, 검토 | AI가 낸 변경 묶음과 그것을 보는 화면 | 제안(proposal) |
 
-## 2. 칸 이름 (봇·모듈)
-| 화면 말 | 데이터 |
-|---|---|
-| 바탕 (묶음) | 소개·성격·시나리오·첫 장면 등 기본 칸들 |
-| 소개 | `desc` |
-| 설명 (모듈) | `description` |
-| 성격 | `personality` |
-| 시나리오 | `scenario` |
-| 첫 장면 / 첫 메시지 | `firstMessage` |
-| 다른 첫 장면 | `alternateGreetings` |
-| 처음 변수 | `defaultVariables` (`이름=값` 줄) |
-| 배경, 배경 HTML | 봇 `backgroundHTML` / 모듈 `backgroundEmbedding` |
-| 시스템 프롬프트 | `systemPrompt` |
-| 기록 뒤 지시 | `postHistoryInstructions` |
-| 예시 대화 | `exampleMessage` |
-| 제작자 노트 | `creatorNotes` (확인 필요) |
-| 토글 | `customModuleToggle` |
-| 저수준 접근 허용 | `lowLevelAccess` (AI는 제안만) |
-| 세계 (묶음) | 로어북: 봇 `globalLore` / 모듈 `lorebook` |
-| 꾸미기 | 정규식: 봇 `customscript` / 모듈 `regex` |
-| 동작 | 트리거·Lua: 봇 `triggerscript` / 모듈 `trigger` |
-| 그림 / 표정 | `additionalAssets`(모듈 `assets`) / `emotionImages` |
+## 2. 칸 이름 (봇·모듈) — 화면은 리스 한국어 이름 그대로 (2026-12-04 사용자 결정)
+리스에서 봇을 만들던 사람이 헷갈리지 않게, 리스에 있는 개념은 **리스 화면의 이름**(RisuAI src/lang/ko.ts)을 쓴다. 옛 이름(괄호)으로 말해도 알아듣는다.
+| 화면 말 (리스 이름) | 옛 앱 이름 | 데이터 |
+|---|---|---|
+| 기본 정보 (묶음) | 바탕 | 설명·성격·시나리오·첫 메시지 등 |
+| 설명 | 소개 | 봇 `desc` / 모듈 `description` |
+| 성격 · 시나리오 · 예시 대화 | — | `personality` · `scenario` · `exampleMessage` |
+| 첫 메시지 | 첫 장면 | `firstMessage` |
+| 추가 첫 메시지 | 다른 첫 장면 | `alternateGreetings` |
+| 기본 변수 | 처음 변수 | `defaultVariables` (`이름=값` 줄) |
+| 백그라운드 임베딩 | 배경, 배경 HTML | 봇 `backgroundHTML` / 모듈 `backgroundEmbedding` |
+| 시스템 프롬프트 · 글로벌 노트 덮어쓰기 | — | `systemPrompt` · `replaceGlobalNote` |
+| 제작자 코멘트 | 제작자 노트 | `creatorNotes` |
+| 커스텀 토글 | 토글 | `customModuleToggle` |
+| 저수준 접근 | 저수준 접근 허용 | `lowLevelAccess` (AI는 제안만) |
+| 로어북 / 로어북 항목 | 세계, 설정 카드 | 봇 `globalLore` / 모듈 `lorebook` |
+| 활성화 키 · 두번째 키 · 멀티플 키 | 키워드, 이 말이 나오면 | `key` · `secondkey` · `selective` |
+| 프롬프트 (로어북 본문) | 전할 내용 | `content` |
+| 언제나 활성화 | 항상 켜짐, 항상 전하기 | `alwaysActive` (Dusk 규칙 항목은 조건이 비면) |
+| 배치 순서 · 정규식 사용 | 넣는 순서 | `insertorder` · `useRegex` |
+| 정규식 / 정규식 스크립트 | 꾸미기 | 봇 `customscript` / 모듈 `regex` |
+| IN · OUT · 타입 | 찾을 글 · 바꿀 글 · 언제 바꿀까요 | `in` · `out` · `type` |
+| 디스플레이 수정 · 출력문 수정 · 입력문 수정 · 리퀘스트 데이터 수정 · 번역문 수정 · 비활성화됨 | 화면·출력·입력·요청·번역·끔 | `editdisplay` · `editoutput` · `editinput` · `editprocess` · `edittrans` · `disabled` |
+| 트리거 / 트리거 스크립트 | 동작 | 봇 `triggerscript` / 모듈 `trigger` |
+| 추가 에셋 · 감정 이미지 | 그림 · 표정 | `additionalAssets`(모듈 `assets`) · `emotionImages` |
+
+리스에 없는 Dusk 기능은 이름은 그대로 두고, 화면에서 처음 보는 사람도 알게 짧은 설명(툴팁·제목 옆 괄호)을 붙인다: 지도, 연쇄, 조건 선, 세부 조건(Dusk 규칙), 기믹, 블럭 흐름, 블럭 팔레트, 꾸러미, 인물·설정·장소·시스템 노드, 소속 그룹.
 
 ## 3. 지도 위의 것
 | 사용자의 말 | 뜻 | 데이터 |

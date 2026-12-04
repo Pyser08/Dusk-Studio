@@ -5,7 +5,7 @@ import { defaultRule, defaultAff, nativeContent, ruleOf, ridOf, folderIdOf, pare
 import { newId } from "../../vendor/atelier/src/engine/util.js";
 import { setParent, syncRules, ruledView, syncOff } from "./map.js";
 
-export const NODE_KINDS = { person: ["인물", "이름이 나오면 켜져요 (이름 경계: '마리'가 '히마리'에 안 걸림)"], setting: ["설정", "키워드가 나오면 켜져요"], place: ["장소", "장소 항목 (그 장소가 켜지면 연결된 소속도)"], system: ["시스템", "항상 켜져요 (규칙·지시문)"] };
+export const NODE_KINDS = { person: ["인물", "이름이 나오면 켜져요 (이름 경계: '마리'가 '히마리'에 안 걸림)"], setting: ["설정", "활성화 키가 나오면 켜져요"], place: ["장소", "장소 항목 (그 장소가 켜지면 연결된 소속도)"], system: ["시스템", "항상 켜져요 (규칙·지시문)"] };
 export const GROUP_KINDS = { group: ["그룹", "묶어 두기만 해요"], aff: ["소속 그룹", "구성원 중 하나가 나오면 소속 정보도 켜져요"], setting: ["설정 그룹", "세계관·설정 모음"], system: ["시스템 그룹", "규칙·지시문 모음"] };
 const SWATCH = ["#8ea2ff", "#c4b1ff", "#f2b8d6", "#f5c26b", "#9be3c8", "#8fd3ff", "#f58ea3", "#a4a7c9"]; // 아틀리에 FOLDER_SWATCHES와 같다
 const base = () => ({ key: "", secondkey: "", insertorder: 100, content: "", mode: "normal", alwaysActive: false, selective: false, useRegex: false });

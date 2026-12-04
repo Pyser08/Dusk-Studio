@@ -42,7 +42,7 @@ test("작업 중계·검토: 쓰는 중인 칸, 이름 찾기, 항목 나누기,
   assert.deepEqual(liveTail('{"task":"lorebook","data":{"upsert":[{"entry":{"comment":"히나","content":"첫 줄\\n둘'), { key: "content", body: "첫 줄\n둘", open: true });
   assert.deepEqual([...liveTargets('{"comment":"히나","x":"아코"}', new Set(["히나", "아코"]))], ["히나"]);
   const items = changeItems({ changed: ["globalLore", "firstMessage"], before: { globalLore: [{ comment: "가", content: "a" }, { comment: "나", content: "b" }], firstMessage: "안녕" }, after: { globalLore: [{ comment: "가", content: "a2" }, { comment: "다", content: "c" }], firstMessage: "반가워" } });
-  assert.deepEqual(items.map((x) => [x.name, x.mark]), [["가", "chg"], ["다", "new"], ["나", "del"], ["첫 장면", "chg"]]);
+  assert.deepEqual(items.map((x) => [x.name, x.mark]), [["가", "chg"], ["다", "new"], ["나", "del"], ["첫 메시지", "chg"]]);
   assert.deepEqual(lineDiff("a\nb\nc", "a\nB\nc").map((o) => o.t), ["=", "-", "+", "="]);
   const ex = readExplain('설명: {"summary":"요약","items":[{"name":"[항목: 가 · 수정]","what":"무엇","why":"왜"}]}'); assert.equal(ex.summary, "요약"); assert.equal(ex.items.get("가").what, "무엇");
 });
@@ -94,7 +94,7 @@ test("외부 에이전트 수정안: 복사본에만 적용, 항목·설명, 없
   const o = { name: "마리", desc: "소개", globalLore: [{ key: "성당", comment: "성당", content: "a", mode: "normal" }], customscript: [], triggerscript: [] };
   const P = buildProposal(o, k, "bot", { summary: "s", changes: [{ type: "lore", op: "upsert", name: "성당", content: "a\nb", why: "더함" }, { type: "lore", op: "upsert", name: "유우카", kind: "person", group: "샬레", why: "새 인물" }, { type: "field", field: "desc", value: "새 소개", why: "고침" }] });
   assert.equal(o.globalLore.length, 1, "원본은 그대로"); assert.equal(o.desc, "소개");
-  assert.deepEqual(P.items.map((x) => [x.name, x.mark]).sort(), [["샬레", "new"], ["성당", "chg"], ["소개", "chg"], ["유우카", "new"]].sort());
+  assert.deepEqual(P.items.map((x) => [x.name, x.mark]).sort(), [["샬레", "new"], ["성당", "chg"], ["설명", "chg"], ["유우카", "new"]].sort());
   assert.equal(P.ex.items.get("유우카").what, "새 인물"); assert.equal(P.after.globalLore.find((x) => x.comment === "유우카").key, "유우카");
   assert.throws(() => buildProposal(o, k, "bot", { changes: [{ type: "field", field: "chats", value: [] }] }), /고칠 수 없는 칸/);
   assert.throws(() => buildProposal(o, k, "bot", { changes: [{ type: "lore", op: "remove", name: "없음" }] }), /없는 로어북/);

@@ -24,7 +24,7 @@ export async function previewEl(ctx) {
   const t = ctx.chat(), msgs = t?.message ?? [], last = [...msgs].reverse().find((m) => m.role === "char")?.data;
   const auto = last ?? (t?.fmIndex >= 0 ? c.alternateGreetings?.[t.fmIndex] : c.firstMessage) ?? "";
   const text = ctx.sample || auto;
-  const sample = h("textarea", { class: "code", rows: 2, value: ctx.sample, placeholder: auto ? "예문 — 비워 두면 " + (last ? "마지막 시험 답변" : "첫 장면") + "으로 보여요" : "예문을 적어 보세요 (예: [상태])", "aria-label": "미리보기 예문", oninput: (e) => ctx.setSample(e.target.value) });
+  const sample = h("textarea", { class: "code", rows: 2, value: ctx.sample, placeholder: auto ? "예문 — 비워 두면 " + (last ? "마지막 시험 답변" : "첫 메시지") + "으로 보여요" : "예문을 적어 보세요 (예: [상태])", "aria-label": "미리보기 예문", oninput: (e) => ctx.setSample(e.target.value) });
   let body;
   if (ctx.tab === "view") {
     const host = h("div", { class: "pvview" }), root = host.attachShadow({ mode: "open" });

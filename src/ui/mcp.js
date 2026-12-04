@@ -8,7 +8,7 @@ import { applyBlockChanges, blockSummary } from "./blockai.js";
 
 const plain = (e) => String(e?.comment || e?.key || "").replace(/^\[(소속|장소)\]\s*/, "");
 const FIELDS = { bot: ["desc", "personality", "scenario", "firstMessage", "alternateGreetings", "backgroundHTML", "defaultVariables", "systemPrompt", "postHistoryInstructions", "exampleMessage"], module: ["description", "backgroundEmbedding", "customModuleToggle"] };
-const LABEL = { desc: "소개", description: "설명", personality: "성격", scenario: "시나리오", firstMessage: "첫 장면", alternateGreetings: "다른 첫 장면", defaultVariables: "처음 변수", backgroundHTML: "배경 HTML", backgroundEmbedding: "배경 HTML", systemPrompt: "시스템 프롬프트", postHistoryInstructions: "기록 뒤 지시", exampleMessage: "예시 대화", customModuleToggle: "토글" };
+const LABEL = { desc: "설명", description: "설명", personality: "성격", scenario: "시나리오", firstMessage: "첫 메시지", alternateGreetings: "추가 첫 메시지", defaultVariables: "기본 변수", backgroundHTML: "백그라운드 임베딩", backgroundEmbedding: "백그라운드 임베딩", systemPrompt: "시스템 프롬프트", postHistoryInstructions: "기록 뒤 지시", exampleMessage: "예시 대화", customModuleToggle: "커스텀 토글" };
 const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const luaCode = (t) => (userLua(t) ? t[0].effect[0].code ?? "" : "");
 
@@ -52,7 +52,7 @@ export function buildProposal(o, k, kind, { summary = "", changes = [] }) {
       if (c.group != null) { let fid = null; if (c.group) { const g = lore().find((x) => folderIdOf(x) && plain(x) === c.group); fid = g ? folderIdOf(g) : newGroup(m, k, "group", { name: c.group }); } setParent(m, k, lore().indexOf(e), fid); }
       note(c.new_name || c.name);
     } else if (c.type === "regex") { changed.add(k.regex); const L = m[k.regex], i = L.findIndex((x) => x.comment === c.name);
-      if (c.op === "remove") { if (i < 0) throw new Error(`없는 꾸미기: ${c.name}`); L.splice(i, 1); note(c.name); continue; }
+      if (c.op === "remove") { if (i < 0) throw new Error(`없는 정규식: ${c.name}`); L.splice(i, 1); note(c.name); continue; }
       const x = i >= 0 ? L[i] : (L.push({ comment: c.name, in: "", out: "", type: "editdisplay", ableFlag: false }), L.at(-1)); if (c.in != null) x.in = String(c.in); if (c.out != null) x.out = String(c.out); if (c.when) x.type = c.when; note(c.name);
     } else if (c.type === "field") { if (!FIELDS[kind].includes(c.field)) throw new Error(`고칠 수 없는 칸: ${c.field}`); m[c.field] = c.value; changed.add(c.field); note(LABEL[c.field] ?? c.field);
     } else if (c.type === "lua") { const t = m[k.trig]; if (userLua(t)) t[0].effect[0].code = String(c.code ?? ""); else t.unshift({ comment: "Lua", type: "start", conditions: [], effect: [{ type: "triggerlua", code: String(c.code ?? "") }] }); changed.add(k.trig); note("Lua");

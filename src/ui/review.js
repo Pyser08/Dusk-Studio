@@ -23,9 +23,9 @@ function blockItems(b0, a0) {
   return out;
 }
 
-const LABEL = { name: "이름", desc: "소개", description: "설명", personality: "성격", scenario: "시나리오", firstMessage: "첫 장면", alternateGreetings: "다른 첫 장면", defaultVariables: "처음 변수", backgroundHTML: "배경 HTML", backgroundEmbedding: "배경 HTML", systemPrompt: "시스템 프롬프트", postHistoryInstructions: "기록 뒤 지시", exampleMessage: "예시 대화", customModuleToggle: "토글" };
+const LABEL = { name: "이름", desc: "설명", description: "설명", personality: "성격", scenario: "시나리오", firstMessage: "첫 메시지", alternateGreetings: "추가 첫 메시지", defaultVariables: "기본 변수", backgroundHTML: "백그라운드 임베딩", backgroundEmbedding: "백그라운드 임베딩", systemPrompt: "시스템 프롬프트", postHistoryInstructions: "기록 뒤 지시", exampleMessage: "예시 대화", customModuleToggle: "커스텀 토글" };
 const keyOf = (x) => x?.comment || x?.key || "";
-const loreText = (x) => (x ? [x.key ? `키워드: ${x.key}` : "", (ruleOf(x) ? bodyOf(x.content) : x.content) ?? ""].filter(Boolean).join("\n") : "");
+const loreText = (x) => (x ? [x.key ? `활성화 키: ${x.key}` : "", (ruleOf(x) ? bodyOf(x.content) : x.content) ?? ""].filter(Boolean).join("\n") : "");
 const regexText = (x) => (x ? `찾기: ${x.in ?? ""}\n바꾸기: ${x.out ?? ""}\n언제: ${x.type ?? ""}` : "");
 const userLuaCode = (t) => (Array.isArray(t) ? t.filter((x) => !isLoreTrigger(x) && !isBlockTrigger(x)).flatMap((x) => (x.effect ?? []).filter((e) => e.type === "triggerlua").map((e) => e.code ?? "")).join("\n\n-- ----\n\n") : "");
 const asText = (v) => (typeof v === "string" ? v : v == null ? "" : JSON.stringify(v, null, 1));

@@ -57,3 +57,15 @@ export function makeApi(changed) {
   };
 }
 // SDStudio는 원래 화면 그대로: Dusk 화면 틀을 하나 만들어 그 안에서 전체 화면으로 연다
+let sd = null;
+export async function openStudio(api, target) {
+  if (!sd) {
+    const [{ createApp }, { createSdStudio }, { openAssetStudio }] = await Promise.all([import("../../vendor/atelier/src/ui/app.js"), import("../../vendor/atelier/src/data/sdstudio.js"), import("../../vendor/atelier/src/ui/screens/sdstudio.js")]);
+    const ui = JSON.parse((await api.pluginStorage.getItem("rbm:ui:v1")) || "{}");
+    await api.pluginStorage.setItem("rbm:ui:v1", JSON.stringify({ ...ui, onboardDone: true, onboardVer: 99, promptIntroDone: true, tourDone: true, tourVer: 99 })); await api.pluginStorage.setItem("rbm:seenVersion:v1", "9.9.9");
+    const app = createApp(api, { legacy: { open() {}, busy: false, startWithFiles() {} }, version: __VERSION__, onPersonaChanged() {} });
+    sd = { app, studio: createSdStudio(api), open: openAssetStudio };
+  }
+  await sd.app.open(); await sd.open(sd.app.ctx, target, sd.studio);
+  return sd.app;
+}

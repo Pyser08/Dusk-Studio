@@ -144,8 +144,8 @@ id: lua.listenEdit          ← 분야.이름
 ### 우리 엔진 (블럭 착수 후)
 | id | 내용 |
 |---|---|
-| `block.schema` | 블럭 JSON 규약(언제·만약·하기, 1단계에서 확정) |
-| `block.pack.<A~I>` | 꾸러미마다 하나(상태 태그·상태창·선택지 버튼·연출 감독·문체·소지품·퀘스트·NPC 화면 밖·출력 검사) |
+| `block.schema` | 블럭 JSON 규약(언제·만약·하기) — **만듦**: `src/mcp/blockdoc.cjs` BLOCK_SCHEMA·BLOCK_CHANGE_DOC (앱 안 AI 블럭 작업과 MCP propose_changes가 붙임) |
+| `block.pack.<A~I>` | 꾸러미마다 하나(상태 태그·상태창·선택지 버튼·연출 감독·문체·소지품·퀘스트·NPC 화면 밖·출력 검사). **A 상태 태그 만듦**: blockdoc.cjs의 꾸러미 문단 + 꾸러미가 봇에 넣는 사용법 블럭 글(src/ui/packs.js buildStatusPack) |
 
 ### 일부러 뺀 것 → `core.unavailable` 조각 하나로 만든다
 그룹 채팅 · 파이썬 트리거 · 플러그인 2.x · 온보딩 · 앱 설정(프리셋·프롬프트 템플릿). "쓰지 말 것"만 적지 않고, **왜 못 쓰는지와 대신 무엇을 쓰는지**를 RISU-COMPAT 5절 수준으로 적는다. 늘 붙인다(짧게).

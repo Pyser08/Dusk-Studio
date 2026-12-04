@@ -92,6 +92,7 @@ try {
     ok("4단계: 태그는 화면에서 숨김", await until(() => p.locator(".test .msg").last().innerText().then((t) => t.includes("칼에 베였다") && !t.includes("[체력"))));
     const sb = got.slice(n2).map((x) => x.b).join(""); ok("4단계: AI에게 규칙과 지금 값을 알림", sb.includes("[상태 태그 규칙]") && /지금 상태: 체력 100/.test(sb), sb.slice(-500));
     await p.waitForTimeout(400); await shot("pack-status");
+    await p.locator(".bpal .ptabs").getByRole("button", { name: "블럭" }).click(); // 팔레트 탭은 저장되므로 되돌려 둔다
     await p.waitForTimeout(500); await shot("blocks-map");
     // 복사·붙여넣기(⌘C/⌘V)
     const nb2 = await blks(); await p.locator(".nd.blk.sel .bh b").first().evaluate((e) => e.click()); await p.waitForTimeout(300); await p.locator(".map").focus(); await key("c"); await key("v");

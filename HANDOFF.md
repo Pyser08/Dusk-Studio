@@ -38,7 +38,7 @@ Dusk Atelier의 스탠드얼론(Electron) 판. 봇·모듈·페르소나·플러
 - vendor Lua=JS 비교: 원본 `tests/lorelua.test.js`의 경로를 vendor로 바꿔 돌린다(wasmoon은 `../RisuBard/node_modules/wasmoon`).
 
 ## 남은 일 (사용자가 고른 순서 아님 — 다음에 물어볼 것)
-- [ ] **블럭 흐름 + 롤플레잉 엔진** — 1단계 뼈대 됨(BLOCKS-PLAN 11절), 2단계 팔레트·블럭 노드 됨(BLOCKS-PLAN 11-2절). 3단계(시험 깜빡임·판정 보기·AI가 블럭 수정안) 됨(11-3절). 4단계 꾸러미 A(상태 태그) 됨(11-4절). 5단계 꾸러미 B 상태창·G 선택지 버튼 됨(11-5절). 남은 것: 세 앱 실기기 확인, 실제 모델로 품질, 6단계 E 연출 감독·H 문체·시점. 계획: `BLOCKS-PLAN.md`(왼쪽 팔레트, 사용성 최우선, 토글 블럭). 리스 동작·세 앱 호환은 `docs/RISU-COMPAT.md`, AI 수정 범위는 `docs/AI-EDIT-GUIDE.md`, 이름 목록은 `node tools/risu-api-list.mjs` → `docs/RISU-API-LIST.md`.
+- [ ] **블럭 흐름 + 롤플레잉 엔진** — 1단계 뼈대 됨(BLOCKS-PLAN 11절), 2단계 팔레트·블럭 노드 됨(BLOCKS-PLAN 11-2절). 3단계(시험 깜빡임·판정 보기·AI가 블럭 수정안) 됨(11-3절). 4단계 꾸러미 A(상태 태그) 됨(11-4절). 5단계 꾸러미 B 상태창·G 선택지 버튼 됨(11-5절). 6단계 E 연출 감독·H 문체·시점 됨(11-6절). 남은 것: 세 앱 실기기 확인, 실제 모델로 품질, 7단계 C 소지품·경제·D 퀘스트. 계획: `BLOCKS-PLAN.md`(왼쪽 팔레트, 사용성 최우선, 토글 블럭). 리스 동작·세 앱 호환은 `docs/RISU-COMPAT.md`, AI 수정 범위는 `docs/AI-EDIT-GUIDE.md`, 이름 목록은 `node tools/risu-api-list.mjs` → `docs/RISU-API-LIST.md`.
 - [x] **로어북 끄기가 리스·포켓에서 안 먹음** — 고침(2026-12-04): 끈 항목은 장식 줄 끝에 `@@dont_activate`(docs/RISU-COMPAT.md 3절). 실기기 확인은 아직.
 - [x] 옆 패널 이름을 리스 그대로(활성화 키·프롬프트·언제나 활성화·배치 순서·멀티플 키·두번째 키·정규식 사용), 세부 조건은 Dusk 규칙 칸(src/ui/rulepanel.js), 리스 필드는 '리스 설정'으로.
 - [ ] **실기기로 확인할 것**(docs/RISU-COMPAT.md 6절): ① 우리 필드(`extentions.da_*`·블럭 데이터)가 봇(.charx/.png)·모듈(.risum) 내보내기/들여오기에서 세 앱 각각 살아남는지 ② 바드 Grimoire 모드에서 Dusk 규칙 항목이 어떻게 골라지는지 ③ 포켓의 '버튼 누른 채팅' 처리와 리롤이 겹칠 때 상태 ④ 세 앱 공통 시험 봇(턴 끝 +1·리롤, 출력 태그 숨김, 버튼, 토글 읽기, 상태창).

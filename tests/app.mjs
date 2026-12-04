@@ -106,6 +106,14 @@ try {
     answer = "뛰었다."; const n3 = got.length; await p.getByLabel("봇에게 말 걸기").press("Enter"); await until(async () => got.length > n3, 15000);
     const rb = got.slice(n3).map((x) => x.b).join(""); ok("5단계: 빈 보내기로 이어지고, 요청엔 지난 선택지 줄이 없음", rb.includes("도망친다") && !rb.includes("[선택: 싸운다") && rb.includes("[선택지 규칙]"), rb.slice(-400));
     await shot("pack-hud-choice");
+    // 6단계: 꾸러미 E 연출 감독 · H 문체·시점
+    for (const nm of ["연출 감독", "문체·시점"]) { await packBtn(nm).click(); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click(); await p.waitForTimeout(300); }
+    ok("6단계: 토글 노드(연출 감독·문체 지시·시점·분량)", await until(() => p.evaluate(() => ["연출 감독", "문체 지시", "시점", "분량"].every((n) => [...document.querySelectorAll(".nd.tgn .nm")].some((x) => x.textContent === n)))));
+    await p.waitForTimeout(700); const reqs = [];
+    for (const r of ["조용했다. [긴장:10]", "여전히 조용. [긴장:12]", "평화. [긴장:8]"]) { answer = r; const n0 = got.length; await p.getByLabel("봇에게 말 걸기").fill("다음"); await p.getByLabel("봇에게 말 걸기").press("Enter"); await until(async () => got.length > n0 && !(await p.locator(".test .stop, .test [aria-label='멈추기']").count()), 15000); await p.waitForTimeout(500); reqs.push(got.slice(n0).map((x) => x.b).join("")); }
+    ok("6단계: 평온 3턴째에 사건 지시", reqs[2].includes("[연출] 평온이 오래") && !reqs[1].includes("[연출] 평온이 오래"), reqs.map((x) => (x.match(/평온 \d+턴째/) ?? [""])[0]).join(" / "));
+    ok("6단계: 문체·분량·템포 지시", reqs[0].includes("[문체] 3인칭") && reqs[0].includes("[분량]") && reqs[1].includes("[템포] 지금은 평온"), reqs[0].slice(-600));
+    ok("6단계: 긴장 태그는 숨김", await p.locator(".test .msg").last().innerText().then((t) => t.includes("평화") && !t.includes("[긴장")));
     await p.locator(".bpal .ptabs").getByRole("button", { name: "블럭" }).click(); // 팔레트 탭은 저장되므로 되돌려 둔다
     await p.waitForTimeout(500); await shot("blocks-map");
     // 복사·붙여넣기(⌘C/⌘V)

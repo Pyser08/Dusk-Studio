@@ -3,7 +3,7 @@
 import { h, B, I, ic, toast, ask, box } from "./lib.js";
 import { PALETTE, GROUP_LABEL, searchPalette, newBlock, attach, newToggle, setAt, getAt, removeAt, moveAt, blockTitle, blockIssues, VAR_OP_TEXT, SET_TEXT } from "./blockedit.js";
 import { blocksOf, setBlocks } from "./blockstore.js";
-import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults, HUD_FROM_STATUS, buildHudPack, CHOICE_DEFAULT, buildChoicePack, setBgPart, bgField } from "./packs.js";
+import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults, HUD_FROM_STATUS, buildHudPack, CHOICE_DEFAULT, buildChoicePack, setBgPart, bgField, DIRECTOR_DEFAULT, buildDirectorPack, STYLE_DEFAULT, buildStylePack } from "./packs.js";
 import { blockText } from "./blockedit.js";
 import { buildBlockLua } from "../../vendor/atelier/src/engine/blockslua.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
@@ -100,6 +100,8 @@ function startDrag(env, p, e) {
 const PACK_UI = {
   status: { rows: true, cols: [["name", "태그 이름(변수)", "예: 체력"], ["kind", "종류", [["num", "숫자"], ["text", "글"]]], ["start", "시작값"], ["min", "최소"], ["max", "최대"], ["note", "설명(AI에게)"]], blank: { name: "", kind: "num", start: "0", min: "", max: "", note: "" }, init: (d) => statusCfgOf(d.blocks) ?? STATUS_DEFAULT, build: (c) => buildStatusPack(c), off: (r, k) => r.kind === "text" && (k === "min" || k === "max"), note: "토글 1개(상태 태그 사용, 기본 켬)" },
   hud: { rows: true, cols: [["name", "변수", "예: 체력"], ["label", "보일 이름"], ["icon", "아이콘", "❤️"], ["kind", "모양", [["bar", "막대"], ["num", "숫자"], ["text", "글"]]], ["min", "최소"], ["max", "최대"], ["low", "이보다 낮으면 빨강"]], blank: { name: "", label: "", icon: "", kind: "num", min: "", max: "", low: "" }, init: (d) => d.toggles.find((t) => t.pack === "hud")?.packCfg ?? HUD_FROM_STATUS(statusCfgOf(d.blocks)), build: (c) => buildHudPack(c), off: (r, k) => (r.kind !== "bar" && (k === "min" || k === "max")) || (r.kind === "text" && k === "low"), note: "토글 1개(상태창 보기, 기본 켬) · 백그라운드 임베딩에 상태창 HTML" },
+  director: { rows: false, fields: [["low", "평온 기준 (긴장도가 이보다 낮으면 평온)"], ["high", "고조 기준 (이 이상이면 고조)"], ["calm", "평온이 몇 턴 이어지면 사건"], ["hot", "고조가 몇 턴 이어지면 쉬어 가기"], ["event", "사건 지시(AI에게)"], ["rest", "쉬어 가기 지시(AI에게)"]], init: (d) => d.blocks.find((b) => b.pack === "director" && b.packCfg)?.packCfg ?? DIRECTOR_DEFAULT, build: (c) => buildDirectorPack(c), note: "토글 1개(연출 감독, 기본 켬) · 기본 변수 긴장·평온턴·고조턴" },
+  style: { rows: false, fields: [["pov", "처음 시점", [["0", "3인칭"], ["1", "1인칭(캐릭터)"], ["2", "2인칭(너)"]]], ["len", "처음 분량", [["0", "짧게"], ["1", "보통"], ["2", "길게"]]], ["memo", "문체 메모(AI에게, 비워도 됨)", "예: 대사는 짧게, 의성어는 쓰지 않는다"], ["tempo", "긴장도로 템포 바꾸기", [["1", "씀 (연출 감독의 긴장도를 봐요)"], ["0", "안 씀"]]], ["low", "템포: 평온 기준"], ["high", "템포: 고조 기준"]], init: (d) => d.blocks.find((b) => b.pack === "style" && b.packCfg)?.packCfg ?? STYLE_DEFAULT, build: (c) => buildStylePack(c), note: "토글 3개(문체 지시·시점·분량 — 사용자가 사이드바에서 바꿔요)" },
   choice: { rows: false, fields: [["max", "항목 최대 개수 (2~6)"], ["when", "언제 쓰나", [["fork", "갈림길에서만"], ["always", "매 대답"]]], ["note", "항목 쓰는 법(AI에게)"]], init: (d) => d.blocks.find((b) => b.pack === "choice")?.packCfg ?? CHOICE_DEFAULT, build: (c) => buildChoicePack(c), note: "토글 1개(선택지 버튼, 기본 켬) · 화면에서 [선택: …]을 버튼으로 · 버튼 모양 스타일" }
 };
 // 미리보기 창: 고치면 생길 것이 바로 바뀌고, '넣기'로 깐다. 이미 깔려 있으면 그 설정으로 열고 통째로 바꾼다

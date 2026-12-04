@@ -216,3 +216,23 @@ test("AI 수정안: 블럭·토글 변경을 문장으로 비교, 틀린 블럭�
   assert.equal(P.ex.items.get("비").what, "날씨");
   assert.throws(() => buildProposal(o, kk, "bot", { changes: [{ type: "block", op: "upsert", name: "나쁨", block: { when: { t: "start" }, do: [{ t: "call", id: "없음" }] } }] }), /고칠 곳/);
 });
+
+test("꾸러미 E 연출 감독 · H 문체: 턴 흐름(JS 엔진)", async () => {
+  const { buildDirectorPack, DIRECTOR_DEFAULT, buildStylePack, STYLE_DEFAULT } = await import("../src/ui/packs.js");
+  const { blockData, onStartJs, onOutputJs } = await import("../vendor/atelier/src/engine/blocks.js");
+  const E = buildDirectorPack(DIRECTOR_DEFAULT), H = buildStylePack({ ...STYLE_DEFAULT, memo: "대사는 짧게" });
+  const d = blockData([...E.blocks, ...H.blocks], [...E.toggles, ...H.toggles]);
+  const c = { message: [], scriptstate: { $긴장: "20", $평온턴: "0", $고조턴: "0" } }, prompts = [];
+  const turn = (reply, tg = {}) => { c.message.push({ role: "user", data: "x" }); onStartJs(d, c, { toggles: tg, rng: () => 0.5 }); prompts.push(JSON.parse(c.scriptstate.$da_bp)); c.message.push({ role: "char", data: reply }); onOutputJs(d, c, { toggles: tg, rng: () => 0.5 }); };
+  turn("조용 [긴장:10]"); turn("조용 [긴장:15]");
+  assert.equal(c.scriptstate.$평온턴, "2"); assert.ok(!prompts[1].some((p) => p.includes("사건")));
+  turn("싸움 [긴장:90]");
+  assert.ok(prompts[2].some((p) => p.includes("[연출] 평온이 오래")), "평온 3턴째에 사건");
+  assert.ok(prompts[2].some((p) => p.includes("지금 긴장도 15 · 평온 3턴째")), "지금 값 알림");
+  turn("x", { dusk_pov: "1", dusk_len: "2" }); turn("x [긴장:95]"); turn("x");
+  assert.equal(c.scriptstate.$평온턴, "0"); assert.ok(prompts[5].some((p) => p.includes("[연출] 긴장이 오래")), "고조 3턴째에 쉬어 가기");
+  assert.ok(prompts[0].some((p) => p.includes("[문체] 3인칭")) && prompts[0].some((p) => p.includes("[분량] 대답은 2~4문단")) && prompts[0].some((p) => p.includes("대사는 짧게")), "기본 시점·분량·메모");
+  assert.ok(prompts[3].some((p) => p.includes("1인칭")) && prompts[3].some((p) => p.includes("5문단 이상")), "토글로 바꾼 시점·분량");
+  assert.ok(prompts[3].some((p) => p.includes("[템포] 지금은 긴장이 높다")) && prompts[0].some((p) => p.includes("[템포] 지금은 평온")));
+  assert.equal(c.message.at(-2).data !== undefined, true);
+});

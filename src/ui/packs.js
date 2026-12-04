@@ -6,8 +6,8 @@ export const PACKS = [
   { id: "status", name: "상태 태그", ready: true, desc: "AI 대답의 [체력-10] [돈+50] [장소:시장] 같은 태그를 읽어 변수에 반영하고, 화면에서는 숨겨요. AI에게 태그 쓰는 법과 지금 값을 매 턴 알려 줘요. 다른 꾸러미(상태창·소지품·퀘스트)의 바탕이에요." },
   { id: "hud", name: "상태창", ready: true, desc: "변수를 골라 막대·숫자·아이콘 상태창을 백그라운드 임베딩에 넣어요. 값이 낮으면 빨갛게 바뀌어요. 상태 태그 꾸러미가 있으면 그 변수로 시작해요." },
   { id: "choice", name: "선택지 버튼", ready: true, desc: "AI가 대답 끝에 [선택: A / B / C]를 쓰게 하고, 화면에서 버튼으로 바꿔요. 누르면 그 말이 내 메시지로 들어가고, 보내기를 누르면 AI가 이어서 대답해요." },
-  { id: "director", name: "연출 감독", ready: false, desc: "긴장도에 따라 사건을 부르거나 쉬어 가게 해요" },
-  { id: "style", name: "문체·시점", ready: false, desc: "시점·길이·템포 지시를 상황에 따라 바꿔요" },
+  { id: "director", name: "연출 감독", ready: true, desc: "AI가 대답 끝에 긴장도 [긴장:0~100]를 적게 하고, 평온이 몇 턴 이어지면 사건을, 고조가 이어지면 쉬어 가기를 지시해요." },
+  { id: "style", name: "문체·시점", ready: true, desc: "시점(1·2·3인칭)·분량을 사이드바 토글로 고르게 하고, 긴장도에 따라 템포 지시를 바꿔요. 문체 메모도 넣을 수 있어요." },
   { id: "inventory", name: "소지품·경제", ready: false, desc: "아이템·개수·가격(상태 태그로 늘고 줄어요)" },
   { id: "quest", name: "퀘스트·목표", ready: false, desc: "목표→단계→완료, 지금 할 일만 알려 줘요" },
   { id: "npc", name: "NPC 화면 밖 행동", ready: false, desc: "나오지 않은 인물도 자기 목표대로 움직여요" },
@@ -89,4 +89,44 @@ export function buildChoicePack(cfg, { mkId = newId } = {}) {
     ui: { choices: { toggle: "dusk_choice" } },
     bg: { choice: `<style>.dusk-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dusk-choice{padding:6px 12px;border-radius:99px;border:1px solid rgba(127,127,127,.45);background:rgba(127,127,127,.12);color:inherit;cursor:pointer;font:inherit}.dusk-choice:hover{background:rgba(127,127,127,.25)}</style>` }
   };
+}
+
+// ---- 꾸러미 E 연출 감독 ----
+// AI가 대답 끝에 [긴장:숫자]를 적고, 턴 시작마다 평온·고조가 몇 턴 이어졌는지 센다. 평온이 오래면 사건을, 고조가 오래면 쉬어 가기를 지시한다.
+// 세는 블럭이 턴 시작에 도는 이유: 턴 끝에서는 '턴 끝' 블럭이 태그보다 먼저 돌아 방금 긴장도를 못 본다. 리롤은 엔진 스냅샷이 되돌린다.
+export const DIRECTOR_DEFAULT = { low: "30", high: "70", calm: "3", hot: "3", event: "평온이 오래 이어졌다. 이번 대답에서 작은 사건이나 뜻밖의 변화를 일으켜라.", rest: "긴장이 오래 이어졌다. 이번 대답은 숨 돌릴 틈(대화·정리·휴식)을 줘라." };
+export function buildDirectorPack(c, { mkId = newId } = {}) {
+  const low = n(c.low), high = n(c.high), calm = n(c.calm), hot = n(c.hot);
+  if (low === undefined || high === undefined || !(low < high)) throw new Error("'평온 기준'이 '고조 기준'보다 작은 숫자여야 해요");
+  if (!(calm >= 1) || !(hot >= 1)) throw new Error("몇 턴 뒤는 1 이상이어야 해요");
+  const on = { t: "toggle", key: "dusk_director", op: "on" }, B = (name, when, list, todo) => ({ id: mkId(), name, pack: "director", on: true, when, if: { mode: "all", list: [on, ...list] }, do: todo });
+  const v = (name, op, val) => ({ t: "var", name, op, val: String(val) }), set = (name, op, val) => ({ t: "set", name, op, val: String(val) }), S = { t: "start" };
+  const blocks = [
+    B("평온 세기", S, [v("긴장", "<", low)], [set("평온턴", "+", 1)]), B("평온 끊기", S, [v("긴장", ">=", low)], [set("평온턴", "=", 0)]),
+    B("고조 세기", S, [v("긴장", ">=", high)], [set("고조턴", "+", 1)]), B("고조 끊기", S, [v("긴장", "<", high)], [set("고조턴", "=", 0)]),
+    B("사건 부르기", S, [v("평온턴", ">=", calm)], [{ t: "prompt", text: "[연출] " + String(c.event ?? "").trim() }]),
+    B("쉬어 가기", S, [v("고조턴", ">=", hot)], [{ t: "prompt", text: "[연출] " + String(c.rest ?? "").trim() }]),
+    B("긴장도 쓰는 법 알려 주기", S, [], [{ t: "prompt", text: `[연출 규칙] 대답 맨 끝에 이번 장면의 긴장도를 [긴장:숫자] 태그로 적는다(0 평온 · 50 갈등 · 100 절정). 태그는 화면에 보이지 않는다.\n지금 긴장도 {{getvar::긴장}} · 평온 {{getvar::평온턴}}턴째 · 고조 {{getvar::고조턴}}턴째` }]),
+    B("[긴장] 태그 읽기", { t: "tag", name: "긴장" }, [], [{ t: "set", name: "긴장", op: "tag", min: 0, max: 100 }, { t: "hide" }])
+  ];
+  blocks[6].packCfg = { ...c };
+  return { blocks, toggles: [{ key: "dusk_director", name: "연출 감독", kind: "check", def: "1", pack: "director" }], defaults: { 긴장: "20", 평온턴: "0", 고조턴: "0" } };
+}
+
+// ---- 꾸러미 H 문체·시점 ----
+// 시점·분량은 사용자가 사이드바 토글로 고르고, 블럭이 고른 것에 맞는 지시를 넣는다. 템포는 긴장도(연출 감독 꾸러미)를 본다.
+const POV = ["3인칭 관찰자 시점으로 쓴다.", "캐릭터의 1인칭 시점으로, 캐릭터가 보고 느끼는 것만 쓴다.", "사용자를 '너'라고 부르는 2인칭으로 쓴다."], POV_NAME = ["3인칭", "1인칭(캐릭터)", "2인칭(너)"];
+const LEN = ["대답은 3~5문장으로 짧게 쓴다.", "대답은 2~4문단으로 쓴다.", "대답은 5문단 이상, 묘사를 넉넉히 쓴다."], LEN_NAME = ["짧게", "보통", "길게"];
+export const STYLE_DEFAULT = { pov: "0", len: "1", memo: "", tempo: "1", low: "30", high: "70" };
+export function buildStylePack(c, { mkId = newId } = {}) {
+  const on = { t: "toggle", key: "dusk_style", op: "on" }, B = (name, list, text) => ({ id: mkId(), name, pack: "style", on: true, when: { t: "start" }, if: { mode: "all", list: [on, ...list] }, do: [{ t: "prompt", text }] });
+  const blocks = [
+    ...POV.map((t, i) => B(`시점: ${POV_NAME[i]}`, [{ t: "toggle", key: "dusk_pov", op: "is", val: String(i) }], "[문체] " + t)),
+    ...LEN.map((t, i) => B(`분량: ${LEN_NAME[i]}`, [{ t: "toggle", key: "dusk_len", op: "is", val: String(i) }], "[분량] " + t))
+  ];
+  if (String(c.memo ?? "").trim()) blocks.push(B("문체 메모", [], "[문체] " + String(c.memo).trim()));
+  if (c.tempo === "1") { const lo = n(c.low) ?? 30, hi = n(c.high) ?? 70; if (!(lo < hi)) throw new Error("템포: 평온 기준이 고조 기준보다 작아야 해요");
+    blocks.push(B("긴장 높으면 빠르게", [{ t: "var", name: "긴장", op: ">=", val: String(hi) }], "[템포] 지금은 긴장이 높다. 문장을 짧게 끊고 행동 위주로 빠르게 쓴다."), B("평온하면 느긋하게", [{ t: "var", name: "긴장", op: "<", val: String(lo) }], "[템포] 지금은 평온하다. 감각 묘사와 대화를 여유 있게 쓴다.")); }
+  blocks[0].packCfg = { ...c };
+  return { blocks, toggles: [{ key: "dusk_style", name: "문체 지시", kind: "check", def: "1", pack: "style" }, { key: "dusk_pov", name: "시점", kind: "select", opts: POV_NAME, def: Number(c.pov) || 0, pack: "style" }, { key: "dusk_len", name: "분량", kind: "select", opts: LEN_NAME, def: Number(c.len) || 0, pack: "style" }] };
 }

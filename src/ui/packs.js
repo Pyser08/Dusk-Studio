@@ -8,8 +8,8 @@ export const PACKS = [
   { id: "choice", name: "선택지 버튼", ready: true, desc: "AI가 대답 끝에 [선택: A / B / C]를 쓰게 하고, 화면에서 버튼으로 바꿔요. 누르면 그 말이 내 메시지로 들어가고, 보내기를 누르면 AI가 이어서 대답해요." },
   { id: "director", name: "연출 감독", ready: true, desc: "AI가 대답 끝에 긴장도 [긴장:0~100]를 적게 하고, 평온이 몇 턴 이어지면 사건을, 고조가 이어지면 쉬어 가기를 지시해요." },
   { id: "style", name: "문체·시점", ready: true, desc: "시점(1·2·3인칭)·분량을 사이드바 토글로 고르게 하고, 긴장도에 따라 템포 지시를 바꿔요. 문체 메모도 넣을 수 있어요." },
-  { id: "inventory", name: "소지품·경제", ready: false, desc: "아이템·개수·가격(상태 태그로 늘고 줄어요)" },
-  { id: "quest", name: "퀘스트·목표", ready: false, desc: "목표→단계→완료, 지금 할 일만 알려 줘요" },
+  { id: "inventory", name: "소지품·경제", ready: true, desc: "물건 목록(이름·시작 개수·가격)을 정하면 AI가 [물약-1] [돈-30] 태그로 개수와 돈을 바꿔요. 0개 아래로는 안 내려가요." },
+  { id: "quest", name: "퀘스트·목표", ready: true, desc: "단계 목록을 정하면 지금 할 일 한 줄만 AI에게 알려 주고, 이루면 AI가 [퀘스트+1]로 다음 단계로 넘겨요. 끝나면 마무리를 한 번 지시해요." },
   { id: "npc", name: "NPC 화면 밖 행동", ready: false, desc: "나오지 않은 인물도 자기 목표대로 움직여요" },
   { id: "lint", name: "출력 검사", ready: false, desc: "사용자 대사 대신 쓰기·금지어·태그 빠짐을 잡아요" }
 ];
@@ -129,4 +129,32 @@ export function buildStylePack(c, { mkId = newId } = {}) {
     blocks.push(B("긴장 높으면 빠르게", [{ t: "var", name: "긴장", op: ">=", val: String(hi) }], "[템포] 지금은 긴장이 높다. 문장을 짧게 끊고 행동 위주로 빠르게 쓴다."), B("평온하면 느긋하게", [{ t: "var", name: "긴장", op: "<", val: String(lo) }], "[템포] 지금은 평온하다. 감각 묘사와 대화를 여유 있게 쓴다.")); }
   blocks[0].packCfg = { ...c };
   return { blocks, toggles: [{ key: "dusk_style", name: "문체 지시", kind: "check", def: "1", pack: "style" }, { key: "dusk_pov", name: "시점", kind: "select", opts: POV_NAME, def: Number(c.pov) || 0, pack: "style" }, { key: "dusk_len", name: "분량", kind: "select", opts: LEN_NAME, def: Number(c.len) || 0, pack: "style" }] };
+}
+
+// ---- 꾸러미 C 소지품·경제 ----
+// 물건마다 변수(이름 = 개수). AI가 [검+1] [물약-1] [돈-50]으로 늘리고 줄인다(0 아래로는 안 감). 돈 태그는 상태 태그 꾸러미에 이미 있으면 다시 안 만든다.
+export const INV_DEFAULT = [{ name: "물약", start: "2", price: "30" }, { name: "열쇠", start: "0", price: "" }];
+export function buildInventoryPack(rows, { money = "돈", hasMoneyTag = false, mkId = newId } = {}) {
+  const list = rows.map((r) => ({ ...r, name: tagName(r.name) })).filter((r) => r.name);
+  if (!list.length) throw new Error("물건을 하나 이상 넣어 주세요");
+  const on = { t: "toggle", key: "dusk_inv", op: "on" }, B = (name, when, todo) => ({ id: mkId(), name, pack: "inventory", on: true, when, if: { mode: "all", list: [on] }, do: todo });
+  const guide = B("소지품 알려 주기", { t: "start" }, [{ t: "prompt", text: `[소지품 규칙] 물건을 얻거나 잃거나 쓰면 대답 맨 끝에 [이름+개수] 또는 [이름-개수]로, 돈이 오가면 [${money}+금액]/[${money}-금액]로 적는다. 가진 것보다 많이 쓰거나 팔 수 없다. 태그는 화면에 보이지 않는다.\n가진 것: ${list.map((r) => `${r.name} {{getvar::${r.name}}}개`).join(" · ")} · ${money} {{getvar::${money}}}${list.some((r) => r.price) ? "\n값: " + list.filter((r) => r.price).map((r) => `${r.name} ${r.price}`).join(" · ") : ""}` }]);
+  guide.packCfg = list;
+  const reads = list.map((r) => B(`[${r.name}] 개수 읽기`, { t: "tag", name: r.name }, [{ t: "set", name: r.name, op: "tag", min: 0 }, { t: "hide" }]));
+  if (!hasMoneyTag) reads.push(B(`[${money}] 읽기`, { t: "tag", name: money }, [{ t: "set", name: money, op: "tag", min: 0 }, { t: "hide" }]));
+  return { blocks: [guide, ...reads], toggles: [{ key: "dusk_inv", name: "소지품", kind: "check", def: "1", pack: "inventory" }], defaults: { ...Object.fromEntries(list.map((r) => [r.name, String(r.start || "0")])), [money]: "0" } };
+}
+
+// ---- 꾸러미 D 퀘스트·목표 ----
+// 단계 목록 → 변수 퀘스트(0부터). 지금 단계의 할 일 한 줄만 알려 주고, 이루면 AI가 [퀘스트+1]. 다 끝나면 완료 알림을 한 번 넣는다.
+export const QUEST_DEFAULT = [{ text: "마을 사람에게 사라진 아이 이야기를 듣는다" }, { text: "숲 입구에서 단서를 찾는다" }, { text: "아이를 데리고 돌아온다" }];
+export function buildQuestPack(rows, { mkId = newId } = {}) {
+  const steps = rows.map((r) => String(r.text ?? "").trim()).filter(Boolean);
+  if (!steps.length) throw new Error("단계를 하나 이상 넣어 주세요");
+  const on = { t: "toggle", key: "dusk_quest", op: "on" }, N = steps.length, B = (name, when, list, todo) => ({ id: mkId(), name, pack: "quest", on: true, when, if: { mode: "all", list: [on, ...list] }, do: todo });
+  const blocks = steps.map((t, i) => B(`${i + 1}단계 알려 주기`, { t: "start" }, [{ t: "var", name: "퀘스트", op: "=", val: String(i) }], [{ t: "prompt", text: `[목표 ${i + 1}/${N}] 지금 할 일: ${t}. 이야기 속에서 이것이 이루어지면 그 대답 맨 끝에 [퀘스트+1]을 적는다(화면엔 안 보인다). 억지로 서두르지 않는다.` }]));
+  blocks[0].packCfg = steps.map((text) => ({ text }));
+  blocks.push(B("완료 알리기", { t: "start" }, [{ t: "var", name: "퀘스트", op: "=", val: String(N) }], [{ t: "prompt", text: "[목표] 모든 단계를 끝냈다. 이번 대답에서 그 결말을 자연스럽게 마무리한다." }, { t: "set", name: "퀘스트", op: "=", val: String(N + 1) }]));
+  blocks.push(B("[퀘스트] 태그 읽기", { t: "tag", name: "퀘스트" }, [], [{ t: "set", name: "퀘스트", op: "tag", min: 0, max: N }, { t: "hide" }]));
+  return { blocks, toggles: [{ key: "dusk_quest", name: "퀘스트", kind: "check", def: "1", pack: "quest" }], defaults: { 퀘스트: "0" } };
 }

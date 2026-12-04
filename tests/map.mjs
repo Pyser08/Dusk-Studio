@@ -236,3 +236,17 @@ test("꾸러미 E 연출 감독 · H 문체: 턴 흐름(JS 엔진)", async () =>
   assert.ok(prompts[3].some((p) => p.includes("[템포] 지금은 긴장이 높다")) && prompts[0].some((p) => p.includes("[템포] 지금은 평온")));
   assert.equal(c.message.at(-2).data !== undefined, true);
 });
+
+test("꾸러미 C 소지품 · D 퀘스트: 턴 흐름(JS 엔진)", async () => {
+  const { buildInventoryPack, INV_DEFAULT, buildQuestPack, QUEST_DEFAULT } = await import("../src/ui/packs.js");
+  const { blockData, onStartJs, onOutputJs } = await import("../vendor/atelier/src/engine/blocks.js");
+  const C = buildInventoryPack(INV_DEFAULT), D = buildQuestPack(QUEST_DEFAULT), d = blockData([...C.blocks, ...D.blocks], [...C.toggles, ...D.toggles]);
+  const c = { message: [], scriptstate: { $물약: "2", $열쇠: "0", $돈: "0", $퀘스트: "0" } }, P = [];
+  const turn = (reply) => { c.message.push({ role: "user", data: "x" }); onStartJs(d, c, { rng: () => 0.5 }); P.push(JSON.parse(c.scriptstate.$da_bp).join("\n")); c.message.push({ role: "char", data: reply }); onOutputJs(d, c, { rng: () => 0.5 }); };
+  turn("물약을 셋 마셨다 [물약-3] [돈+40] [열쇠+1]");
+  assert.deepEqual([c.scriptstate.$물약, c.scriptstate.$돈, c.scriptstate.$열쇠], ["0", "40", "1"], "0 아래로 안 감");
+  assert.match(P[0], /가진 것: 물약 2개 · 열쇠 0개 · 돈 0/); assert.match(P[0], /\[목표 1\/3\] 지금 할 일: 마을 사람/);
+  turn("들었다 [퀘스트+1]"); assert.match(P[1], /가진 것: 물약 0개 · 열쇠 1개 · 돈 40/); turn("[퀘스트+1]"); turn("[퀘스트+5]"); turn("끝");
+  assert.match(P[2], /목표 2\/3/); assert.match(P[3], /목표 3\/3/); assert.match(P[4], /모든 단계를 끝냈다/); turn("x"); assert.ok(!/모든 단계를 끝냈다/.test(P[5]), "완료 알림은 한 번");
+  assert.equal(buildInventoryPack(INV_DEFAULT, { hasMoneyTag: true }).blocks.filter((b) => b.when.name === "돈").length, 0);
+});

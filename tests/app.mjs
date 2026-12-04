@@ -114,6 +114,13 @@ try {
     ok("6단계: 평온 3턴째에 사건 지시", reqs[2].includes("[연출] 평온이 오래") && !reqs[1].includes("[연출] 평온이 오래"), reqs.map((x) => (x.match(/평온 \d+턴째/) ?? [""])[0]).join(" / "));
     ok("6단계: 문체·분량·템포 지시", reqs[0].includes("[문체] 3인칭") && reqs[0].includes("[분량]") && reqs[1].includes("[템포] 지금은 평온"), reqs[0].slice(-600));
     ok("6단계: 긴장 태그는 숨김", await p.locator(".test .msg").last().innerText().then((t) => t.includes("평화") && !t.includes("[긴장")));
+    // 7단계: 꾸러미 C 소지품·경제 · D 퀘스트
+    for (const nm of ["소지품", "퀘스트"]) { await packBtn(nm).click(); await p.locator("dialog").getByRole("button", { name: "넣기", exact: true }).click(); await p.waitForTimeout(300); }
+    ok("7단계: 돈 태그는 상태 태그 꾸러미 것을 씀(중복 없음)", await p.evaluate(() => duskEngine.DBState.db.characters.at(-1).globalLore.find((e) => e.extentions?.da_blocks).extentions.da_blocks.blocks.filter((b) => b.when?.t === "tag" && b.when.name === "돈").length === 1));
+    await p.waitForTimeout(700); answer = "물약을 마셨다. [물약-1] [퀘스트+1] [긴장:20]"; await p.getByLabel("봇에게 말 걸기").fill("물약 마시고 이야기를 듣는다"); await p.getByLabel("봇에게 말 걸기").press("Enter");
+    ok("7단계: 개수·퀘스트 단계 반영", await until(async () => { const v = await vars(); return v.$물약 === "1" && v.$퀘스트 === "1"; }, 15000), await vars());
+    answer = "다음."; const n7 = got.length; await p.getByLabel("봇에게 말 걸기").fill("숲으로"); await p.getByLabel("봇에게 말 걸기").press("Enter"); await until(async () => got.length > n7, 15000); await p.waitForTimeout(500);
+    const r7 = got.slice(n7).map((x) => x.b).join(""); ok("7단계: 다음 요청에 가진 것·지금 할 일", r7.includes("물약 1개") && r7.includes("[목표 2/3]") && !r7.includes("[목표 1/3]"), r7.slice(-500));
     await p.locator(".bpal .ptabs").getByRole("button", { name: "블럭" }).click(); // 팔레트 탭은 저장되므로 되돌려 둔다
     await p.waitForTimeout(500); await shot("blocks-map");
     // 복사·붙여넣기(⌘C/⌘V)

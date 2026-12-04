@@ -14,7 +14,7 @@ import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, get
 import { PACKS } from "./packs.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
-export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]);
+export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]) && !String(trig[0].effect[0].code ?? "").startsWith("-- DUSK-BLOCKS");
 
 // ---- 연쇄 고치기 (순수: 배열을 바로 바꾼다. 화면은 app.js의 change()로 감싼다) ----
 // 연쇄는 Dusk 규칙이 붙은 항목에서만 돈다 → 규칙이 없으면 기본 규칙(키워드로 켜짐, 확률 100%)을 붙이고
@@ -148,13 +148,17 @@ const snap = (v) => Math.round(v / GRID) * GRID;
 // 처음 배치 (순수): 모든 것을 격자 칸 단위로 놓는다. 노드 9×3칸, 상자 머리 2칸, 여백 1칸.
 // 폴더는 한 줄에 노드 2개, 세계 열은 4개, 오른쪽 열(꾸미기·동작·변수)은 1개씩.
 export function autoLayout(M, fold = new Set()) {
-  const C = GRID, NW = 9 * C, NH = 3 * C, HEAD = 2 * C, out = {};
+  const C = GRID, NW = 11 * C, NH = 3 * C, HEAD = 2 * C, out = {};
   const pack = (key, parentKey, items, maxW, minW = NW + 2 * C) => { let x = C, y = HEAD, rowH = 0, right = 0;
     for (const it of items) { if (x > C && x + it.w > maxW - C) { x = C; y += rowH + C; rowH = 0; } out[it.key] = { ...out[it.key], x, y, w: it.w, h: it.h, p: key }; x += it.w + C; rowH = Math.max(rowH, it.h); right = Math.max(right, x); }
     return { key, w: Math.max(minW, right), h: items.length ? y + rowH + C : HEAD + NH }; };
-  const node = (n) => ({ key: keyOfNode(n), w: NW, h: NH });
-  const folder = (f) => { const key = "f:" + f.fid; if (fold.has(f.id)) return { key, w: NW + 2 * C, h: HEAD }; const kids = [...f.subs.map(folder), ...f.kids.map(node)], maxW = Math.max(2 * NW + 3 * C, ...kids.map((k) => k.w + 2 * C)); return pack(key, null, kids, maxW); };
-  const world = pack("L:world", "", [...M.top.map(folder), ...M.free.map(node)], 4 * NW + 5 * C, 4 * NW + 5 * C);
+  // 로어북 노드 높이 어림: 머리·키 + 이어진 것 줄 + 붙은 블럭 줄 (실제와 비슷해야 상자가 계단처럼 밀리지 않는다)
+  const linkN = (n) => M.edges.filter((e) => (e.kind === "chain" && (e.from === n.id || e.to === n.id)) || ((e.kind === "with" || e.kind === "without") && e.to === n.id) || (e.kind === "place" && e.from === n.id)).length;
+  const attN = (n) => { const r = n.rule ?? {}; const k = (r.set ?? []).filter((x) => x.name).length + (r.cond ?? []).filter((c) => c.t === "var" || c.t === "turn" || c.t === "text").length + (r.prob !== undefined && r.prob !== "" && String(r.prob) !== "100" ? 1 : 0); return k ? k + 1.4 : 0; };
+  const node = (n) => ({ key: keyOfNode(n), w: NW, h: n.t === "lore" ? Math.ceil(C * (2.6 + Math.min(5, linkN(n)) * 0.9 + attN(n) * 1.1) / C) * C : NH });
+  // 폴더 안은 개수에 맞춰 열을 늘린다(많으면 최대 5열) → 세로로만 길어지지 않게
+  const folder = (f) => { const key = "f:" + f.fid; if (fold.has(f.id)) return { key, w: NW + 2 * C, h: HEAD }; const kids = [...f.subs.map(folder), ...f.kids.map(node)], cols = Math.max(2, Math.min(5, Math.ceil(Math.sqrt(f.kids.length * 1.6)))), maxW = Math.max(cols * (NW + C) + C, ...kids.map((k) => k.w + 2 * C)); return pack(key, null, kids, maxW); };
+  const world = pack("L:world", "", [...M.top.map(folder), ...M.free.map(node)], 12 * NW, 4 * NW + 5 * C);
   out["L:world"] = { x: 0, y: 0, w: world.w, h: world.h, p: "" };
   let y = 0; const right = (k, items) => { const b = pack("L:" + k, "", items, NW + 2 * C); out["L:" + k] = { x: world.w + 2 * C, y, w: b.w, h: b.h, p: "" }; y += b.h + C; };
   right("regex", M.regex.map(node)); right("act", M.act.map(node)); right("vars", M.vars.map((v) => ({ key: v.id, w: NW, h: NH })));
@@ -166,7 +170,7 @@ const STATE = { active: "이번에 활성화", always: "언제나 활성화", id
 // ctx: { o, k, open(t,i), sel: 노드 id, fold: Set(폴더 id, 접힌 것), view: {x,y,z}, active: Set(로어북 i), why: Map(i→이유), redraw() }
 export function mapEl(ctx) {
   const M = mapModel(ctx.o, ctx.k), fold = ctx.fold, sel = ctx.sel;
-  if (ctx.autoFold && !ctx.fold.size && M.total > 80) for (const f of M.folders.values()) fold.add(f.id);
+  if (ctx.autoFold && !ctx.fold.size && M.total > 250) for (const f of M.folders.values()) fold.add(f.id);
   for (const n of M.nodes) if (ctx.active?.has(n.i) && n.state !== "off") n.state = "active";
   const near = new Set(sel ? M.edges.filter((e) => e.from === sel || e.to === sel).flatMap((e) => [e.from, e.to]) : []);
   const mk = ctx.marks ?? {}, MK = { new: "새로", chg: "수정", del: "삭제" };
@@ -209,7 +213,7 @@ export function mapEl(ctx) {
     affChip(n), gimLine(n),
     n.keys?.length && n.state !== "always" ? h("span", { class: "sub keys" }, n.keys.slice(0, 3).map((x) => h("i", {}, x)), n.keys.length > 3 ? `+${n.keys.length - 3}` : null) : n.state === "always" ? h("span", { class: "sub" }, "언제나 활성화") : n.sub ? h("span", { class: "sub" }, n.sub) : n.tag ? h("span", { class: "sub" }, n.tag) : null);
   // 인물 노드의 ♡ 호감도: 시험 대화의 채팅 변수 값과 직전 변화
-  const affChip = (n) => { if (!n.aff) return null; const V = ctx.vars ?? {}, v = V["$" + n.aff.var], d = Number(V["$" + n.aff.var + "_d"] ?? 0), wiki = V["$" + n.aff.var + "_w"] === "1";
+  const affChip = (n) => { if (!n.aff) return null; const V = ctx.vars ?? {}, v = V["$" + n.aff.var], d = Number(V["$" + n.aff.var + "_d"] ?? 0), wiki = V["$" + n.aff.var + "_w"] === "1"; if (n.t === "lore" && (v === undefined || String(v) === String(n.aff.start)) && !d) return null; // 바뀐 적 없으면 숨김(노드가 덜 붐비게)
     return h("span", { class: "affv", title: `호감도 $${n.aff.var} · ${wiki ? "장기기억 위키 값" : "낱말 감지(내 말에 이름 + 따뜻한 말 +" + n.aff.step + ", 차가운 말 -" + n.aff.step + ")"}` }, "호감도 " + (v ?? n.aff.start), d ? h("b", { class: d > 0 ? "up" : "down" }, (d > 0 ? "+" : "") + d) : null); };
   // 기믹 표시: 판정·피로도·시간대·흐름·시계·업적/엔딩·이어진 장소·단계 공개
   const gimLine = (n) => { const r = n.rule ?? {}, x = n.x?.extentions ?? {}, t = [];

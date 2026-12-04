@@ -1,0 +1,130 @@
+// 블럭 흐름 화면(앱 쪽): 왼쪽 팔레트 · 지도 동작(blk:*) · 오른쪽 패널의 블럭·토글 편집.
+// 데이터는 blockstore(숨은 로어북 항목), 편집 규칙은 blockedit(순수). 고칠 때는 env.change()로 감싸 되돌리기·저장이 같이 된다.
+import { h, B, I, ic, toast, ask, box } from "./lib.js";
+import { PALETTE, GROUP_LABEL, searchPalette, newBlock, attach, newToggle, setAt, getAt, removeAt, moveAt, blockTitle, blockIssues, VAR_OP_TEXT, SET_TEXT } from "./blockedit.js";
+import { blocksOf, setBlocks } from "./blockstore.js";
+import { buildBlockLua } from "../../vendor/atelier/src/engine/blockslua.js";
+import { newId } from "../../vendor/atelier/src/engine/util.js";
+
+const LS = { fold: "dusk.pal.fold", tab: "dusk.pal.tab", recent: "dusk.pal.recent" };
+const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장 못 함 */ } } };
+const C = 22;
+const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x))); // 리스 DB 값은 프록시라 structuredClone이 안 됨
+
+// 블럭 데이터를 고치고 저장 자리에 다시 넣는다
+function edit(env, text, fn) { env.change(text, () => { const d = blocksOf(env.o, env.k), data = { blocks: clone(d.blocks), toggles: clone(d.toggles) }; fn(data); setBlocks(env.o, env.k, data); }); }
+const place = (env, key, at, size) => { const v = at ?? env.center?.() ?? { p: "L:flow", x: C, y: 2 * C }; env.lay[key] = { x: Math.max(C, v.x ?? C), y: Math.max(2 * C, v.y ?? 2 * C), w: size.w, h: size.h, p: "L:flow" }; env.fixed([key]); env.saveLayout(); };
+const BLK = { w: 13 * C, h: 4 * C }, TGL = { w: 9 * C, h: 2 * C };
+const remember = (id) => ls.set(LS.recent, [id, ...ls.get(LS.recent, []).filter((x) => x !== id)].slice(0, 5));
+
+// 팔레트 항목 하나를 쓴다. target: { id } 블럭 위 | { at } 지도 자리 | null(클릭)
+export async function usePalette(env, item, target) {
+  remember(item.id);
+  const d = blocksOf(env.o, env.k), part = item.make({ toggles: d.toggles, tag: null });
+  if (part.toggle) return makeToggle(env, part.toggle.kind, target?.at);
+  const selId = env.sel?.startsWith("b:") ? env.sel.slice(2) : null, onto = target?.id ?? (!target && selId && !part.when ? selId : null);
+  if (onto) {
+    edit(env, "블럭에 붙였어요", (data) => { const b = data.blocks.find((x) => x.id === onto); if (b) attach(b, part); });
+    return env.select("b:" + onto);
+  }
+  const b = newBlock(part.when ? part : { when: { t: "start" }, ...part }, newId);
+  edit(env, "블럭을 만들었어요", (data) => data.blocks.push(b));
+  place(env, "b:" + b.id, target?.at, BLK); env.select("b:" + b.id, true);
+}
+async function makeToggle(env, kind, at) {
+  const name = await ask(kind === "select" ? "토글 이름 (예: 난이도)" : "토글 이름 (예: 상태창 보기)"); if (!name?.trim()) return;
+  let t;
+  edit(env, "토글을 만들었어요", (data) => { t = newToggle(kind, name.trim(), data.toggles); data.toggles.push(t); });
+  place(env, "t:" + t.key, at, TGL); env.select("t:" + t.key, true);
+}
+
+// 지도 동작 blk:*
+export async function blockAct(env, name, a) {
+  if (name === "new") { const b = newBlock(a.part, newId); edit(env, "블럭을 만들었어요", (data) => data.blocks.push(b)); place(env, "b:" + b.id, a.at, BLK); return env.select("b:" + b.id, true); }
+  if (name === "tnew") return makeToggle(env, a.kind, a.at);
+  if (name === "field") return edit(env, "", (data) => { const b = data.blocks.find((x) => x.id === a.id); if (!b) return; if (a.path.join(".") === "when.t") b.when = a.value === "tag" ? { t: "tag", name: "" } : { t: a.value }; else if (a.path.at(-1) === "p" && a.value !== "" && !isNaN(Number(a.value))) setAt(b, a.path, Number(a.value)); else setAt(b, a.path, a.value); });
+  if (name === "on") return edit(env, "", (data) => { const b = data.blocks.find((x) => x.id === a.id); if (b) b.on = b.on === false; });
+  if (name === "dup") { let c; edit(env, "복제했어요", (data) => { const i = data.blocks.findIndex((x) => x.id === a.id); if (i < 0) return; c = { ...clone(data.blocks[i]), id: newId(), name: (data.blocks[i].name || blockTitle(data.blocks[i])) + " 사본" }; data.blocks.splice(i + 1, 0, c); }); if (c) { const v = env.lay["b:" + a.id]; place(env, "b:" + c.id, v ? { x: v.x + C, y: v.y + v.h + C } : null, BLK); } return; }
+  if (name === "remove") { const gone = new Set(a.ids); edit(env, gone.size > 1 ? `블럭 ${gone.size}개를 지웠어요` : "블럭을 지웠어요", (data) => { data.blocks = data.blocks.filter((x) => !gone.has(x.id)); for (const b of data.blocks) b.do = b.do.filter((x) => !(x.t === "call" && gone.has(x.id))); }); return env.select(null); }
+  if (name === "tremove") { edit(env, "토글을 지웠어요", (data) => { data.toggles = data.toggles.filter((t) => t.key !== a.key); }); return env.select(null); }
+  if (name === "lua") { const d = blocksOf(env.o, env.k), code = buildBlockLua(d.blocks, d.toggles) ?? "(켜진 블럭이 없어서 Lua가 없어요)"; return box("블럭 Lua (읽기 전용)", h("pre", { class: "code luav" }, code), [["닫기", null]]); }
+}
+
+// ---- 왼쪽 팔레트 ----
+export function paletteEl(env) {
+  const fold = ls.get(LS.fold, false), d = blocksOf(env.o, env.k);
+  if (fold) return h("aside", { class: "bpal folded" }, I("side", "팔레트 펴기", () => { ls.set(LS.fold, false); env.redraw(); }), ...["when", "if", "do", "toggle"].map((g) => h("i", { class: "pg g-" + g, title: GROUP_LABEL[g] })));
+  const tab = ls.get(LS.tab, "blocks"), q = env.palQ ?? "";
+  const item = (p) => h("button", { class: "pi g-" + p.group, title: `${p.desc}\n예: ${p.ex}`, draggable: false, onpointerdown: (e) => startDrag(env, p, e), onclick: (e) => { if (e.currentTarget.dataset.dragged) return; usePalette(env, p, null); } }, h("i", { class: "pg g-" + p.group }), h("span", { class: "pn" }, p.name), h("small", { class: "pe" }, p.ex));
+  const list = searchPalette(q), groups = ["when", "if", "do", "toggle"].map((g) => [g, list.filter((p) => p.group === g)]).filter(([, l]) => l.length);
+  const recent = ls.get(LS.recent, []).map((id) => PALETTE.find((p) => p.id === id)).filter(Boolean);
+  const search = h("input", { type: "search", class: "bq", placeholder: "찾기 — 체력, 버튼, 확률…", value: q, "aria-label": "블럭 찾기", oninput: (e) => { env.palQ = e.target.value; const pos = e.target.selectionStart; env.redrawPal(); const i = document.querySelector(".bpal .bq"); i?.focus(); i?.setSelectionRange(pos, pos); } });
+  return h("aside", { class: "bpal" },
+    h("div", { class: "ph" }, h("b", {}, "팔레트"), h("span", { class: "grow" }), I("side", "팔레트 접기", () => { ls.set(LS.fold, true); env.redraw(); })),
+    search,
+    h("div", { class: "seg ptabs" }, [["packs", "꾸러미"], ["blocks", "블럭"]].map(([k, t]) => h("button", { class: tab === k ? "on" : "", onclick: () => { ls.set(LS.tab, k); env.redrawPal(); } }, t))),
+    tab === "packs" ? h("div", { class: "plist" }, h("p", { class: "mu small" }, "꾸러미(상태 태그·상태창·선택지 버튼…)는 다음 단계에서 들어와요. 지금은 '블럭' 탭에서 하나씩 만들어요.")) :
+      h("div", { class: "plist" }, groups.length ? groups.map(([g, l]) => h("section", { class: "pgrp" }, h("h4", { class: "g-" + g }, GROUP_LABEL[g]), l.map(item))) : h("p", { class: "mu small" }, "맞는 블럭이 없어요"),
+        h("p", { class: "mu small ptip" }, env.sel?.startsWith("b:") ? "고른 블럭이 있어요 — 만약·하기를 누르면 그 블럭에 붙어요." : "누르면 새 블럭, 끌어서 블럭 위에 놓으면 거기에 붙어요.")),
+    recent.length ? h("div", { class: "precent" }, h("small", { class: "mu" }, "최근 쓴 것"), recent.map(item)) : null,
+    h("small", { class: "mu pfoot" }, `블럭 ${d.blocks.length} · 토글 ${d.toggles.length}`));
+}
+function startDrag(env, p, e) {
+  if (e.button !== 0) return; const btn = e.currentTarget, sx = e.clientX, sy = e.clientY; let ghost = null;
+  delete btn.dataset.dragged;
+  const move = (ev) => { if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; if (!ghost) { ghost = h("div", { class: "pghost g-" + p.group }, p.name); document.body.append(ghost); btn.dataset.dragged = "1"; } ghost.style.left = ev.clientX + 12 + "px"; ghost.style.top = ev.clientY + 8 + "px"; env.map()?.hiliteDrop?.(ev.clientX, ev.clientY); };
+  const up = (ev) => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!ghost) return; ghost.remove(); env.map()?.hiliteDrop?.(-1, -1); const t = env.map()?.dropTarget?.(ev.clientX, ev.clientY); if (t) usePalette(env, p, t); setTimeout(() => delete btn.dataset.dragged, 0); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+}
+
+// ---- 오른쪽 패널 ----
+export function blockTitleOf(env, p) { const d = blocksOf(env.o, env.k); if (p.t === "btoggle") return d.toggles.find((t) => t.key === p.i)?.name ?? "토글"; const b = d.blocks.find((x) => x.id === p.i); return b ? blockTitle(b) : ""; }
+export function blockSheet(env, p) {
+  const d = blocksOf(env.o, env.k);
+  const lab = (t, el, hint) => h("label", { class: "f" }, h("span", {}, t), el, hint ? h("small", { class: "mu" }, hint) : null);
+  const sec = (t, ...k) => h("section", { class: "opt" }, h("h4", {}, t), ...k);
+  const sel = (v, opts, on) => h("select", { onchange: (e) => on(e.target.value) }, opts.map(([k, t]) => h("option", { value: k, selected: String(v ?? "") === String(k) }, t)));
+  const inp = (v, on, ph = "", list) => h("input", { value: v ?? "", placeholder: ph, spellcheck: false, list, onchange: (e) => on(e.target.value) });
+  if (p.t === "btoggle") {
+    const t = d.toggles.find((x) => x.key === p.i); if (!t) return null;
+    const set = (k, v) => edit(env, "", (data) => { const x = data.toggles.find((y) => y.key === t.key); if (x) x[k] = v; });
+    return [lab("이름", inp(t.name, (v) => set("name", v)), "사이드바에 보이는 이름이에요. 바꿔도 값은 그대로 남아요."), lab("종류", sel(t.kind, [["check", "켜기/끄기"], ["select", "고르기"], ["text", "글 입력"]], (v) => set("kind", v))),
+      t.kind === "select" ? lab("항목 (쉼표로)", inp((t.opts ?? []).join(", "), (v) => set("opts", v.split(",").map((x) => x.trim()).filter(Boolean)))) : null,
+      t.kind === "check" ? lab("기본값", sel(t.def, [["0", "꺼짐"], ["1", "켜짐"]], (v) => set("def", v)), "사용자가 아직 안 건드렸을 때의 값이에요.") : t.kind === "select" ? lab("기본값", sel(t.def, (t.opts ?? []).map((o, i) => [String(i), o]), (v) => set("def", Number(v)))) : lab("기본값", inp(t.def, (v) => set("def", v))),
+      h("p", { class: "mu small" }, `키 ${t.key} · 블럭은 토글을 읽기만 해요.`)];
+  }
+  const b = d.blocks.find((x) => x.id === p.i); if (!b) return null;
+  const up = (text, fn) => edit(env, text, (data) => { const x = data.blocks.find((y) => y.id === b.id); if (x) fn(x); });
+  const others = d.blocks.filter((x) => x.id !== b.id), vars = h("datalist", { id: "blk-vars2" }, (env.vars ?? []).map((n) => h("option", { value: n })));
+  const rowBtns = (path, n) => h("span", { class: "rb" }, I("back", "위로", () => up("", (x) => moveAt(x, path, -1)), "rot"), I("back", "아래로", () => up("", (x) => moveAt(x, path, 1)), "rot2"), I("x", "지우기", () => up("", (x) => removeAt(x, path))));
+  const condRow = (c, path) => {
+    const set = (k, v) => up("", (x) => setAt(x, [...path, k], k === "p" && v !== "" && !isNaN(Number(v)) ? Number(v) : v));
+    let f = [];
+    if (c.t === "var") f = [inp(c.name, (v) => set("name", v), "변수", "blk-vars2"), sel(c.op, Object.entries(VAR_OP_TEXT), (v) => set("op", v)), c.op === "있음" || c.op === "없음" ? null : inp(c.val, (v) => set("val", v), "값")];
+    else if (c.t === "prob") f = [inp(c.p, (v) => set("p", v), "50 또는 수식"), h("span", { class: "mu" }, "% 확률")];
+    else if (c.t === "toggle") { const t = d.toggles.find((x) => x.key === c.key); f = [sel(c.key, [["", "토글 고르기"], ...d.toggles.map((x) => [x.key, x.name])], (v) => set("key", v)), sel(c.op, [["on", "켜져 있으면"], ["off", "꺼져 있으면"], ["is", "값이 ~이면"]], (v) => set("op", v)), c.op === "is" ? (t?.kind === "select" ? sel(c.val, t.opts.map((o, i) => [String(i), o]), (v) => set("val", v)) : inp(c.val, (v) => set("val", v), "값")) : null]; }
+    else if (c.t === "group") f = [sel(c.mode, [["any", "하나라도 맞으면(또는)"], ["all", "모두 맞으면(그리고)"]], (v) => set("mode", v)), h("div", { class: "sub-conds" }, (c.list ?? []).map((x, i) => condRow(x, [...path, "list", i])), addCond([...path, "list"]))];
+    return h("div", { class: "brow" }, h("div", { class: "bf" }, ...f.filter(Boolean)), rowBtns(path));
+  };
+  const addCond = (path) => sel("", [["", "+ 조건 추가"], ...PALETTE.filter((x) => x.group === "if").map((x) => [x.id, x.name])], (v) => { const it = PALETTE.find((x) => x.id === v); if (it) up("", (x) => getAt(x, path).push(it.make({ toggles: d.toggles }).if)); });
+  const doRow = (a, path) => {
+    const set = (k, v) => up("", (x) => setAt(x, [...path, k], (k === "min" || k === "max") ? (v === "" ? undefined : Number(v)) : v));
+    let f = [];
+    if (a.t === "set") f = [inp(a.name, (v) => set("name", v), "변수", "blk-vars2"), sel(a.op, Object.entries(SET_TEXT).filter(([k]) => k !== "tag" || b.when.t === "tag"), (v) => set("op", v)), a.op === "tag" ? null : inp(a.val, (v) => set("val", v), a.op === "expr" ? "예) HP + rand(1, 6)" : "값"), h("span", { class: "mu small" }, "범위"), inp(a.min, (v) => set("min", v), "최소"), inp(a.max, (v) => set("max", v), "최대")];
+    else if (a.t === "prompt") f = [h("textarea", { rows: 3, value: a.text ?? "", placeholder: "AI에게 보낼 한 줄 (예: 부상으로 숨이 가쁨)", onchange: (e) => set("text", e.target.value) })];
+    else if (a.t === "hide") f = [h("span", {}, "태그 숨기기"), inp(a.tag, (v) => set("tag", v), b.when.t === "tag" ? `비우면 [${b.when.name || "?"}]` : "태그 이름")];
+    else if (a.t === "call") f = [sel(a.id, [["", "블럭 고르기"], ...others.map((x) => [x.id, blockTitle(x)])], (v) => set("id", v)), h("span", {}, "부르기")];
+    return h("div", { class: "brow k-do" }, h("div", { class: "bf" }, ...f.filter(Boolean)), rowBtns(path));
+  };
+  return [vars,
+    h("div", { class: "row tight" }, h("label", { class: "ck" }, h("input", { type: "checkbox", checked: b.on !== false, onchange: (e) => up("", (x) => { x.on = e.target.checked; }) }), "켜기")),
+    lab("블럭 이름", inp(b.name, (v) => up("", (x) => { x.name = v; }), blockTitle({ ...b, name: "" }))),
+    sec("언제", h("div", { class: "brow k-when" }, h("div", { class: "bf" }, sel(b.when.t, [["start", "턴 시작에 (보낼 때마다·다시 생성 때도)"], ["end", "턴 끝에 (대답이 저장된 뒤)"], ["tag", "출력에 태그가 나오면"]], (v) => up("", (x) => { x.when = v === "tag" ? { t: "tag", name: "" } : { t: v }; })), b.when.t === "tag" ? inp(b.when.name, (v) => up("", (x) => { x.when.name = v.replace(/^\[|\]$/g, "").trim(); }), "태그 이름 (예: HP)") : null)),
+      b.when.t === "tag" ? h("small", { class: "mu" }, `대답에 [${b.when.name || "HP"}+5] [${b.when.name || "HP"}-3] [${b.when.name || "HP"}:값] 같은 태그가 나올 때마다 돌아요. 수식에서 태그값은 '태그값'으로 써요.`) : null),
+    sec("만약", (b.if?.list ?? []).length > 1 ? h("div", { class: "row tight" }, sel(b.if.mode, [["all", "모두 맞으면 (그리고)"], ["any", "하나라도 맞으면 (또는)"]], (v) => up("", (x) => { x.if.mode = v; }))) : null, (b.if?.list ?? []).map((c, i) => condRow(c, ["if", "list", i])), addCond(["if", "list"]), (b.if?.list ?? []).length ? null : h("small", { class: "mu" }, "조건이 없으면 늘 해요.")),
+    sec("하기", (b.do ?? []).map((a, i) => doRow(a, ["do", i])), sel("", [["", "+ 하기 추가"], ...PALETTE.filter((x) => x.group === "do").map((x) => [x.id, x.name])], (v) => { const it = PALETTE.find((x) => x.id === v); if (it) up("", (x) => attach(x, it.make({ toggles: d.toggles }))); })),
+    h("div", { class: "row tight" }, B("Lua 보기", () => blockAct(env, "lua", {}), "flat"), B("복제", () => blockAct(env, "dup", { id: b.id }), "flat", "copy"), B("지우기", () => blockAct(env, "remove", { ids: [b.id] }), "flat bad", "trash"))];
+}
+
+// 지도 위 '고칠 곳 N개'
+export function issuesOf(env, known) { const d = blocksOf(env.o, env.k); return blockIssues(d.blocks, d.toggles, known); }

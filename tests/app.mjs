@@ -8,7 +8,7 @@ const srv = http.createServer((q, r) => { let b = ""; q.on("data", (d) => (b += 
 await new Promise((r) => srv.listen(0, "127.0.0.1", r)); const llm = `http://127.0.0.1:${srv.address().port}/v1/chat/completions`;
 const until = async (f, ms = 20000) => { const end = Date.now() + ms; for (;;) { const v = await f().catch(() => null); if (v) return v; if (Date.now() > end) return null; await new Promise((r) => setTimeout(r, 200)); } };
 const errs = [], con = []; let app, p;
-const boot = async () => { app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd }, timeout: 60000 }); p = await app.firstWindow(); p.setDefaultTimeout(8000); p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => m.type() === "error" && con.push(m.text().slice(0, 400))); return until(() => p.evaluate(() => !!globalThis.__duskReady), 40000); };
+const boot = async () => { app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd }, timeout: 60000 }); p = await app.firstWindow(); p.setDefaultTimeout(8000); p.on("pageerror", (e) => errs.push(e.message + " @ " + (e.stack ?? "").split("\n").slice(1, 4).join(" | "))); p.on("console", (m) => m.type() === "error" && con.push(m.text().slice(0, 400))); return until(() => p.evaluate(() => !!globalThis.__duskReady), 40000); };
 // Electron은 다운로드를 OS 저장창으로 처리한다 → 시험에서는 저장 위치를 미리 정해 준다
 const save = async (click) => { await app.evaluate(({ session }, dir) => { globalThis.__dl = null; session.defaultSession.once("will-download", (_e, it) => { const f = dir + "/dl-" + it.getFilename(); it.setSavePath(f); it.once("done", (_x, st) => (globalThis.__dl = { f, st })); }); }, dd); await click(); const r = await until(() => app.evaluate(() => globalThis.__dl), 15000); if (r?.st !== "completed") throw new Error("저장 안 됨 " + JSON.stringify(r)); return r.f; };
 const btn = (t, where = "#app") => p.locator(where).getByRole("button", { name: t, exact: true }).first();
@@ -61,7 +61,23 @@ try {
     const n1 = got.length; await p.getByLabel("봇에게 말 걸기").fill("또"); await p.getByLabel("봇에게 말 걸기").press("Enter");
     ok("블럭: 둘째 턴", await until(async () => (await vars()).$턴수 === "2", 15000), await vars());
     ok("블럭: 토글 켜면 메모가 요청에 들어감", got.slice(n1).some((x) => x.b.includes(MEMO)), got.slice(n1).map((x) => x.b).join("").slice(-400));
-    await p.evaluate(() => { __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); });
+    // 2단계: 지도의 왼쪽 팔레트로 블럭 만들기·붙이기·칸 고치기·끌어 놓기
+    await p.evaluate(() => { __dusk.S.view = "map"; __dusk.S.open = null; __dusk.draw(); });
+    ok("팔레트가 펴져 있음", await until(() => p.locator(".bpal .pi").count()));
+    const blks = () => p.locator(".nd.blk").count(), n0b = await until(() => blks());
+    await p.locator(".bpal .pi", { hasText: "턴 시작에" }).first().click();
+    ok("누르면 새 블럭", await until(async () => (await blks()) === n0b + 1), await blks());
+    await p.locator(".bpal .pi", { hasText: "확률로" }).first().click(); await p.locator(".bpal .pi", { hasText: "프롬프트에 넣기" }).first().click();
+    ok("고른 블럭에 만약·하기가 붙음", await until(() => p.locator(".nd.blk.sel").innerText().then((t) => t.includes("% 확률로") && t.includes("프롬프트에"))), await p.locator(".nd.blk.sel").innerText().catch(() => "선택 없음"));
+    await p.locator(".nd.blk.sel .fld.f-area").click(); await p.locator(".fpop textarea").fill("비가 온다"); await p.locator(".fpop").getByRole("button", { name: "확인" }).click();
+    ok("칸을 그 자리에서 고침", await until(() => p.locator(".nd.blk.sel").innerText().then((t) => t.includes("비가 온다"))));
+    ok("옆 패널에 블럭 편집", await until(() => p.locator(".sheet.side").innerText().then((t) => t.includes("언제") && t.includes("만약") && t.includes("하기"))));
+    const src = await p.locator(".bpal .pi", { hasText: "출력에 태그가" }).first().boundingBox(), dst = await p.locator(".map").boundingBox();
+    await p.mouse.move(src.x + 20, src.y + 10); await p.mouse.down(); await p.mouse.move(src.x + 80, src.y + 40, { steps: 5 }); await p.mouse.move(dst.x + 30, dst.y + dst.height * 0.45, { steps: 10 }); await p.mouse.up();
+    ok("끌어 놓으면 새 블럭", await until(async () => (await blks()) === n0b + 2), await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return (t?.className ?? "") + " / " + JSON.stringify(document.querySelector(".map")?.dropTarget?.(x, y)); }, [dst.x + 30, dst.y + dst.height * 0.45]));
+    ok("빈 태그 이름은 '고칠 곳'", await until(() => p.locator(".mapbar").innerText().then((t) => /고칠 곳 \d+개/.test(t))), await p.locator(".mapbar").innerText());
+    await p.waitForTimeout(500); await shot("blocks-map");
+    await p.evaluate(() => { __dusk.S.view = "cards"; __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); });
   }
   { const big = await p.evaluate(async () => { const c = duskEngine.createBlankChar(); c.name = "큰 봇"; c.triggerscript = []; c.chats[0].fmIndex = -1; c.globalLore = Array.from({ length: 600 }, (_, i) => ({ key: "키워드" + i, comment: "설정 " + i, content: ("내용 " + i + " ").repeat(120), mode: "normal", insertorder: 100, alwaysActive: false, secondkey: "", selective: false })); duskEngine.DBState.db.characters.push(c); const S = __dusk.S; S.kind = "bot"; S.i = duskEngine.DBState.db.characters.length - 1; S.home = false; S.open = null; S.test = false; const t = performance.now(); __dusk.draw(); document.body.offsetHeight; return performance.now() - t; }); console.log("· 설정 600개 작업판 그리기(ms):", Math.round(big)); ok("큰 봇 작업판 0.8초 안", big < 800, String(big));
     await card("설정 5").click(); const ty = await p.evaluate(async () => { const t = document.querySelector(".sheet textarea"), a = []; for (let i = 0; i < 12; i++) { const s = performance.now(); t.value += "가"; t.dispatchEvent(new Event("input")); document.body.offsetHeight; a.push(performance.now() - s); } return Math.max(...a); }); console.log("· 큰 봇에서 글자 하나(ms, 최대):", ty.toFixed(1)); ok("큰 봇 타자 50ms 안", ty < 50, String(ty)); const sv = await p.evaluate(async () => { const s = performance.now(); await __dusk.write(); return performance.now() - s; }); console.log("· 큰 봇 저장(ms):", Math.round(sv)); await p.evaluate(() => { duskEngine.DBState.db.characters.pop(); __dusk.S.home = true; __dusk.S.open = null; __dusk.draw(); }); }

@@ -51,7 +51,7 @@ test("자유 배치: 처음 배치는 격자 칸, 폴더 옮기기", () => {
   const o = { globalLore: [{ comment: "G", mode: "folder", key: "", extentions: { da_folder: { id: "g" } } }, { comment: "H", mode: "folder", key: "hk" }, { comment: "가", key: "가", content: "", extentions: { da_rid: "a", da_parent: "g" } }, { comment: "나", key: "나", content: "" }], customscript: [], triggerscript: [] };
   const M = mapModel(o, k), L = autoLayout(M);
   for (const v of Object.values(L)) for (const n of [v.x, v.y, v.w, v.h]) assert.equal(n % GRID, 0, JSON.stringify(v));
-  assert.equal(L["n:a"].p, "f:g"); assert.equal(L["f:g"].p, "L:world"); assert.equal(L["n:c:나"].p, "L:world");
+  assert.equal(L["n:a"].p, "f:g"); assert.equal(L["f:g"].p, ""); assert.equal(L["n:c:나"].p, "", "칸 구분 없이 판 기준");
   assert.ok(setParent(o, k, 3, "g")); assert.equal(o.globalLore[3].extentions.da_parent, "g");
   assert.ok(setParent(o, k, 3, "hk")); assert.equal(o.globalLore[3].folder, "hk"); assert.equal(o.globalLore[3].extentions.da_parent, undefined);
   assert.ok(setParent(o, k, 3, null)); assert.equal(o.globalLore[3].folder, "");

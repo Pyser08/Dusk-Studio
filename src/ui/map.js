@@ -176,7 +176,8 @@ export function autoLayout(M, fold = new Set()) {
   out["L:world"] = { x: 0, y: 0, w: world.w, h: world.h, p: "" };
   let y = 0; const right = (k, items) => { const b = pack("L:" + k, "", items, NW + 2 * C); out["L:" + k] = { x: world.w + 2 * C, y, w: b.w, h: b.h, p: "" }; y += b.h + C; };
   right("regex", M.regex.map(node)); right("act", M.act.map(node)); right("vars", M.vars.map((v) => ({ key: v.id, w: NW, h: NH })));
-  // pack이 넣은 p(부모)는 상자 열쇠다. 폴더 자체의 p는 바깥 pack이 채운다.
+  // pack이 넣은 p(부모)는 상자 열쇠다. 칸(L:)은 이제 상자가 아니므로 칸 기준 자리를 판 기준으로 옮긴다
+  for (const [k, v] of Object.entries(out)) if (v.p?.startsWith("L:") && out[v.p]) { const b = out[v.p]; out[k] = { ...v, x: v.x + b.x, y: v.y + b.y, p: "" }; }
   return out;
 }
 const KIND = { person: "인물", setting: "설정", place: "장소", system: "시스템" }, GKIND = { aff: "소속", setting: "설정", system: "시스템" };
@@ -246,7 +247,7 @@ export function mapEl(ctx) {
     h("div", { class: "fh", onclick: (e) => { e.stopPropagation(); if (el.classList.contains("dragging")) return; const k = "f:" + f.fid; if (e.shiftKey || e.metaKey || e.ctrlKey) togglePick(k); else setPick([k]); } }, h("button", { class: "fold", "aria-expanded": String(!shut), "aria-label": shut ? "펼치기" : "접기", onclick: (e) => { e.stopPropagation(); shut ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, ic("back")), h("i", { class: "fdot" }), h("b", {}, f.name), kind ? h("span", { class: "fkind" }, kind) : null, f.x.extentions?.da_folder?.deck ? h("span", { class: "fkind deckb", title: "이벤트 덱" }, `덱 · ${f.x.extentions.da_folder.deck.every}턴마다 ${f.x.extentions.da_folder.deck.n}장`) : null, f.x.extentions?.da_folder?.aff?.pick ? h("span", { class: "fkind pickb" }, `하위 ${f.x.extentions.da_folder.aff.pick.n}개 고름`) : null, h("span", { class: "cnt" + (on ? " lit" : "") }, on ? `${on}/${count(f)}` : String(count(f)))),
     shut ? null : h("div", { class: "fk" }, f.subs.map((x) => box(x, d + 1, hue)), f.kids.map(node))); };
   const LANE_TIP = { world: "로어북 항목(인물·설정·장소·시스템)과 폴더", flow: "블럭 흐름 (Dusk 기능): 언제·만약·하기로 짠 자동 동작. 저장하면 트리거(Lua)로 봇에 들어가요", regex: "정규식 스크립트", act: "트리거 스크립트(사용자 Lua·V1/V2)", vars: "채팅 변수: 누가 읽고 쓰는지" };
-  const lane = (key, title, n, icon, kids, cls = "") => h("section", { class: "lane " + cls, "data-key": "L:" + key, "data-box": "lane" }, h("h3", { title: LANE_TIP[key] ?? "" }, ic(icon), title, n != null ? h("small", {}, String(n)) : null), h("div", { class: "lk" }, kids));
+  const lane = (key, title, n, icon, kids) => h("div", { class: "lane0", "data-lane": key }, kids); // 칸 구분 없음: 모두 판 위에 자유롭게
   const varNode = (v) => h("button", { "data-key": v.id, style: L0[v.id]?.c ? `--nc:${L0[v.id].c}` : null, class: `nd${L0[v.id]?.c ? " hc" : ""}${picked.has(v.id) ? " picked" : ""} var${v.id === sel ? " sel" : ""}${near.has(v.id) ? " near" : ""}`, "data-id": v.id, onclick: (e) => { e.stopPropagation(); ctx.pick({ id: v.id, t: "var" }); } }, h("span", { class: "nm" }, h("span", { class: "kb kb-var" }, "변수"), " " + v.name), h("span", { class: "sub" }, [v.init != null ? `처음 ${v.init || "빈 값"}` : "", `읽음 ${v.r.length} · 씀 ${v.w.length}`].filter(Boolean).join(" · ")));
   // 블럭 노드: 문장처럼 읽히고, 굵은 칸을 누르면 그 자리에서 고친다
   const bctx = { blocks: M.bd.blocks, toggles: M.bd.toggles }, iss = ctx.blockIssues ?? new Map();
@@ -301,7 +302,7 @@ export function mapEl(ctx) {
     h("div", { class: "legend" }, ...["active", "always", "idle", "off"].map((s) => h("span", { class: "s-" + s }, h("i", { class: "dot" }), STATE[s])), h("span", { title: "Dusk 기능: 앞 로어북이 켜지면 뒤 로어북도 (확률로) 켜요" }, h("i", { class: "ln chain" }), "연쇄"), h("span", { title: "Dusk 기능: 다른 로어북이 켜졌을 때만 / 안 켜졌을 때만" }, h("i", { class: "ln cond" }), "조건")),
     h("div", { class: "zoom" }, h("button", { "aria-label": "축소", onclick: (e) => { e.stopPropagation(); zoomBy(1 / 1.2); } }, "−"), h("button", { "aria-label": "원래 크기", onclick: (e) => { e.stopPropagation(); vp.x = vp.y = 0; vp.z = 1; apply(); } }, Math.round(vp.z * 100) + "%"), h("button", { "aria-label": "확대", onclick: (e) => { e.stopPropagation(); zoomBy(1.2); } }, "+"), h("button", { class: "fit", onclick: (e) => { e.stopPropagation(); fit(); } }, "전체 보기")));
   // 화면에 다 들어오게: 판 크기를 재서 배율을 맞춘다(키우지는 않는다)
-  const fit = () => { const r = el.getBoundingClientRect(); let w = 0, hh = 0; for (const x of inner.querySelectorAll(":scope > [data-key], :scope > .lanes > [data-key]")) { w = Math.max(w, x.offsetLeft + x.offsetWidth + (x.parentElement === inner ? 0 : x.parentElement.offsetLeft)); hh = Math.max(hh, x.offsetTop + x.offsetHeight + (x.parentElement === inner ? 0 : x.parentElement.offsetTop)); } w = w || inner.scrollWidth; hh = hh || inner.scrollHeight; vp.z = Math.max(0.25, Math.min(1, (r.width - 20) / w, (r.height - 20) / hh)); vp.x = Math.max(10, (r.width - w * vp.z) / 2); vp.y = 10; apply(); requestAnimationFrame(wire); };
+  const fit = () => { const r = el.getBoundingClientRect(); let w = 0, hh = 0; for (const x of inner.querySelectorAll("[data-key]")) { if (x.parentElement.closest("[data-box]")) continue; w = Math.max(w, x.offsetLeft + x.offsetWidth); hh = Math.max(hh, x.offsetTop + x.offsetHeight); } w = w || inner.scrollWidth; hh = hh || inner.scrollHeight; vp.z = Math.max(0.25, Math.min(1, (r.width - 20) / w, (r.height - 20) / hh)); vp.x = Math.max(10, (r.width - w * vp.z) / 2); vp.y = 10; apply(); requestAnimationFrame(wire); };
   const apply = () => { inner.style.transform = `translate(${vp.x}px,${vp.y}px) scale(${vp.z})`; el.style.backgroundSize = `${GRID * vp.z}px ${GRID * vp.z}px`; el.style.backgroundPosition = `${vp.x}px ${vp.y}px`; const z = el.querySelector(".zoom button:nth-child(2)"); if (z) z.textContent = Math.round(vp.z * 100) + "%"; };
   const zoomBy = (f, cx, cy) => { const r = el.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const z = Math.min(2.5, Math.max(0.25, vp.z * f)); vp.x = cx - ((cx - vp.x) * z) / vp.z; vp.y = cy - ((cy - vp.y) * z) / vp.z; vp.z = z; apply(); };
   // 마우스 휠은 한 칸이 120 단위(wheelDelta)이고 가로 움직임이 없다 → 확대·축소. 트랙패드는 잘게 오고 가로도 온다 → 이동.
@@ -404,6 +405,7 @@ export function mapEl(ctx) {
   function freeLayout() {
     const all = [...inner.querySelectorAll("[data-key]")], auto = autoLayout(M, fold); let changed = false;
     inner.classList.add("free");
+    for (const [k, v] of Object.entries(L)) if (v?.p?.startsWith("L:")) { const b = L[v.p]; if (b) { v.x += b.x; v.y += b.y; } v.p = ""; changed = true; }
     for (const x of all) { const k = x.dataset.key, p = parentKey(x); let v = L[k];
       if (!v || v.p !== p) { // 처음이거나 다른 상자로 옮겨졌으면: 처음 배치 자리, 없으면 그 상자 맨 아래 빈칸
         const a = auto[k]; if (a && a.p === p && !v) v = { ...a };
@@ -432,8 +434,10 @@ export function mapEl(ctx) {
       wire(); };
     const up = (ev) => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); it.classList.remove("moving"); for (const d of inner.querySelectorAll(".dropin")) d.classList.remove("dropin"); setTimeout(() => el.classList.remove("dragging"));
       if (!moved) return; const tgt = rz || group.length ? null : dropAt(ev, it), cur = it.parentElement.closest("[data-box]");
-      if (tgt && tgt !== cur) { // 다른 상자로: 놓은 자리를 새 상자 기준으로 바꾸고, 로어북이면 실제 폴더도 옮긴다
-        const r = it.getBoundingClientRect(), pb = tgt.getBoundingClientRect(); v.x = Math.max(0, snap((r.left - pb.left) / vp.z)); v.y = Math.max(GRID, snap((r.top - pb.top) / vp.z)); v.p = tgt.dataset.key;
+      const lore = k.startsWith("n:") || k.startsWith("f:"), out = lore && !rz && !group.length && !tgt && cur?.dataset.box === "folder";
+      if ((tgt && tgt !== cur) || out) { // 다른 상자로(또는 폴더 밖 판으로): 놓은 자리를 새 기준으로 바꾸고, 로어북이면 실제 폴더도 옮긴다
+        const r = it.getBoundingClientRect(), pb = (tgt ?? inner).getBoundingClientRect(); v.x = Math.max(0, snap((r.left - pb.left) / vp.z)); v.y = Math.max(tgt ? GRID : 0, snap((r.top - pb.top) / vp.z)); v.p = tgt ? tgt.dataset.key : "";
+        if (!tgt) { const fid = null, n = M.nodes.find((x) => keyOfNode(x) === k), f = [...M.folders.values()].find((x) => "f:" + x.fid === k); ctx.moved = [k]; ctx.saveLayout?.(); if (n || f) return ctx.reparent?.(n ? n.i : f.i, fid); }
         const fid = tgt.dataset.key.startsWith("f:") ? tgt.dataset.key.slice(2) : null, n = M.nodes.find((x) => keyOfNode(x) === k), f = [...M.folders.values()].find((x) => "f:" + x.fid === k);
         ctx.moved = [k]; ctx.saveLayout?.(); if (n || f) return ctx.reparent?.(n ? n.i : f.i, fid);
       }
@@ -443,9 +447,9 @@ export function mapEl(ctx) {
   // 놓을 수 있는 상자: 로어북·폴더 → 세계 열이나 폴더(자기 안 빼고), 나머지 → 원래 열
   function dropAt(ev, it) {
     for (const d of inner.querySelectorAll(".dropin")) d.classList.remove("dropin");
-    const k = it.dataset.key; if (k.startsWith("L:")) return null; const lore = k.startsWith("n:") || k.startsWith("f:");
+    const k = it.dataset.key, lore = k.startsWith("n:") || k.startsWith("f:"); if (!lore) return null;
     it.style.pointerEvents = "none"; const under = document.elementFromPoint(ev.clientX, ev.clientY); it.style.pointerEvents = "";
-    let b = under?.closest("[data-box]"); while (b && (b === it || it.contains(b) || (lore ? !(b.dataset.key === "L:world" || b.dataset.box === "folder") : b !== it.parentElement.closest("[data-box]")))) b = b.parentElement?.closest("[data-box]");
+    let b = under?.closest('[data-box="folder"]'); while (b && (b === it || it.contains(b))) b = b.parentElement?.closest('[data-box="folder"]');
     if (b?.classList.contains("shut")) b = null; if (b) b.classList.add("dropin"); return b ?? null;
   }
   // ---- 색 고르기 ----

@@ -311,7 +311,7 @@ function sheetBody(o, p) { const k = K(), q = p.t; if (q.startsWith("sd")) retur
     const rule = h("section", { class: "opt duskrule" }, h("h4", {}, "Dusk 규칙"), h("p", { class: "mu small" }, "켜지는 조건·확률·연쇄·켜질 때 변수. 저장하면 봇 안의 트리거가 계산해서 플러그인 없이 돌아요."), rulePanel(x, o[k.lore], dirty));
     if (!isPerson(x)) return [...head, f("프롬프트", rv, "content", { area: 1, rows: 8 }), ...misc, rule];
     // 인물: 탭 두 개 — 설정(키·배치·Dusk 규칙) / 프롬프트·인물 정보(인물 정보를 바꾸면 프롬프트 끝 자동 글이 바로 바뀜)
-    const tab = S.ltab ?? "info", seg = h("div", { class: "filters ltabs", role: "tablist" }, [["info", "프롬프트·인물 정보"], ["set", "설정·Dusk 규칙"]].map(([v, t]) => h("button", { role: "tab", "aria-selected": String(tab === v), class: tab === v ? "on" : "", onclick: () => { S.ltab = v; drawSheet(); } }, t)));
+    const tab = S.ltab ?? "set", seg = h("div", { class: "filters ltabs", role: "tablist" }, [["set", "설정·Dusk 규칙"], ["info", "프롬프트·인물 정보"]].map(([v, t]) => h("button", { role: "tab", "aria-selected": String(tab === v), class: tab === v ? "on" : "", onclick: () => { S.ltab = v; drawSheet(); } }, t)));
     if (tab === "set") return [seg, ...head, ...misc, rule];
     const live = h("pre", { class: "autoblk", "aria-label": "자동으로 붙는 글" }), paintLive = () => { live.textContent = personBlock(x.comment, x.extentions?.da_person) || "(인물 정보가 비어 있어 붙는 글이 없어요)"; }; paintLive();
     const target = isM() ? { kind: "module", id: o.id } : { kind: "character", id: o.chaId, index: S.i };

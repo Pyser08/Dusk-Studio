@@ -1,0 +1,54 @@
+// 인물 로어북 옆 칸의 '인물 정보' 카드들. 성향 10축은 막대를 끌거나(←→ 키) 직접 움직인다.
+import { h } from "./lib.js";
+import { AXES, AXIS_LABEL, AXIS_ENDS, FIELDS, OUTFIT_PARTS, ensurePerson, stripBlock, withBlock } from "./person.js";
+import { ask } from "./lib.js";
+import { peopleAxisBandDescription } from "./axesdef.js";
+
+export const isPerson = (x) => x?.extentions?.da_kind === "person";
+// 프롬프트 칸에는 사람이 쓴 글만 보이고, 저장할 때 자동 글을 붙인다
+export const promptView = (x, rv) => ({ get content() { return stripBlock(rv.content); }, set content(t) { rv.content = withBlock(t, x.comment, x.extentions?.da_person); } });
+
+export function personPanel(x, rv, dirty) {
+  const p = ensurePerson(x); p.axes ??= {};
+  const sync = () => { rv.content = withBlock(stripBlock(rv.content), x.comment, p); dirty(); };
+  const field = ([k, label, area, hint]) => h("label", { class: "f" }, h("span", {}, label), h(area ? "textarea" : "input", { value: p[k] ?? "", rows: area ? 2 : null, placeholder: hint ?? "", spellcheck: false, "aria-label": label, oninput: (e) => { p[k] = e.target.value; sync(); } }));
+  const card = (title, sub, ...k) => h("section", { class: "rp-card" }, h("header", {}, h("b", {}, title), sub ? h("span", { class: "mu small" }, sub) : null), ...k);
+
+  const gauge = (a) => {
+    const val = () => (Number.isFinite(p.axes[a]) ? p.axes[a] : 50);
+    const fill = h("i"), dot = h("b"), num = h("small", { class: "pg-n" }), band = h("small", { class: "pg-band mu" });
+    const track = h("div", { class: "pg-track", role: "slider", tabIndex: 0, "aria-label": AXIS_LABEL[a], "aria-valuemin": 0, "aria-valuemax": 100 }, h("u"), fill, dot);
+    const paint = () => { const v = val(); fill.style.left = Math.min(v, 50) + "%"; fill.style.width = Math.abs(v - 50) + "%"; dot.style.left = v + "%"; num.textContent = Number.isFinite(p.axes[a]) ? String(v) : "보통"; band.textContent = peopleAxisBandDescription(a, v); track.setAttribute("aria-valuenow", String(v)); track.setAttribute("aria-valuetext", `${v} · ${band.textContent}`); };
+    const set = (v) => { p.axes[a] = Math.max(0, Math.min(100, Math.round(v))); paint(); sync(); };
+    const at = (e) => { const r = track.getBoundingClientRect(); set(((e.clientX - r.left) / r.width) * 100); };
+    track.onpointerdown = (e) => { track.setPointerCapture(e.pointerId); track.focus(); at(e); track.onpointermove = at; };
+    track.onpointerup = track.onpointercancel = () => { track.onpointermove = null; };
+    track.onkeydown = (e) => { const d = { ArrowLeft: -5, ArrowRight: 5, ArrowDown: -1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); set(val() + d); } else if (e.key === "Home") set(0); else if (e.key === "End") set(100); else if (e.key === "Delete" || e.key === "Backspace") { delete p.axes[a]; paint(); sync(); } };
+    paint();
+    return h("div", { class: "pgx" }, h("div", { class: "pg-l" }, h("small", { class: "mu" }, AXIS_ENDS[a][0]), h("span", {}, AXIS_LABEL[a], " ", num), h("small", { class: "mu" }, AXIS_ENDS[a][1])), track, band);
+  };
+
+  // 옷차림: 부위마다 간단히(AI에게) + 삽화용 상세(그림용). 복장 프리셋으로 저장·갈아입기
+  const wrapO = h("div");
+  function outfitCard() {
+    const o = (p.outfit ??= { parts: {}, acc: "" }); o.parts ??= {}; const pre = (p.outfitPresets ??= []);
+    const inp = (obj, k, ph, label) => h("input", { value: obj[k] ?? "", placeholder: ph, spellcheck: false, "aria-label": label, oninput: (e) => { obj[k] = e.target.value; if (!String(obj.s ?? "").trim() && !String(obj.d ?? "").trim() && obj !== o) for (const [pk, v] of Object.entries(o.parts)) if (v === obj) delete o.parts[pk]; sync(); } });
+    const row = ([k, l]) => { const v = o.parts[k] ?? {}; const bind = (e) => { o.parts[k] = v; }; const a = inp(v, "s", "간단히 (예: 흰 블라우스)", l + " 간단히"), d = inp(v, "d", "삽화용 상세 (색·소재·모양·상태)", l + " 상세"); a.addEventListener("input", bind, true); d.addEventListener("input", bind, true); return h("div", { class: "of-row" }, h("small", {}, l), a, d); };
+    const wear = (x) => { p.outfit = JSON.parse(JSON.stringify(x.outfit)); sync(); paintO(); };
+    const body = h("section", { class: "rp-card pg-card" }, h("header", {}, h("b", {}, "복장"), h("span", { class: "mu small" }, "간단히 적은 것만 AI에게 들어가요. 상세는 삽화(그림 만들기)용이에요")),
+      h("div", { class: "of-grid" }, ...OUTFIT_PARTS.map(row), h("div", { class: "of-row" }, h("small", {}, "액세서리"), inp(o, "acc", "예: 은목걸이, 리본 머리끈", "액세서리"))),
+      h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 프리셋"), ...pre.map((x, i) => h("span", { class: "of-pre" }, h("button", { type: "button", title: "이 복장으로 갈아입기", onclick: () => wear(x) }, x.name), h("button", { type: "button", class: "x", "aria-label": x.name + " 프리셋 지우기", onclick: () => { pre.splice(i, 1); sync(); paintO(); } }, "×"))),
+        h("button", { type: "button", class: "b flat", onclick: async () => { const n = (await ask("복장 프리셋 이름 (예: 교복, 잠옷)"))?.trim(); if (!n) return; pre.push({ name: n.slice(0, 20), outfit: JSON.parse(JSON.stringify(p.outfit)) }); sync(); paintO(); } }, "+ 지금 복장 저장")));
+    return body;
+  }
+  const paintO = () => wrapO.replaceChildren(outfitCard());
+
+  return h("div", { class: "rp person" },
+    h("p", { class: "mu small" }, "장기기억 플러그인의 인물 위키 칸이에요. 적은 내용은 프롬프트 끝에 자동으로 붙어 AI에게 들어가요(시험 대화에서 바로 확인돼요). 빈 칸은 넣지 않아요."),
+    card("신상", null, ...FIELDS.id.map(field)),
+    card("기본 성격", null, ...FIELDS.core.map(field)),
+    h("section", { class: "rp-card pg-card" }, h("header", {}, h("b", {}, "성향"), h("span", { class: "mu small" }, "가운데가 보통 · 끝으로 갈수록 뚜렷해요. 끌거나 ←→ 키로 움직여요(지우기 키로 보통). 뚜렷한 성향만 AI에게 들어가요")), h("div", { class: "pg-grid" }, ...AXES.map(gauge))),
+    (paintO(), wrapO),
+    card("표현 방식", null, ...FIELDS.show.map(field)),
+    card("{{user}}와의 관계", null, ...FIELDS.rel.map(field)));
+}

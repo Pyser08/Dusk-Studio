@@ -1,6 +1,6 @@
 // 구독 CLI(Claude Code·Codex)를 모델처럼 쓰기: 이 컴퓨터 안(127.0.0.1)에 OpenAI 호환 주소를 열고,
 // 요청이 오면 CLI를 한 번 실행해(도구 없이) 답을 돌려준다. 앱의 모든 AI 요청(제작·수정·시험 대화·보조 모델)이 이 주소로 갈 수 있다.
-// 모델 칸은 "claude-cli|sonnet" · "codex-cli|" 처럼 "종류|모델"(모델이 비면 CLI 기본값).
+// 모델 칸은 "claude-cli|sonnet|high" · "codex-cli||" 처럼 "종류|모델|노력"(비면 CLI 기본값).
 const http = require("node:http"), { spawn, execFile } = require("node:child_process"), crypto = require("node:crypto");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 
@@ -58,21 +58,21 @@ function flatten(messages) {
   return { sys, prompt };
 }
 
-async function complete(kind, model, messages) {
+async function complete(kind, model, messages, effort = "") {
   const bin = await which(kind);
   if (!bin) throw new Error(kind === "claude-cli" ? "Claude Code를 찾지 못했어요. 설치한 뒤 터미널에서 claude로 한 번 로그인해 주세요." : "Codex를 찾지 못했어요. 설치한 뒤 터미널에서 codex로 한 번 로그인해 주세요.");
   const { sys, prompt } = flatten(messages);
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-cli-"));
   try {
     if (kind === "claude-cli") {
-      const args = ["-p", "--output-format", "json", "--tools", "", "--no-session-persistence", ...(sys ? ["--system-prompt", sys] : []), ...(model ? ["--model", model] : [])];
+      const args = ["-p", "--output-format", "json", "--tools", "", "--no-session-persistence", ...(sys ? ["--system-prompt", sys] : []), ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : [])];
       const r = await run(bin, args, prompt, cwd);
       let j; try { j = JSON.parse(r.out); } catch { throw new Error((r.err || r.out || `Claude Code가 끝났어요 (코드 ${r.code})`).trim().slice(0, 400)); }
       if (j.is_error) throw new Error(/log ?in/i.test(String(j.result)) ? "Claude Code에 로그인돼 있지 않아요. 터미널에서 claude를 실행해 로그인해 주세요." : String(j.result ?? "Claude Code 오류").slice(0, 400));
       return { text: String(j.result ?? ""), usage: j.usage };
     }
     const last = path.join(cwd, "last.txt");
-    const args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--output-last-message", last, ...(model ? ["-m", model] : []), "-"];
+    const args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--output-last-message", last, ...(model ? ["-m", model] : []), ...(effort ? ["-c", `model_reasoning_effort="${{ xhigh: "high", max: "high" }[effort] ?? effort}"`] : []), "-"];
     const r = await run(bin, args, (sys ? `[지시]\n${sys}\n\n` : "") + prompt, cwd);
     const text = fs.existsSync(last) ? fs.readFileSync(last, "utf8") : "";
     if (r.code !== 0 && !text) throw new Error((/log ?in|auth/i.test(r.err) ? "Codex에 로그인돼 있지 않아요. 터미널에서 codex를 실행해 로그인해 주세요.\n" : "") + (r.err || r.out).trim().slice(-400));
@@ -93,10 +93,10 @@ function createCliServer() {
     let b = ""; req.on("data", (d) => (b += d));
     req.on("end", async () => {
       let body; try { body = JSON.parse(b); } catch { return send(res, 400, { error: { message: "JSON이 아니에요" } }); }
-      const [kind, model = ""] = String(body.model ?? "").split("|");
+      const [kind, model = "", effort = ""] = String(body.model ?? "").split("|");
       if (!BIN[kind]) return send(res, 400, { error: { message: "모르는 CLI: " + kind } });
       try {
-        const { text } = await complete(kind, model.trim(), body.messages ?? []);
+        const { text } = await complete(kind, model.trim(), body.messages ?? [], /^(low|medium|high|xhigh|max)$/.test(effort) ? effort : "");
         const id = "dusk-" + crypto.randomUUID(), created = Math.floor(Date.now() / 1000);
         if (body.stream) {
           res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });

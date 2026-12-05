@@ -328,3 +328,6 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .tour-ring{position:fixed;border-radius:12px;box-shadow:0 0 0 2px var(--ac),0 0 0 9999px rgba(10,8,25,.55);transition:all .2s ease}
 .tour-box{position:fixed;pointer-events:auto;background:var(--pane);color:var(--tx);border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:grid;gap:6px}
 .tour-box b{font-size:15px}.tour-box p{margin:0;line-height:1.6}
+/* AI 입력줄: 구독 CLI 모델·노력 */
+.cmp .mdl{display:flex;gap:4px;align-items:center}.cmp .mdl[hidden]{display:none}
+.cmp .mdl select{font-size:12px;padding:3px 6px;border-radius:8px;border:1px solid var(--ln);background:var(--soft);color:var(--tx);width:auto;max-width:none;flex:none}

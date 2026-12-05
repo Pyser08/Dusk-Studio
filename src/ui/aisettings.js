@@ -6,8 +6,8 @@ import { KINDS, kindOf, baseUrlOf } from "../../vendor/atelier/src/engine/provid
 export const USABLE_API = Object.entries(KINDS).filter(([k, v]) => ["openai", "anthropic", "gemini"].includes(v.format) && !["copilot", "vertex"].includes(k));
 // 구독 CLI: 메인 프로세스가 연 이 컴퓨터 안 OpenAI 호환 주소로 보낸다(키 대신 실행마다 바뀌는 토큰)
 export const CLI = {
-  "claude-cli": { label: "Claude Code (구독)", models: ["sonnet", "opus", "haiku"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
-  "codex-cli": { label: "Codex (구독)", models: ["gpt-5-codex", "gpt-5"], hint: "ChatGPT 구독으로 써요. 터미널에서 codex를 실행해 한 번 로그인해 두세요." },
+  "claude-cli": { label: "Claude Code (구독)", models: ["sonnet", "opus", "haiku"], efforts: ["low", "medium", "high", "xhigh", "max"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
+  "codex-cli": { label: "Codex (구독)", models: ["gpt-5-codex", "gpt-5"], efforts: ["low", "medium", "high"], hint: "ChatGPT 구독으로 써요. 터미널에서 codex를 실행해 한 번 로그인해 두세요." },
 };
 export const isCli = (c) => !!CLI[c?.kind];
 let cliRt = { url: null, token: "" };
@@ -40,7 +40,7 @@ export function requestUrl(c) {
 export function dbFields(a, which, F) {
   const s = which === "sub" && connOf(a, a.sub.conn) && (a.sub.model || isCli(connOf(a, a.sub.conn))) ? a.sub : a.main, c = connOf(a, s.conn);
   if (!c) return null;
-  if (isCli(c)) return { aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: `${c.kind}|${s.model ?? ""}`, proxyKey: cliRt.token, autofillRequestUrl: true, usePlainFetch: false, customAPIFormat: F.OpenAICompatible };
+  if (isCli(c)) return { aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: `${c.kind}|${s.model ?? ""}|${s.effort ?? ""}`, proxyKey: cliRt.token, autofillRequestUrl: true, usePlainFetch: false, customAPIFormat: F.OpenAICompatible };
   return { aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: s.model ?? "", proxyKey: c.key ?? "", autofillRequestUrl: true, usePlainFetch: false,
     customAPIFormat: { openai: F.OpenAICompatible, anthropic: F.Anthropic, gemini: F.GoogleCloud }[c.format] ?? F.OpenAICompatible };
 }

@@ -21,10 +21,12 @@ try {
   ok("홈에 연결 표시", (await p.locator(".aistat").innerText()).includes("sonnet"), await p.locator(".aistat").innerText());
   await p.evaluate(() => { const c = duskEngine.createBlankChar(); c.name = "CLI 봇"; c.firstMessage = "안녕"; c.chats[0].fmIndex = -1; c.globalLore = [{ key: "성당", comment: "성당", content: "성당 원본", mode: "normal", insertorder: 100, alwaysActive: false, secondkey: "", selective: false }]; duskEngine.DBState.db.characters.push(c); __dusk.S.view = "cards"; __dusk.draw(); });
   await p.locator(".tile").filter({ hasText: "CLI 봇" }).click(); await p.locator(".cd").filter({ hasText: "성당" }).first().click();
+  ok("입력줄에 모델·노력 고르기", await p.locator(".cmp .mdl select").count() === 2 && (await p.locator(".cmp select[aria-label=모델]").inputValue()) === "sonnet");
+  await p.locator(".cmp select[aria-label=노력]").selectOption("high"); await p.locator(".cmp select[aria-label=모델]").selectOption("opus"); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "cli-bar.png") });
   await p.getByLabel("AI에게 시키기").fill("성당 고쳐 줘"); await p.getByLabel("AI에게 시키기").press("Enter");
   ok("AI 수정안: CLI의 말 + 변경점", await until(async () => (await p.locator(".talk .tb").innerText()).includes("CLI가 성당을 고쳤어요") && (await p.locator(".talk .dl.add").count()) > 0, 30000), await p.locator(".talk").innerText().catch(() => ""));
   const c1 = calls().find((c) => c.input.includes("성당 고쳐 줘") || (c.args.join(" ").includes("성당 고쳐 줘")));
-  ok("CLI 실행 인자: -p·도구 끔·모델·시스템 프롬프트", c1 && c1.args.includes("-p") && c1.args[c1.args.indexOf("--tools") + 1] === "" && c1.args[c1.args.indexOf("--model") + 1] === "sonnet" && c1.args.includes("--system-prompt"), JSON.stringify(c1?.args?.filter((a) => a.length < 40)));
+  ok("CLI 실행 인자: -p·도구 끔·모델·시스템 프롬프트", c1 && c1.args.includes("-p") && c1.args[c1.args.indexOf("--tools") + 1] === "" && c1.args[c1.args.indexOf("--model") + 1] === "opus" && c1.args[c1.args.indexOf("--effort") + 1] === "high" && c1.args.includes("--system-prompt"), JSON.stringify(c1?.args?.filter((a) => a.length < 40)));
   await p.locator(".talk").getByRole("button", { name: "적용", exact: true }).click();
   ok("적용", await until(() => p.evaluate(() => duskEngine.DBState.db.characters.at(-1).globalLore[0].content === "고친 성당 CLI")));
   await p.keyboard.press("Escape"); if (!(await p.locator(".test").isVisible())) await p.locator("#app").getByRole("button", { name: "시험", exact: true }).first().click();

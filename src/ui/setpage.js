@@ -1,10 +1,10 @@
-// 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 외부 에이전트 / 시험할 때의 나
+// 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 시험할 때의 나
 import { h, B, I, toast, fail, sure, menu } from "./lib.js";
-import { USABLE, newConn, connOf, listModels } from "./aisettings.js";
+import { USABLE, newConn, connOf, listModels, CLI, isCli } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
-const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["refs", "참고 자료"], ["mcp", "외부 에이전트"], ["me", "시험할 때의 나"]];
+const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["refs", "참고 자료"], ["me", "시험할 때의 나"]];
 const LS_OFF = "dusk.fragOff", LS_REFS = "dusk.userRefs";
 const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "") ?? d; } catch { return d; } };
 
@@ -33,7 +33,17 @@ export function openSettings(env, tab = "conn") {
   };
 
   // ── AI 연결: 공급자마다 하나. 키는 운영체제 보안 저장소에 ──
+  // 구독 CLI 연결: 키 없음. 설치·버전을 보여 주고 한 번 시험해 볼 수 있다
+  const cliCard = (c) => {
+    const info = CLI[c.kind], st0 = h("small", { class: "mu" }, "확인 중…"), out = h("small", { class: "mu" });
+    globalThis.duskCli?.state().then((r) => { const x = r[c.kind === "claude-cli" ? "claude" : "codex"]; st0.textContent = x?.found ? `찾음 · ${x.version || x.path}` : "이 컴퓨터에서 찾지 못했어요 — 설치한 뒤 앱을 다시 켜 주세요."; st0.classList.toggle("bad", !x?.found); }).catch((e) => { st0.textContent = String(e.message ?? e); });
+    return card(null,
+      h("div", { class: "sp-ct" }, h("b", {}, c.name), h("small", { class: "mu" }, "구독 · 키 없음"), h("span", { class: "grow" }), I("trash", "연결 지우기", async () => { if (!(await sure(`‘${c.name}’ 연결을 지울까요?`))) return; a.conns = a.conns.filter((x) => x !== c); for (const w of ["main", "sub"]) if (a[w].conn === c.id) a[w] = { conn: "", model: "" }; save(); paint(); })),
+      h("p", { class: "mu small" }, info.hint + " 요청마다 CLI를 실행하므로 API보다 첫 답이 몇 초 느려요."), st0,
+      h("div", { class: "row tight" }, B("연결 시험", async () => { out.textContent = "시험 중… (처음엔 10초쯤 걸려요)"; try { const t = await globalThis.duskCli.test(c.kind, a.main.conn === c.id ? a.main.model : ""); out.textContent = "답: " + String(t).trim().slice(0, 80); } catch (e) { out.textContent = ""; fail(e); } }, "flat", "check"), out));
+  };
   const connCard = (c) => {
+    if (isCli(c)) return cliCard(c);
     const k = kindOf(c.kind), models = st.models[c.id] ?? [], out = h("small", { class: "mu" }, models.length ? `모델 ${models.length}개 불러옴` : "");
     return card(null,
       h("div", { class: "sp-ct" }, h("b", {}, c.name), h("small", { class: "mu" }, `${k.label} · ${c.format}`), h("span", { class: "grow" }), I("trash", "연결 지우기", async () => { if (!(await sure(`‘${c.name}’ 연결을 지울까요? 저장한 키도 지워져요.`))) return; a.conns = a.conns.filter((x) => x !== c); for (const w of ["main", "sub"]) if (a[w].conn === c.id) a[w] = { conn: "", model: "" }; save(); paint(); })),
@@ -43,14 +53,14 @@ export function openSettings(env, tab = "conn") {
       h("div", { class: "row tight" }, B(models.length ? "모델 다시 불러오기" : "모델 불러오기", async () => { out.textContent = "불러오는 중…"; try { st.models[c.id] = await listModels(c); save(); paint(); } catch (e) { out.textContent = ""; fail(e); } }, "flat", "undo"), out));
   };
   const PANES = {
-    conn: () => [h("p", { class: "mu" }, "쓰는 공급자를 추가하고 키를 넣어요. 키는 운영체제 보안 저장소로 암호화해 이 컴퓨터에만 둬요. 모델은 ‘메인·보조 모델’에서 골라요."),
+    conn: () => [h("p", { class: "mu" }, "Claude·ChatGPT 구독이 있으면 Claude Code·Codex 연결로 키 없이 쓸 수 있어요. API를 쓰려면 공급자를 추가하고 키를 넣어요. 키는 운영체제 보안 저장소로 암호화해 이 컴퓨터에만 둬요. 모델은 ‘메인·보조 모델’에서 골라요."),
       ...a.conns.map(connCard),
       h("div", { class: "row tight" }, h("button", { class: "b pri", type: "button", onclick: (e) => menu(e.currentTarget, USABLE.map(([k, v]) => ({ t: v.label, on: () => { const c = newConn(k); a.conns.push(c); if (!a.main.conn) a.main.conn = c.id; save(); paint(); } }))) }, "+ 연결 추가"))],
     model: () => {
       const pickRow = (w, title, sub) => {
-        const s = a[w], c = connOf(a, s.conn), models = st.models[s.conn] ?? [];
+        const s = a[w], c = connOf(a, s.conn), models = st.models[s.conn] ?? (isCli(c) ? CLI[c.kind].models : []);
         const sel = h("select", { "aria-label": title + " 연결", onchange: (e) => { s.conn = e.target.value; save(); paint(); } }, h("option", { value: "" }, w === "sub" ? "메인과 같게" : "연결 고르기"), a.conns.map((x) => h("option", { value: x.id, selected: x.id === s.conn }, x.name)));
-        const m = inp(s, "model", { ph: w === "sub" ? "비우면 메인 모델" : "예: gemini-2.5-flash", label: title + " 모델" });
+        const m = inp(s, "model", { ph: isCli(c) ? "비우면 CLI 기본 모델" : w === "sub" ? "비우면 메인 모델" : "예: gemini-2.5-flash", label: title + " 모델" });
         const chips = h("div", { class: "sp-chips" }), q = h("input", { type: "search", placeholder: "모델 찾기 (예: flash, claude)", "aria-label": title + " 모델 찾기" });
         const draw = () => { const ws = q.value.toLowerCase().split(/\s+/).filter(Boolean), list = models.filter((x) => ws.every((y) => x.toLowerCase().includes(y))).slice(0, 120); chips.replaceChildren(...list.map((x) => h("button", { type: "button", class: x === s.model ? "on" : "", onclick: () => { s.model = x; save(); paint(); } }, x))); };
         q.oninput = draw; draw();
@@ -73,7 +83,6 @@ export function openSettings(env, tab = "conn") {
           h("div", { class: "row tight" }, B("참고 자료 추가", () => { mine.push({ id: "user." + Math.random().toString(36).slice(2, 8), title: "", keys: "", text: "" }); saveMine(); paint(); }, "flat", "plus"))),
         card("기본 참고 자료 " + list.length + "개", ...list.map(row))];
     },
-    mcp: () => [card("외부 에이전트 연결 (MCP)", env.mcpBox())],
     me: () => { const people = h("div"); const pp = () => people.replaceChildren(...(env.db().personas ??= []).map((p, i) => h("details", { class: "opt", open: i === env.db().selectedPersona }, h("summary", {}, p.name + (i === env.db().selectedPersona ? " · 사용 중" : "")), env.ck("이 페르소나로 시험", env.two(() => env.db().selectedPersona === i, (x) => { if (x) env.db().selectedPersona = i; env.per(); }), "v", () => { pp(); env.drawTest(); }), env.f("이름", p, "name", { then: env.per }), env.f("설명", p, "personaPrompt", { area: 1, then: env.per }))));
       pp(); return [card("시험할 때의 나", people, B("페르소나 추가", () => { env.db().personas.push({ name: "새 페르소나", icon: "", personaPrompt: "", id: globalThis.crypto.randomUUID() }); env.dirty(); pp(); }, "flat", "plus"))]; }
   };

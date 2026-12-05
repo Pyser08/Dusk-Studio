@@ -10,7 +10,7 @@ function createMcpServer({ call, tools, info, log = () => {} }) {
   const ok = (id, result) => ({ jsonrpc: "2.0", id, result }), err = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
   async function handle(msg, sid) {
     const { id, method, params } = msg ?? {};
-    if (method === "initialize") { const s = crypto.randomUUID(); sessions.set(s, { client: params?.clientInfo?.name ?? "외부 에이전트" }); return { body: ok(id, { protocolVersion: params?.protocolVersion || PROTOCOL, capabilities: { tools: {} }, serverInfo: info, instructions: "Dusk Atelier 데스크톱 앱의 봇·모듈을 읽고, 수정안을 낸다. 수정은 propose_changes로만 하고, 사용자가 앱에서 적용한다. 먼저 list_works → get_work로 구조를 본 뒤 read_items로 필요한 본문만 읽어라." }), session: s }; }
+    if (method === "initialize") { const s = crypto.randomUUID(); sessions.set(s, { client: params?.clientInfo?.name ?? "외부 에이전트" }); return { body: ok(id, { protocolVersion: params?.protocolVersion || PROTOCOL, capabilities: { tools: {} }, serverInfo: info, instructions: "Dusk Studio 데스크톱 앱의 봇·모듈을 읽고, 수정안을 낸다. 수정은 propose_changes로만 하고, 사용자가 앱에서 적용한다. 먼저 list_works → get_work로 구조를 본 뒤 read_items로 필요한 본문만 읽어라." }), session: s }; }
     if (id === undefined) return { body: null }; // 알림
     if (method === "ping") return { body: ok(id, {}) };
     if (method === "tools/list") return { body: ok(id, { tools }) };

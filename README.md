@@ -19,6 +19,10 @@
 
 설치판 만들기: `npm run dist:mac` / `dist:win` / `dist:linux` (맥에서 셋 다 만들 수 있어요, 결과는 `dist/`). 태그를 올리면 GitHub Actions가 운영체제마다 만들고 켜서 확인한 뒤 릴리스 초안에 붙여요(`.github/workflows/release.yml`).
 
+## 구독으로 쓰기 (Claude Code·Codex)
+
+Claude·ChatGPT 구독이 있으면 API 키 없이 쓸 수 있어요. Claude Code나 Codex를 설치하고 터미널에서 한 번 로그인한 뒤, **설정 → AI 연결 → + 연결 추가 → Claude Code (구독)/Codex (구독)**을 고르세요. 봇 만들기·수정·시험 대화·보조 모델이 모두 그 CLI를 거쳐요(요청마다 CLI를 실행해 첫 답이 몇 초 느려요).
+
 ## 실행 (Node 22.12 이상)
     npm i && node node_modules/electron/install.js
     npm run build && npm start

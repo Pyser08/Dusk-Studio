@@ -1,5 +1,5 @@
 import { E, makeApi, loadSecrets, saveSecrets, secrets, openStudio } from "./host.js";
-import { ready, label, dbFields } from "./aisettings.js";
+import { ready, label, dbFields, setCliRuntime } from "./aisettings.js";
 import { partMessages, readPart } from "./partedit.js";
 import { isPerson, promptView, personPanel } from "./personpanel.js";
 import { personBlock, withBlock, stripBlock } from "./person.js";
@@ -99,18 +99,8 @@ function home() {
 const tileMenu = (a, o, kind, i) => menu(a, [{ t: "열기", icon: "edit", on: () => enter(kind, i) }, { t: "복제", icon: "copy", on: () => { const c = snap(o); c.name += " 사본"; if (kind === "bot") { c.chaId = E().v4(); c.chats = [{ id: E().v4(), message: [], note: "", name: "시험 1", localLore: [], fmIndex: -1 }]; c.chatPage = 0; } else if (kind === "plugin") c.name += "_copy"; else c.id = E().v4(); arrFor(kind).push(c); E().checkCharOrder(); dirty(); draw(); } }, "-", { t: "삭제", icon: "trash", bad: true, on: () => remove(kind, i) }]);
 async function remove(kind, i) { const a = arrFor(kind); if (!(await sure(`‘${a[i].name}’을(를) 삭제할까요? 되돌릴 수 없어요.`))) return; a.splice(i, 1); if (kind === "bot") E().checkCharOrder(); S.home = true; S.open = null; S.i = 0; dirty(); draw(); }
 function settings(tab) { return openSettings(setEnv(), typeof tab === "string" ? tab : undefined); }
-const setEnv = () => ({ secrets, saveSecrets, applyApi, db, dirty, per, f, ck, two, B, I, h, toast, fail, sure, mcpBox, drawTest, draw });
+const setEnv = () => ({ secrets, saveSecrets, applyApi, db, dirty, per, f, ck, two, B, I, h, toast, fail, sure, drawTest, draw });
 // Claude Code·Claude 앱·Codex가 이 앱을 도구로 쓰게: 켜면 127.0.0.1에서만 받고, 토큰이 맞아야 한다
-function mcpBox() { const w = h("div", { class: "mcpbox" }); const copy = (t) => navigator.clipboard.writeText(t).then(() => toast("복사했어요"));
-  const snip = (title, text) => h("details", { class: "opt" }, h("summary", {}, title), h("div", { class: "snip" }, h("pre", {}, text), B("복사", () => copy(text), "flat", "copy")));
-  const paint = async () => { const st = await duskMcp.state(), on = st.on;
-    w.replaceChildren(h("label", { class: "ck" }, h("input", { type: "checkbox", checked: on, onchange: async (e) => { await duskMcp.set(e.target.checked); paint(); } }), on ? `켜짐 · ${st.url}` : "꺼짐 — 켜면 API 키 없이 Claude Code·Claude 앱·Codex에서 이 앱을 쓸 수 있어요"),
-      on ? [h("p", { class: "mu small" }, "외부 에이전트는 읽기와 수정안 내기만 할 수 있고, 적용은 여기서 직접 눌러요. 토큰은 이 컴퓨터의 다른 프로그램이 함부로 붙지 못하게 하는 열쇠예요."),
-        snip("Claude Code", `claude mcp add --transport http dusk ${st.url} --header "Authorization: Bearer ${st.token}"`),
-        snip("Claude 데스크톱 앱 (claude_desktop_config.json)", JSON.stringify({ mcpServers: { dusk: { command: st.exec, args: [st.bridge], env: { ELECTRON_RUN_AS_NODE: "1", DUSK_MCP_URL: st.url, DUSK_MCP_TOKEN: st.token } } } }, null, 2)),
-        snip("Codex (~/.codex/config.toml)", `[mcp_servers.dusk]\ncommand = ${JSON.stringify(st.exec)}\nargs = [${JSON.stringify(st.bridge)}]\nenv = { ELECTRON_RUN_AS_NODE = "1", DUSK_MCP_URL = ${JSON.stringify(st.url)}, DUSK_MCP_TOKEN = ${JSON.stringify(st.token)} }`),
-        B("토큰 새로 만들기", async () => { if (await sure("토큰을 바꾸면 지금 연결해 둔 에이전트 설정도 새로 붙여 넣어야 해요. 바꿀까요?")) { await duskMcp.set(true, true); paint(); } }, "flat")] : null); };
-  if (globalThis.duskMcp) paint(); else w.textContent = "이 환경에서는 쓸 수 없어요."; return w; }
 // ---- 작업판 ----
 const K = () => F(S.kind), WHEN = [["editdisplay", "디스플레이 수정"], ["editoutput", "출력문 수정"], ["editinput", "입력문 수정"], ["editprocess", "리퀘스트 데이터 수정"], ["edittrans", "번역문 수정"], ["disabled", "비활성화됨"]];
 const open = (t, i = 0) => { S.open = { t, i }; drawSheet(); aiHint(); if (S.view === "sd") drawBoard(); };
@@ -375,7 +365,6 @@ async function mcpTool(name, a, client) {
     agentNote(client, "미리보기: " + clip(t, 30)); return { as_user_input: await step(["editinput", "editprocess"], t), as_model_output: await step(["editoutput", "editdisplay"], t), html: await E().ParseMarkdown(E().risuChatParser(t, { chara: c, chatID: -1, rmVar: true }), c, "normal", -1, { chatRole: "char" }) }; }
   throw new Error("모르는 도구: " + name);
 }
-globalThis.duskMcp?.onCall(async ({ id, name, args, client }) => { try { duskMcp.reply(id, await mcpTool(name, args ?? {}, client || "외부 에이전트")); } catch (e) { duskMcp.reply(id, null, String(e?.message ?? e)); } });
 // ---- 작업 중계 + 수정안 검토 ----
 // AI가 쓰는 동안: 받은 글에서 지금 쓰는 칸과 항목 이름을 읽어 대화 창에 보여 주고, 지도 노드를 깜빡인다.
 globalThis.__duskLive = (text, done) => { S.live = { text, done, kind: S.explaining ? "explain" : "build" }; if (S.liveT) return; S.liveT = setTimeout(() => { S.liveT = null; drawLive(); }, 90); };
@@ -456,7 +445,7 @@ function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e
   addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); }); addEventListener("drop", (e) => { const l = [...(e.dataTransfer?.files ?? [])]; if (!l.length) return; e.preventDefault(); if (document.body.classList.contains("sd")) return; const art = !S.home && l.every((x) => /\.(png|jpe?g|webp|gif|avif|mp3|mp4|webm)$/i.test(x.name)); (art ? addArt(isM() ? "assets" : "additionalAssets", l) : importFile(l[0])).catch(fail); }); }
 (async () => {
   globalThis.__duskStorage = { get: (k) => duskHost.get(k), set: (k, v) => duskHost.set(k, new Uint8Array(v)), del: (k) => duskHost.del(k), keys: (p) => duskHost.keys(p) };
-  await loadSecrets(); applyRefs(); await import(/* @vite-ignore */ new URL("/engine/engine.js", location.href).href);
+  await loadSecrets(); applyRefs(); try { setCliRuntime(await globalThis.duskCli?.runtime()); } catch (e) { console.warn("CLI", e); } await import(/* @vite-ignore */ new URL("/engine/engine.js", location.href).href);
   const raw = await duskHost.get("db.json"); const fresh = !raw; E().setDatabase(raw ? JSON.parse(new TextDecoder().decode(raw)) : { characters: [] }); db().modules ??= []; if (fresh || !db().personas?.length) { db().personas = [{ name: "나", icon: "", personaPrompt: "", id: E().v4() }]; db().selectedPersona = 0; } db().characterOrder ??= []; E().checkCharOrder(); per(); applyApi();
   const f0 = globalThis.fetch.bind(globalThis), note = (b) => { try { const j = JSON.parse(typeof b === "string" ? b : new TextDecoder().decode(b)), m = j.messages ?? j.contents; if (!m) return; S.sent.unshift({ at: new Date().toLocaleTimeString("ko-KR"), n: m.length, text: (j.system ? "── system(본문 밖)\n" + (typeof j.system === "string" ? j.system : JSON.stringify(j.system, null, 1)) + "\n\n" : "") + m.map((x) => `── ${x.role}\n` + (typeof x.content === "string" ? x.content : JSON.stringify(x.content ?? x.parts, null, 1))).join("\n\n") }); S.sent.length = Math.min(S.sent.length, 10); if (S.pane === "req") drawTest(); } catch { /* 모델 요청이 아님 */ } };
   globalThis.fetch = async (u, o = {}) => { const url = typeof u === "string" ? u : u instanceof URL ? u.href : null; if (url === "/proxy2") { if (o.body) note(o.body); return f0(u, o); }

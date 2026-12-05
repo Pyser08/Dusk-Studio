@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node build-engine.mjs && node build.mjs",
     "start": "electron .",
-    "test": "node --test tests/insight.mjs tests/map.mjs tests/blocks.vendor.mjs tests/fragments.mjs && node tests/engine.mjs && node tests/app.mjs && node tests/tour.mjs",
+    "test": "node --test tests/insight.mjs tests/map.mjs tests/blocks.vendor.mjs tests/fragments.mjs && node tests/engine.mjs && node tests/app.mjs && node tests/tour.mjs && node tests/cli.mjs",
     "dist": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\" && npm run build && electron-builder",
     "dist:mac": "npm run dist -- --mac",
     "dist:win": "npm run dist -- --win",
@@ -34,14 +34,11 @@
     "files": [
       "src/main.cjs",
       "src/preload.cjs",
-      "src/mcp/**",
+      "src/cli.cjs",
       "out/**",
       "package.json",
       "LICENSE",
       "NOTICE.md"
-    ],
-    "asarUnpack": [
-      "src/mcp/**"
     ],
     "mac": {
       "target": [

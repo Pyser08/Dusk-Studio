@@ -3,7 +3,15 @@
 import { KINDS, kindOf, baseUrlOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 
 // 이 앱(RisuBard 요청기)이 보낼 수 있는 형식만
-export const USABLE = Object.entries(KINDS).filter(([k, v]) => ["openai", "anthropic", "gemini"].includes(v.format) && !["copilot", "vertex"].includes(k));
+export const USABLE_API = Object.entries(KINDS).filter(([k, v]) => ["openai", "anthropic", "gemini"].includes(v.format) && !["copilot", "vertex"].includes(k));
+// 구독 CLI: 메인 프로세스가 연 이 컴퓨터 안 OpenAI 호환 주소로 보낸다(키 대신 실행마다 바뀌는 토큰)
+export const CLI = {
+  "claude-cli": { label: "Claude Code (구독)", models: ["sonnet", "opus", "haiku"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
+  "codex-cli": { label: "Codex (구독)", models: ["gpt-5-codex", "gpt-5"], hint: "ChatGPT 구독으로 써요. 터미널에서 codex를 실행해 한 번 로그인해 두세요." },
+};
+export const isCli = (c) => !!CLI[c?.kind];
+let cliRt = { url: null, token: "" };
+export const setCliRuntime = (r) => { cliRt = { url: r?.url ?? null, token: r?.token ?? "" }; };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 // 예전 설정({format,url,model,key})을 새 모양으로
@@ -15,26 +23,30 @@ export function normalizeAi(a = {}) {
   a.conns ??= []; a.main ??= { conn: "", model: "" }; a.sub ??= { conn: "", model: "" }; a.models ??= {};
   return a;
 }
-export const newConn = (kind) => { const k = kindOf(kind); return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };
+export const newConn = (kind) => { if (CLI[kind]) return { id: uid(), kind, name: CLI[kind].label, format: "openai", baseUrl: "", key: "" }; const k = kindOf(kind); return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };
 export const connOf = (a, id) => a.conns.find((c) => c.id === id);
-export const ready = (a) => !!(connOf(a, a.main.conn) && a.main.model);
-export const label = (a) => (ready(a) ? a.main.model + (a.sub.model ? " · 보조 " + a.sub.model : "") : "");
+export const ready = (a) => { const c = connOf(a, a.main.conn); return !!(c && (a.main.model || isCli(c))); };
+const nameOf = (a, s) => s.model || (isCli(connOf(a, s.conn)) ? CLI[connOf(a, s.conn).kind].label.replace(/ \(구독\)$/, "") : "");
+export const label = (a) => (ready(a) ? nameOf(a, a.main) + (a.sub.conn && nameOf(a, a.sub) ? " · 보조 " + nameOf(a, a.sub) : "") : "");
 
 // 요청 주소: OpenAI 호환은 …/chat/completions, Anthropic은 …/messages, Gemini는 …/models
 export function requestUrl(c) {
+  if (isCli(c)) return (cliRt.url ?? "http://127.0.0.1:9/v1") + "/chat/completions";
   if (c.fullUrl) return c.baseUrl;
   const base = String(baseUrlOf(c)).replace(/\/+$/, "");
   return base + (c.format === "anthropic" ? "/messages" : c.format === "gemini" ? "/models" : "/chat/completions");
 }
 // 한 쪽(main/sub) 설정을 RisuBard db 칸으로
 export function dbFields(a, which, F) {
-  const s = which === "sub" && connOf(a, a.sub.conn) && a.sub.model ? a.sub : a.main, c = connOf(a, s.conn);
+  const s = which === "sub" && connOf(a, a.sub.conn) && (a.sub.model || isCli(connOf(a, a.sub.conn))) ? a.sub : a.main, c = connOf(a, s.conn);
   if (!c) return null;
+  if (isCli(c)) return { aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: `${c.kind}|${s.model ?? ""}`, proxyKey: cliRt.token, autofillRequestUrl: true, usePlainFetch: false, customAPIFormat: F.OpenAICompatible };
   return { aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: s.model ?? "", proxyKey: c.key ?? "", autofillRequestUrl: true, usePlainFetch: false,
     customAPIFormat: { openai: F.OpenAICompatible, anthropic: F.Anthropic, gemini: F.GoogleCloud }[c.format] ?? F.OpenAICompatible };
 }
 // 모델 목록 불러오기 (Dusk 프로바이더 models.js와 같은 규칙)
 export async function listModels(c) {
+  if (isCli(c)) return CLI[c.kind].models;
   const k = kindOf(c.kind); if (!k.models && c.kind !== "custom") throw new Error("이 공급자는 모델 목록을 불러올 수 없어요");
   const base = c.fullUrl ? String(c.baseUrl).replace(/\/(chat\/completions|messages|models)\/?$/, "") : String(baseUrlOf(c)).replace(/\/+$/, "");
   const headers = !c.key ? {} : c.format === "anthropic" ? { "x-api-key": c.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" } : c.format === "gemini" ? { "x-goog-api-key": c.key } : { authorization: `Bearer ${c.key}` };
@@ -43,3 +55,6 @@ export async function listModels(c) {
   const j = await r.json();
   return [...new Set((j?.data ?? j?.models ?? []).map((m) => String(m.id ?? m.name ?? "").replace(/^models\//, "")).filter(Boolean))].sort();
 }
+
+// 연결 추가 메뉴: 구독 CLI를 먼저
+export const USABLE = [...Object.entries(CLI), ...USABLE_API];

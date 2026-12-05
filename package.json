@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build-engine.mjs && node build.mjs",
     "start": "electron .",
-    "test": "node --test tests/insight.mjs tests/map.mjs tests/blocks.vendor.mjs && node tests/engine.mjs && node tests/app.mjs"
+    "test": "node --test tests/insight.mjs tests/map.mjs tests/blocks.vendor.mjs tests/fragments.mjs && node tests/engine.mjs && node tests/app.mjs"
   },
   "devDependencies": {
     "electron": "^45.5.0",

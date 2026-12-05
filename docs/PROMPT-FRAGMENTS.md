@@ -1,4 +1,15 @@
-# 조각 프롬프트 — 만들 목록 (2026-12-04 기록, 아직 안 만듦)
+# 조각 프롬프트 (2026-12-04 계획 → 2026-12-05 만듦)
+
+## 0. 만든 것 (2026-12-05)
+- 조각 54개 + 앱 전용 4개. 원본 `Dusk-Atelier/src/dev/aibuild/fragments/`(feat 10e8229f, dev-0.4.0 09937af8) → vendor 복사.
+  - `core.js`(호환·못 쓰는 것·변수·한 턴 순서) · `lore.js`(기본·데코레이터 5묶음·끄기·Dusk) · `cbs.js`(문법 + 사전 8묶음) · `scripts.js`(정규식 3·트리거 기본/V1/V2 7묶음·Lua 8) · `works.js`(배경·버튼·에셋·토글·봇·모듈·페르소나·플러그인 + API 5묶음).
+  - 사전(CBS 설명·V2 블록 설명과 칸·플러그인 메서드 주석)은 리스 소스에서 생성: `node tools/fragment-dict.mjs`(원본 저장소) → `dict.gen.js`. 세 앱 중 일부에만 있는 이름은 자동으로 "[리스·포켓만]" 표시.
+  - 고르는 규칙 `pickFragments({task, text, budget})`: always(호환·못 쓰는 것·앱 용어) + 작업별(tasks) + 원고·요청에 나온 이름·말(hit) 순, 한도(기본 8000자, 블럭 AI 6000자)를 넘는 조각은 뺀다.
+- 붙는 곳: 아틀리에 AI 제작 `composeMessages`(원본·플러그인·데스크톱 공통, `opts.fragments:false`로 끔) · 데스크톱 블럭 AI(`blockAiMessages`) · MCP `get_guide`(목록/본문).
+- 앱 전용(`src/ui/fragments.js`): `core.app-terms`(APP-TERMS 1·2·3·6절, 늘) · `terms.gimmick`(4절) · `terms.blocks`(5절) · `block.schema`.
+- 검사: 원본 `tests/aibuild-fragments.test.js`, 데스크톱 `tests/fragments.mjs`(RISU-API-LIST 이름 빠짐없음·화면 말 빠짐없음·붙는지).
+- **아직 안 한 것**: 5절의 "리스를 모르는 모델로 판단 문제 풀기"와 조각 있음/없음 효과 측정(실제 모델 필요). 데코레이터·플래그 설명은 소스로 확인했지만 세 앱 실기기 예시 실행은 안 함.
+
 
 사용자 결정: **리스의 모든 방식(플러그인·모듈·트리거·데코레이터 등)을 빠짐없이 조각 프롬프트로 만든다.**
 AI(앱 내 API·MCP)가 작업할 때 필요한 조각만 골라 붙인다. 정확도는 올리고 토큰은 조금씩만 늘린다(장기기억 작업 때 정한 토큰 균형 원칙과 같음).

@@ -7,6 +7,7 @@ import { newId } from "../../vendor/atelier/src/engine/util.js";
 
 import BLOCKDOC from "../mcp/blockdoc.cjs"; // MCP 도구 설명(메인 프로세스)과 같은 글을 쓴다
 export const { BLOCK_SCHEMA, BLOCK_CHANGE_DOC } = BLOCKDOC;
+import { pickFragments, renderFragments } from "./fragments.js";
 
 // 수정안에 블럭·토글 변경 적용 (m은 복사본). 틀린 블럭이면 오류를 던져 AI가 고치게
 export function applyBlockChanges(m, k, changes, note) {
@@ -43,8 +44,10 @@ export function blockSummary(o, k) {
 
 // 앱 안 '블럭' 작업: 모델에 보낼 메시지
 export function blockAiMessages(request, summary, vars) {
+  const frag = renderFragments(pickFragments({ task: "block", text: request, budget: 6000, include: ["core.pipeline", "core.vars"] }).filter((p) => p.id !== "block.schema"));
   return [
     { role: "system", content: `너는 캐릭터 봇 제작 앱의 '블럭' 담당이다. 사용자의 요청대로 블럭과 토글을 만들거나 고치는 수정안을 낸다. 사용자는 앱의 말(노드·블럭·언제/만약/하기·꾸러미·토글)로 말할 수 있다.\n\n${BLOCK_SCHEMA}\n\n출력은 JSON 객체 하나만(설명 글·코드 블록 없이):\n{"summary":"전체 변경을 한 문장으로","changes":[변경...]}\n변경 종류:\n${BLOCK_CHANGE_DOC}\n고칠 때는 바꿀 블럭만 넣고, 기존 블럭은 id로 가리켜라. why에는 무엇을 왜 바꿨는지 한 문장.` },
+    ...(frag ? [{ role: "system", content: frag }] : []),
     { role: "user", content: `지금 블럭과 토글:\n${JSON.stringify(summary, null, 1)}\n\n봇에서 쓰는 변수: ${vars.join(", ") || "(없음)"}\n\n요청: ${request}` }
   ];
 }

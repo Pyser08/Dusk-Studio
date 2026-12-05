@@ -1,6 +1,7 @@
 import { E, makeApi, loadSecrets, saveSecrets, secrets, openStudio } from "./host.js";
 import { drawSd, sdSheet, sdTitle } from "./sdview.js";
 import { createAiBuild } from "../../vendor/atelier/src/dev/aibuild/controller.js";
+import { guide } from "./fragments.js"; // 앱 전용 조각(앱 용어·블럭 규약)을 원본 조각에 더한다 — AI 제작 요청에 자동으로 붙음
 import { h, ic, B, I, box, ask, sure, menu, toast, grow, fail } from "./lib.js";
 import { lint, usedLore } from "./insight.js";
 import { previewEl, hits } from "./preview.js";
@@ -332,6 +333,7 @@ function workOf(id) { if (!id) { if (S.home || !cur()) throw new Error("앱에 �
   let i = db().characters.findIndex((c) => c.chaId === id); if (i >= 0) return { kind: "bot", i, o: db().characters[i] }; i = (db().modules ?? []).findIndex((m) => m.id === id); if (i >= 0) return { kind: "module", i, o: db().modules[i] }; throw new Error("없는 작품 id: " + id); }
 const focusWork = (w) => { if (S.home || S.kind !== w.kind || S.i !== w.i) enter(w.kind, w.i); };
 async function mcpTool(name, a, client) {
+  if (name === "get_guide") { agentNote(client, "작성 안내 읽는 중", a.ids ?? []); return guide(a.ids); }
   if (name === "list_works") { agentNote(client, "작품 목록을 보는 중"); return [...db().characters.map((o) => ({ id: o.chaId, kind: "bot", name: o.name, lorebook: (o.globalLore ?? []).filter((x) => !folderIdOf(x)).length })), ...(db().modules ?? []).map((o) => ({ id: o.id, kind: "module", name: o.name, lorebook: (o.lorebook ?? []).filter((x) => !folderIdOf(x)).length }))]; }
   const w = workOf(a.id), k = F(w.kind);
   if (name === "open_work") { focusWork(w); agentNote(client, `‘${w.o.name}’을(를) 열었어요`); return summarize(w.o, k, w.kind); }

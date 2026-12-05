@@ -323,3 +323,8 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .pz{position:relative}.pz-tools{position:absolute;right:8px;display:flex;gap:4px;align-items:center;margin-top:-38px;z-index:2}.pz-b{font-size:12px;padding:3px 9px;border-radius:7px;background:var(--pane);border:1px solid var(--ln);color:var(--mu)}.pz-b[aria-pressed=true]{background:var(--sel);color:var(--tx)}.pz-tools .i{background:var(--pane);border:1px solid var(--ln)}.pz textarea{padding-bottom:40px}.tr-pane{border:1px dashed var(--ln);border-radius:8px;padding:8px 10px;margin-top:6px;background:var(--soft);display:grid;gap:4px;max-height:320px;overflow:auto}.tr-out{font-size:13px}
 .fz{position:fixed;inset:0;z-index:45;background:var(--bg);display:flex;flex-direction:column}.fz-head{display:flex;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--ln)}.fz-head b{font-size:16px}.fz-body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 16px;min-height:0}.fz-body.one{grid-template-columns:1fr}.fz-ed{height:100%;font-size:14.5px;line-height:1.65;padding:14px 16px}.fz .tr-pane{margin:0;max-height:none}
 .tr-pane{align-content:start}
+/* 튜토리얼 */
+.tour{position:fixed;inset:0;z-index:9000;pointer-events:none}
+.tour-ring{position:fixed;border-radius:12px;box-shadow:0 0 0 2px var(--ac),0 0 0 9999px rgba(10,8,25,.55);transition:all .2s ease}
+.tour-box{position:fixed;pointer-events:auto;background:var(--pane);color:var(--tx);border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:grid;gap:6px}
+.tour-box b{font-size:15px}.tour-box p{margin:0;line-height:1.6}

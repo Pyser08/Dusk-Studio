@@ -21,7 +21,7 @@ const SET_KEYS = SET_OPS.map(([k]) => k);
 const WITHIN = ['any', 'user', 'char'];
 const wrapProb = (body, pct, other = '') => `{{#if {{? {{random}} < ${String(Math.round(pct * 10) / 1000)}}}}}${body}${other ? `{{:else}}${other}` : ''}{{/if}}`;
 
-export const hasDusk = (lore) => (lore ?? []).some((e) => e?.extentions?.da_rule || e?.extentions?.da_folder || e?.extentions?.da_place);
+export const hasDusk = (lore) => (lore ?? []).some((e) => e?.extentions?.da_rule || e?.extentions?.da_folder || e?.extentions?.da_place || e?.extentions?.da_kind === 'person');
 // 설정(auto|dusk|plain)·봇별 기억·로어북 내용으로 이번에 쓸 방식을 정한다
 export function resolveLoreMode({ setting = 'auto', remembered, lore } = {}) {
   if (remembered === 'dusk' || remembered === 'plain') return remembered;
@@ -168,6 +168,44 @@ export function ruleLine(rule) {
   return p.join(' · ');
 }
 
+// ---------- 인물 정보 (extentions.da_kind='person', da_person) ----------
+// 앱이 인물 정보를 프롬프트 블럭으로 바꾸는 함수를 넣어 준다(없으면 블럭은 건드리지 않는다).
+const PERSON_BLOCK = /\n*\{\{\/\/ dusk-person\}\}[\s\S]*?\{\{\/\/ \/dusk-person\}\}\n*/g;
+let personRender = null;
+export const setPersonRender = (fn) => { personRender = typeof fn === 'function' ? fn : null; };
+const isPerson = (e) => e?.extentions?.da_kind === 'person';
+const PERSON_TEXT = ['age', 'gender', 'look', 'speech', 'summary', 'coreTraits', 'values', 'emotionExpression', 'defenseResponse', 'intimacyStyle', 'callUser', 'relUser', 'firstUser'];
+export const PERSON_AXES = ['relationalInitiative', 'expressionDirectness', 'emotionalExpressiveness', 'guardedness', 'impulsivity', 'relationshipPersistence', 'selfAssurance', 'perceptiveness', 'playfulness', 'warmth'];
+export const OUTFIT_KEYS = ['head', 'face', 'outer', 'top', 'bra', 'bottom', 'panties', 'legs', 'feet'];
+// AI에게 보여 줄 인물 정보 (빈 칸·보통(50) 축은 뺀다)
+function personView(p) {
+  if (!p) return undefined;
+  const o = {};
+  for (const k of PERSON_TEXT) if (clean(p[k])) o[k] = clean(p[k]);
+  const ax = {}; for (const k of PERSON_AXES) { const v = Number(p.axes?.[k]); if (Number.isFinite(v) && v !== 50) ax[k] = v; }
+  if (Object.keys(ax).length) o.axes = ax;
+  const of = {}; for (const [k, v] of Object.entries(p.outfit?.parts ?? {})) if (clean(v?.s)) of[k] = clean(v.s);
+  if (Object.keys(of).length) o.outfit = of;
+  if (clean(p.outfit?.acc)) o.accessories = clean(p.outfit.acc);
+  return Object.keys(o).length ? o : undefined;
+}
+// AI가 낸 person을 기존 인물 정보에 합친다(쓴 칸만 바뀜, 빈 문자열은 지움, 축은 0~100)
+function mergePerson(prev, d, err, name) {
+  const p = JSON.parse(JSON.stringify(prev ?? {}));
+  if (!d || typeof d !== 'object' || Array.isArray(d)) { err(`항목 '${name}'의 person은 객체예요`); return p; }
+  for (const k of PERSON_TEXT) if (d[k] !== undefined) { if (clean(d[k])) p[k] = clean(d[k]); else delete p[k]; }
+  if (d.axes !== undefined) {
+    p.axes = { ...(p.axes ?? {}) };
+    for (const [k, v] of Object.entries(d.axes ?? {})) { if (!PERSON_AXES.includes(k)) { err(`항목 '${name}': 모르는 성향 축 '${k}' (${PERSON_AXES.join(', ')})`); continue; } const n = Math.round(Number(v)); if (!Number.isFinite(n)) continue; p.axes[k] = Math.max(0, Math.min(100, n)); }
+  }
+  if (d.outfit !== undefined) {
+    p.outfit = { ...(p.outfit ?? {}), parts: { ...(p.outfit?.parts ?? {}) } };
+    for (const [k, v] of Object.entries(d.outfit ?? {})) { if (!OUTFIT_KEYS.includes(k)) { err(`항목 '${name}': 모르는 복장 부위 '${k}' (${OUTFIT_KEYS.join(', ')})`); continue; } if (clean(v)) p.outfit.parts[k] = { ...(p.outfit.parts[k] ?? {}), s: clean(v) }; else delete p.outfit.parts[k]; }
+  }
+  if (d.accessories !== undefined) { p.outfit = { ...(p.outfit ?? {}) }; p.outfit.acc = clean(d.accessories); }
+  return p;
+}
+
 // ---------- AI에게 보여 줄 현재 로어북 (구조) ----------
 export function duskContext(lore, { bodyMax = 300 } = {}) {
   const L = lore ?? [];
@@ -191,12 +229,13 @@ export function duskContext(lore, { bodyMax = 300 } = {}) {
       }
       if (e.key) o.keys = e.key;
     } else {
-      o.kind = isPlace(e) ? 'place' : 'entry';
+      o.kind = isPlace(e) ? 'place' : isPerson(e) ? 'person' : 'entry';
+      if (isPerson(e)) { const pv = personView(e.extentions.da_person); if (pv) o.person = pv; }
       o.name = affName(e) || e.comment;
       const par = folderName(parentOf(e)); if (par) o.folder = par;
       if (isPlace(e)) o.links = placeLinks(e).map(folderName).filter(Boolean);
       o.keys = e.key;
-      const body = bodyOf(e.content);
+      const body = bodyOf(e.content).replace(PERSON_BLOCK, '\n').trim();
       o.content = body.length > bodyMax ? body.slice(0, bodyMax) + '…(이하 생략: content를 생략하면 기존 내용 유지)' : body;
     }
     if (rule && rule.on !== false) o.rule = ruleToDesign(rule, nameOfRid);
@@ -208,7 +247,7 @@ export function duskContext(lore, { bodyMax = 300 } = {}) {
 // ---------- 설계 JSON 형식 ----------
 export const DESIGN_FORMAT = {
   folders: [{ name: '소속·폴더 이름', parent: '상위 폴더 이름 또는 null', keys: '(소속일 때) 소속 자체를 켜는 단어', affiliation: { chance: 100, max: null, members: { '구성원 이름': 50 } }, rule: {} }],
-  entries: [{ ref: null, kind: 'person | place | info', name: '항목 이름', keys: '키1,키2', content: '내용', folder: '들어갈 폴더 이름', links: ['(장소) 연결할 소속 이름'], rule: { match: 'all | any', conditions: [{ type: 'keys' }], chance: 100, repeat: 'none | once | cooldown', hold: 0, set: [], chain: [] }, probBlocks: [{ text: '내용 중 확률로 나올 부분', chance: 30, else: '' }] }],
+  entries: [{ ref: null, kind: 'person | place | info', name: '항목 이름', keys: '키1,키2', content: '내용', folder: '들어갈 폴더 이름', links: ['(장소) 연결할 소속 이름'], person: { age: '(인물) 나이', axes: { warmth: 80 }, outfit: { top: '흰 블라우스' } }, rule: { match: 'all | any', conditions: [{ type: 'keys' }], chance: 100, repeat: 'none | once | cooldown', hold: 0, set: [], chain: [] }, probBlocks: [{ text: '내용 중 확률로 나올 부분', chance: 30, else: '' }] }],
   remove: []
 };
 
@@ -221,6 +260,12 @@ folders: 폴더. name, parent(상위 폴더 이름|null), keys(소속 자체를 
   affiliation = { chance: 구성원 기본 확률 %, max: 한 번에 최대 N명|null, members: { 구성원 이름: 개별 확률 % } }
 entries: 항목. ref(null=새 항목), kind(person|place|info), name, keys, content, folder(들어갈 폴더 이름), links(장소가 연결할 소속 이름들), rule, probBlocks. 기존 항목을 고칠 때는 바꿀 필드만 쓴다(content를 생략하면 내용 유지).
 remove: 지울 기존 항목 ref 목록.
+
+[인물 정보 person] kind=person 항목에만. 앱의 '인물 정보' 탭에 들어가고 본문 끝에 자동으로 요약돼 AI 롤플레이에 쓰인다(본문에 같은 내용을 또 쓰지 않는다).
+- 글 칸(모두 선택): age 나이, gender 성별, look 외모, speech 말투, summary 한 줄 요약, coreTraits 핵심 성격, values 가치관, emotionExpression 감정 표현, defenseResponse 방어 반응, intimacyStyle 친밀해지는 방식, callUser 사용자 호칭, relUser 사용자와의 관계, firstUser 첫 만남.
+- axes 성향 10축 0~100(50=보통, 낮을수록 왼쪽·높을수록 오른쪽): relationalInitiative 관계 주도성(따라감↔이끎), expressionDirectness 표현 직접성(돌려 말함↔직설), emotionalExpressiveness 감정 표출성(감춤↔드러냄), guardedness 경계 성향(쉽게 믿음↔경계), impulsivity 충동성(숙고↔즉흥), relationshipPersistence 관계 지속성(가볍게↔끝까지), selfAssurance 자신감(자기를 낮춤↔자신만만), perceptiveness 눈치(둔함↔눈치 빠름), playfulness 장난기(진지↔장난), warmth 다정함(무심↔다정). 내용에 뚜렷한 축만 쓴다(애매하면 쓰지 않음). 뚜렷하면 20 이하·80 이상처럼 분명하게.
+- outfit 부위별 간단한 복장(한국어 짧게): head 머리, face 얼굴, outer 겉옷, top 상의, bra 속옷(위), bottom 하의, panties 속옷(아래), legs 다리, feet 신발. accessories 장신구.
+- 새 인물을 만들거나 인물 내용을 크게 고칠 때는 person도 같이 채운다. 사용자가 "더 다정하게", "교복 입혀" 처럼 말하면 해당 축·복장만 고친다. 쓴 칸만 바뀌고 ""는 그 칸을 지운다.
 
 [rule 필드] 모두 선택. 쓰지 않으면 기본값(키가 나오면 매번 켜짐).
 - match: all(조건 모두) | any(하나라도). conditions: 조건 목록.
@@ -398,7 +443,7 @@ export function convertDesign(design, lore) {
   const seenRefs = new Set();
   for (const de of entries) {
     if (!de || typeof de !== 'object') { err('entries 안에 객체가 아닌 값이 있어요'); continue; }
-    for (const k of Object.keys(de)) if (!['ref', 'kind', 'name', 'keys', 'secondKeys', 'content', 'folder', 'links', 'rule', 'probBlocks'].includes(k)) err(`항목 '${de.name ?? de.ref ?? '?'}'에 알 수 없는 필드 '${k}'가 있어요`);
+    for (const k of Object.keys(de)) if (!['ref', 'kind', 'name', 'keys', 'secondKeys', 'content', 'folder', 'links', 'rule', 'probBlocks', 'person'].includes(k)) err(`항목 '${de.name ?? de.ref ?? '?'}'에 알 수 없는 필드 '${k}'가 있어요`);
     const ref = de.ref ?? null;
     if (ref !== null) {
       const m = /^l(0|[1-9][0-9]*)$/.exec(String(ref));
@@ -446,6 +491,11 @@ export function convertDesign(design, lore) {
       if (de.content !== undefined) { if (typeof de.content !== 'string') err(`항목 '${name}'의 content는 문자열이에요`); else e.content = de.content; }
     }
     n.e = e;
+    if ((n.isNew && n.kind === 'person') || de.person !== undefined) {
+      e.extentions = { ...(e.extentions ?? {}) };
+      if (n.isNew || !e.extentions.da_kind) e.extentions.da_kind = 'person';
+      if (de.person !== undefined) e.extentions.da_person = mergePerson(e.extentions.da_person, de.person, err, name);
+    }
     if (n.isNew && n.kind === 'place' || (!n.isNew && isPlace(L[n.i]))) {
       let links;
       if (de.links !== undefined) {
@@ -571,6 +621,9 @@ export function convertDesign(design, lore) {
       if (n.isNew && n.kind === 'person' && n.rule && !n.rule.whole && !n.rule.common && words(n.de.keys).split(',').some((k) => clean(k).length === 1)) warnings.push(`'${n.name}': 한 글자 키는 다른 낱말 안에서도 켜질 수 있어요 (wholeWord나 commonWord를 고려하세요)`);
     }
   }
+
+  // 6.5) 인물 정보를 본문 끝 블럭으로 (앱이 준 함수가 규칙 게이트를 지키며 본문만 고친다)
+  if (personRender) for (const n of entryNodes) if (n.e && isPerson(n.e) && n.e.extentions.da_person) personRender(n.e);
 
   // 7) 수정안 + 미리보기
   const upsert = [];

@@ -2,7 +2,8 @@ import { E, makeApi, loadSecrets, saveSecrets, secrets, openStudio } from "./hos
 import { ready, label, dbFields } from "./aisettings.js";
 import { partMessages, readPart } from "./partedit.js";
 import { isPerson, promptView, personPanel } from "./personpanel.js";
-import { personBlock } from "./person.js";
+import { personBlock, withBlock, stripBlock } from "./person.js";
+import { setPersonRender } from "../../vendor/atelier/src/dev/aibuild/duskdesign.js";
 import { sendToSd } from "./sdlink.js";
 import { startTour, touring } from "./tour.js";
 import { bigPrompt, watchTranslateKey } from "./promptbox.js";
@@ -461,5 +462,5 @@ function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e
   globalThis.fetch = async (u, o = {}) => { const url = typeof u === "string" ? u : u instanceof URL ? u.href : null; if (url === "/proxy2") { if (o.body) note(o.body); return f0(u, o); }
     if (url && /^https?:/.test(url)) { if (o.body) note(o.body); const m = (o.method ?? "GET").toUpperCase(); return f0("/proxy2", { method: m, signal: o.signal, body: ["GET", "HEAD"].includes(m) ? undefined : o.body, headers: { "risu-url": encodeURIComponent(url), "risu-header": encodeURIComponent(JSON.stringify(Object.fromEntries(new Headers(o.headers ?? {})))) } }); }
     return f0(u, o); };
-  layout(); watchPart(); watchTranslateKey(); E().checkImportRecovery(); await E().retryImportRollback(); choose(); alerts(); draw(); addEventListener("beforeunload", () => { clearTimeout(timer); write(); }); globalThis.__duskReady = true;
+  setPersonRender((e) => { const v = ruledView(e); v.content = withBlock(stripBlock(v.content), e.comment, e.extentions.da_person); }); layout(); watchPart(); watchTranslateKey(); E().checkImportRecovery(); await E().retryImportRollback(); choose(); alerts(); draw(); addEventListener("beforeunload", () => { clearTimeout(timer); write(); }); globalThis.__duskReady = true;
 })().catch((e) => { console.error(e); document.getElementById("app").textContent = "시작 오류: " + (e?.message ?? e); });

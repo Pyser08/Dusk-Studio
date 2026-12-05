@@ -12,7 +12,7 @@ const withKind = (k, fn) => { const p = KIND; KIND = k === 'module' ? 'module' :
 const MODULE_ONLY_OFF = ['greeting', 'choiceGreeting'];
 const MODULE_NOTE = '\n\n[편집 대상: 모듈]\n이 원고는 캐릭터가 아니라 RisuAI 모듈이다. 모듈에는 성격·시나리오·첫 메시지·초기 변수(defaultVariables)가 없다. description은 모듈 설명이고, 로어북·정규식·트리거(Lua)만 다룬다. 초기 변수는 Lua의 onStart 등에서 setChatVar로 설정하라.';
 const withExt = (on, fn) => { const p = EXT_OK; EXT_OK = !!on; try { return fn(); } finally { EXT_OK = p; } };
-const EXT_KEYS = ['da_rid', 'da_rule', 'da_folder', 'da_parent', 'da_place'];
+const EXT_KEYS = ['da_rid', 'da_rule', 'da_folder', 'da_parent', 'da_place', 'da_kind', 'da_person'];
   function editable(raw) {
     const r = {};
     for (const f of FIELDS) if (Object.hasOwn(raw, f)) r[f] = clone(raw[f]);
@@ -142,7 +142,8 @@ workshop 외 작업의 data에는 출력 형식의 필드만 넣어라. 참조�
   function jsonContract(task) {
     return String.raw`[필수 JSON 응답 규칙]
 응답 전체는 JSON 객체 하나여야 한다. 첫 문자는 {, 마지막 문자는 }이다.
-최상위 필드는 "schemaVersion", "task", "data"만 사용한다.
+최상위 필드는 "schemaVersion", "task", "data"와 선택 필드 "say"만 사용한다.
+"say"는 사용자에게 건네는 말(한국어 1~3문장): 무엇을 왜 바꿨는지, 고르거나 정해 줄 점이 있으면 짧게 묻는다. 수정안 카드에 같이 보인다. 바꾼 내용을 그대로 되풀이하지 않는다.
 "schemaVersion"은 숫자 1, "task"는 정확히 "${task}", "data"는 해당 작업의 객체다.
 JSON을 문자열로 한 번 더 감싸거나 배열로 반환하지 마라. 설명, 인사, 사고 과정, Markdown 코드 펜스는 객체 밖에 쓰지 마라.
 모든 키와 문자열은 큰따옴표를 사용한다. 문자열 내부의 큰따옴표는 \", 역슬래시는 \\, 줄바꿈은 \n으로 이스케이프한다. Lua/HTML/정규식도 반드시 JSON 문자열 값 안에 넣는다.

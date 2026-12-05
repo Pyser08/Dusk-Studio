@@ -1,0 +1,56 @@
+[project]
+name = "comfyui-hooking-server"
+version = "1.0.0"
+requires-python = ">=3.12.11,<3.13"
+dependencies = [
+    "aiohttp",
+    "httpx",
+    "pillow",
+    "fonttools",
+    "pillow-avif-plugin",
+    "piexif",
+    "websockets",
+    "tiktoken",
+    "pydantic",
+    "regex",
+    "requests",
+    "google-genai",
+    "google-cloud-aiplatform",
+    "google-cloud-storage",
+    "google-cloud-bigquery",
+    "numpy",
+    "onnxruntime-directml; sys_platform == 'win32'",
+    "onnxruntime; sys_platform != 'win32'",
+    "opencv-python",
+    "rapidocr>=3.9.0",
+    "mediapipe",
+    "huggingface-hub",
+    "lancedb>=0.34.0",
+    "sentence-transformers>=5.6.1",
+    "ultralytics>=8.4.95",
+    "dill>=0.4.1",
+    "argon2-cffi>=25.1.0",
+    "modal>=1.5.3,<2",
+    "psutil>=7.2.2",
+    "nvidia-ml-py>=13.610.43",
+    "paramiko>=5.0.0",
+]
+
+[tool.uv]
+python-downloads = "automatic"
+link-mode = "copy"
+# rapidocr는 opencv-python-headless를 끌어온다. 프로젝트의 opencv-python(4.13.0.92)과
+# cv2 모듈 파일이 겹치므로 같은 버전으로 고정해 5.x가 덮어쓰지 않게 한다.
+override-dependencies = ["opencv-python-headless==4.13.0.92"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+]
+
+[tool.pytest.ini_options]
+# 루트 아래 설치된 ComfyUI / 외부 custom_nodes 의 자체 테스트가 잘못 수집되어
+# 의존성 오류를 내는 것을 막는다. 프로젝트 소유 테스트는 tests/ 에만 있다.
+testpaths = ["tests"]
+norecursedirs = ["comfy", "custom_nodes", ".venv", "node_modules"]

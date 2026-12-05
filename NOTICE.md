@@ -12,6 +12,11 @@ Dusk Studio(이 저장소)는 **GNU GPL-3.0**(LICENSE 전문)으로 배포합니
 | fflate·msgpackr·@noble·RE2JS | `vendor/atelier/src/vendor` | MIT | GPL과 함께 써도 됨 |
 | 리스 소스에서 뽑은 API 설명 | `vendor/atelier/src/dev/aibuild/fragments/dict.gen.js` | RisuAI GPL-3.0 | `tools/fragment-dict.mjs`로 생성 |
 
+## 함께 배포하지만 별도 프로그램인 것
+| 프로그램 | 위치 | 라이선스 | 비고 |
+|---|---|---|---|
+| Dusk Comfy (soya님 Comfy공방 개조판) | `comfy/` | CC BY-NC-SA 4.0 | 로컬 이미지 생성 서버. Dusk Studio와 코드를 섞지 않고 127.0.0.1 HTTP로만 연결. 원작자 허락받음. 비상업 조건 때문에 이 폴더를 포함한 묶음은 판매 불가. 자세한 건 `comfy/DUSK-CHANGES.md` |
+
 ## 확인이 필요한 것 (공개 전에)
 - Yumi Provider Manager에서 가져온 일부 코드(`vendor/atelier/src/engine/provider/` 등): 원작자 허락은 Dusk Atelier 라이선스 기준이었음 → GPL 배포도 괜찮은지 확인.
 - `vendor/atelier/src/tide`: 출처·라이선스 확인.

@@ -86,7 +86,7 @@ function home() {
   const total = ["bot", "module", "persona", "plugin"].filter(shown).reduce((a, k) => a + arrFor(k).length, 0), search = h("input", { type: "search", class: "bq", placeholder: "작품 찾기", "aria-label": "작품 찾기", value: S.homeQ, oninput: (e) => { S.homeQ = e.target.value; clearTimeout($.hq); $.hq = setTimeout(() => { draw(); const i = document.querySelector(".shelf .bq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }, 120); } });
   const ai = ready(secrets.api) ? h("button", { class: "aistat on", onclick: settings, title: "AI 설정" }, h("i"), label(secrets.api)) : h("button", { class: "aistat", onclick: settings }, h("i"), "AI 연결하기");
   return h("div", { class: "home" }, h("div", { class: "glow", "aria-hidden": "true" }),
-    h("div", { class: "topbar" }, h("span", { class: "brand" }, h("i", { class: "mark" }), "Dusk Atelier"), h("span", { class: "grow" }), ai),
+    h("div", { class: "topbar" }, h("span", { class: "brand" }, h("i", { class: "mark" }), "Dusk Studio"), h("span", { class: "grow" }), ai),
     h("div", { class: "hero" }, h("h1", {}, "오늘은 무엇을 만들까요?"), h("p", { class: "sub mu" }, "말로 설명하면 AI가 초안을 만들고, 지도에서 직접 다듬어요."),
       h("div", { class: "idea" }, kindSw, idea, I("send", "만들기 시작", go, "pri")),
       h("div", { class: "quick" }, B("빈 봇", () => create("bot"), "pill", "plus"), ...(ALL_KINDS ? [B("빈 모듈", () => create("module"), "pill", "plus"), B("페르소나", () => create("persona"), "pill", "user"), B("플러그인", () => create("plugin"), "pill", "plug")] : []), B("파일 가져오기", () => importFile(), "pill", "in"))),

@@ -11,6 +11,14 @@
 - `src/ui` — 화면(홈 → 지도/카드 작업판 → 옆 패널·시트, 아래 AI 입력줄, 오른쪽 시험, 오른쪽 아래 미리보기). `map.js` 지도·`mapedit.js` 편집(순수)·`preview.js`·`live.js`·`review.js`·`mcp.js`·`works.js`(페르소나·플러그인). `src/mcp` 외부 에이전트 서버. `insight.js`는 점검·쓰인 설정(순수 함수) · `src/main.cjs` — 저장, 요청 대신 보내기, 키 암호화
 - 리스바드 전용 장기기억은 원본 스위치로 꺼 뒀어요.
 
+## 설치판 (윈도우·맥·리눅스)
+릴리스에서 내려받아요. 서명하지 않은 베타라 처음 열 때 운영체제가 막을 수 있어요.
+- **맥**: `Dusk-Studio-aleph-1-mac-arm64.dmg`(애플 실리콘) 또는 `-x64.dmg`(인텔). ‘손상되었거나 열 수 없음’이 뜨면 터미널에서 `xattr -cr "/Applications/Dusk Studio.app"` 후 다시 열어요.
+- **윈도우**: `Dusk-Studio-aleph-1-win-x64.exe`(설치) 또는 `.zip`(압축만 풀어 실행). SmartScreen이 뜨면 ‘추가 정보 → 실행’.
+- **리눅스**: `.AppImage`에 실행 권한을 주고(`chmod +x`) 실행, 또는 `.tar.gz`를 풀어 `dusk-studio` 실행.
+
+설치판 만들기: `npm run dist:mac` / `dist:win` / `dist:linux` (맥에서 셋 다 만들 수 있어요, 결과는 `dist/`). 태그를 올리면 GitHub Actions가 운영체제마다 만들고 켜서 확인한 뒤 릴리스 초안에 붙여요(`docs/ci/release.yml` — 저장소의 `.github/workflows/`로 옮기면 켜져요).
+
 ## 실행 (Node 22.12 이상)
     npm i && node node_modules/electron/install.js
     npm run build && npm start

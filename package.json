@@ -9,10 +9,97 @@
   "scripts": {
     "build": "node build-engine.mjs && node build.mjs",
     "start": "electron .",
-    "test": "node --test tests/insight.mjs tests/map.mjs tests/blocks.vendor.mjs tests/fragments.mjs && node tests/engine.mjs && node tests/app.mjs"
+    "test": "node --test tests/insight.mjs tests/map.mjs tests/blocks.vendor.mjs tests/fragments.mjs && node tests/engine.mjs && node tests/app.mjs",
+    "dist": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\" && npm run build && electron-builder",
+    "dist:mac": "npm run dist -- --mac",
+    "dist:win": "npm run dist -- --win",
+    "dist:linux": "npm run dist -- --linux",
+    "pack": "electron-builder --publish never"
   },
   "devDependencies": {
     "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2"
+  },
+  "productName": "Dusk Studio",
+  "description": "Dusk Studio — 리스(RisuAI) 봇을 지도로 만들고 같은 엔진으로 바로 시험하는 앱",
+  "author": "Pyser08",
+  "build": {
+    "appId": "io.github.pyser08.duskstudio",
+    "productName": "Dusk Studio",
+    "artifactName": "Dusk-Studio-aleph-1-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/main.cjs",
+      "src/preload.cjs",
+      "src/mcp/**",
+      "out/**",
+      "package.json",
+      "LICENSE",
+      "NOTICE.md"
+    ],
+    "asarUnpack": [
+      "src/mcp/**"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "identity": null
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "executableName": "dusk-studio"
+    }
   }
 }

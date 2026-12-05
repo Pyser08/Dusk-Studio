@@ -9,6 +9,7 @@ import * as P from "../../vendor/atelier/src/engine/sdstudio/project.js";
 import { buildPrompt, buildNegative, combinationCount } from "../../vendor/atelier/src/engine/sdstudio/prompt.js";
 import { buildGenerateBody, MODELS, RESOLUTIONS, SAMPLER_KO, QUALITY_KO, UC_KO, ucPresetsFor, withAsset, uniqueAssetName } from "../../vendor/atelier/src/engine/sdstudio/nai.js";
 import { createSdStudio } from "../../vendor/atelier/src/data/sdstudio.js";
+import { addDefaultChar, assetNameFor } from "./sdseed.js";
 import { isStopError } from "../../vendor/atelier/src/engine/aistop.js";
 
 const EMOTIONS = [["default", ""], ["smile", "smile"], ["happy", "happy, smile, open mouth"], ["laughing", "laughing, closed eyes"], ["angry", "angry, v-shaped eyebrows"], ["sad", "sad, frown"], ["crying", "crying, tears"], ["surprised", "surprised, open mouth, wide-eyed"], ["shy", "shy, blush, looking away"], ["embarrassed", "embarrassed, blush, sweat"], ["confused", "confused, head tilt"], ["thinking", "thinking, hand on own chin"], ["sleepy", "sleepy, half-closed eyes"], ["smug", "smug, smirk"], ["scared", "scared, trembling"], ["disgusted", "disgusted"], ["determined", "determined, clenched hand"], ["bored", "bored, half-closed eyes"], ["excited", "excited, sparkle"], ["love", "heart-shaped pupils, blush"]];
@@ -25,7 +26,7 @@ async function ready(env) {
   if (S.loading?.key === key) return S.loading.p;
   const p = (async () => {
     let proj = await S.sd.loadProject(t);
-    if (!proj.chars.length) proj = P.addChar(proj, { name: env.o.name || "캐릭터" });
+    if (!proj.chars.length) proj = addDefaultChar(proj, { name: env.o.name || "캐릭터" }).project;
     S.cur = { key, target: t, proj, cid: proj.chars[0]?.id ?? null, q: null };
     return S.cur;
   })().finally(() => { S.loading = null; });
@@ -51,7 +52,7 @@ export async function drawSd(env) {
   const chars = h("nav", { class: "sdl" }, h("b", { class: "mu small" }, "캐릭터"),
     proj.chars.map((x) => h("button", { class: "sdc" + (x.id === cur.cid ? " on" : ""), onclick: () => { cur.cid = x.id; env.redraw(); }, ondblclick: () => env.open("sdchar", x.id), oncontextmenu: (e) => { e.preventDefault(); charMenu(e.currentTarget, cur, x, env); } },
       h("span", { class: "sdcv" }, P.charCover(x) ? img(P.charCover(x)) : ic("user")), h("span", { class: "ell grow" }, x.name), h("small", { class: "mu" }, String(P.imageCount(x))))),
-    B("캐릭터 추가", async () => { const n = await ask("캐릭터 이름"); if (!n) return; const next = P.addChar(proj, { name: n }); cur.cid = next.chars.at(-1).id; set(cur, next, env); }, "flat", "plus"));
+    B("캐릭터 추가", async () => { const n = await ask("캐릭터 이름"); if (!n) return; const { project: next, id } = addDefaultChar(proj, { name: n }); cur.cid = id; set(cur, next, env); }, "flat", "plus"));
   const scenes = c ? c.scenes.map((sc) => {
     const cov = P.coverOf(sc), n = combinationCount(sc.slots);
     return h("div", { class: "sds" + (env.sel === "sdscene:" + sc.id ? " on" : ""), tabindex: 0, onclick: () => env.open("sdscene", sc.id), onkeydown: (e) => { if (e.key === "Enter") env.open("sdscene", sc.id); }, oncontextmenu: (e) => { e.preventDefault(); sceneMenu(e.currentTarget, cur, c, sc, env); } },
@@ -142,7 +143,7 @@ export function sdSheet(p, env) {
   const slots = sc.slots.length ? sc.slots : [[{ prompt: "", on: true }]];
   const slotEls = slots.map((sl, si) => lab(slots.length > 1 ? `조합 ${si + 1}열 (한 줄 = 하나, 열마다 하나씩 골라 섞어요)` : "씬 프롬프트 (여러 줄이면 줄마다 한 장씩)", area(sl.map((x) => x.prompt).join("\n"), (v) => { const next = slots.map((x, j) => (j === si ? v.split("\n").map((t) => ({ prompt: t, on: true })).filter((x, i, a) => x.prompt.trim() || a.length === 1) : x)); quiet(P.setSlots(cur.proj, c.id, sc.id, next)); }, "표정·포즈 (예: smile, waving)", 3)));
   const ims = P.sortedImages(sc);
-  const put = (im, slot) => { const name = uniqueAssetName(env.o, slot, sc.name); env.change(`'${name}'으로 넣었어요`, () => { env.o[slot] = withAsset(env.o, slot, name, im.path, "png")[slot]; }); quiet(P.markSent(cur.proj, c.id, sc.id, im.path, name)); env.resheet(); };
+  const put = (im, slot) => { const name = uniqueAssetName(env.o, slot, assetNameFor(c, sc)); env.change(`'${name}'으로 넣었어요`, () => { env.o[slot] = withAsset(env.o, slot, name, im.path, "png")[slot]; }); quiet(P.markSent(cur.proj, c.id, sc.id, im.path, name)); env.resheet(); };
   const slotsFor = env.kind === "module" ? [["assets", "에셋"]] : [["emotionImages", "감정 이미지"], ["additionalAssets", "추가 에셋"]];
   return [
     lab("씬 이름", inp(sc.name, (v) => quiet(P.updateScene(cur.proj, c.id, sc.id, { name: v }))), env.kind === "module" ? null : "봇에 감정 이미지로 넣으면 이 이름이 돼요."),

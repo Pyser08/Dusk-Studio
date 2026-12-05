@@ -3,6 +3,7 @@ import { h } from "./lib.js";
 import { AXES, AXIS_LABEL, AXIS_ENDS, FIELDS, OUTFIT_PARTS, ensurePerson, stripBlock, withBlock } from "./person.js";
 import { ask, toast, fail } from "./lib.js";
 import { peopleAxisBandDescription } from "./axesdef.js";
+import { isOutfitNode, outfitOfNode, cmdName } from "./assetkit.js";
 
 export const isPerson = (x) => x?.extentions?.da_kind === "person";
 // 프롬프트 칸에는 사람이 쓴 글만 보이고, 저장할 때 자동 글을 붙인다
@@ -36,17 +37,25 @@ export function personPanel(x, rv, dirty, opt = {}) {
     const row = ([k, l]) => { const v = o.parts[k] ?? {}; const bind = (e) => { o.parts[k] = v; }; const a = inp(v, "s", "간단히 (예: 흰 블라우스)", l + " 간단히"), d = inp(v, "d", "삽화용 상세 (색·소재·모양·상태)", l + " 상세"); a.addEventListener("input", bind, true); d.addEventListener("input", bind, true); return h("div", { class: "of-row" }, h("small", {}, l), a, d); };
     const wear = (x) => { p.outfit = JSON.parse(JSON.stringify(x.outfit)); sync(); paintO(); };
     const body = h("section", { class: "rp-card pg-card" }, h("header", { class: "of-h" }, h("b", {}, "복장"), h("span", { class: "mu small" }, "간단히 적은 것만 AI에게 들어가요. 상세는 삽화용 — ‘SDStudio로 보내기’를 누르면 외모·복장이 영어 태그로 바뀌어 SDStudio 캐릭터 프롬프트에 들어가요"), opt.toSd ? sdBtn() : null),
+      h("label", { class: "f" }, h("span", {}, "복장 이름 (커맨드용, 영어 · 비우면 커맨드에 복장 칸이 빠져요)"), inp(o, "name", "예: casual", "복장 이름")),
       h("div", { class: "of-grid" }, ...OUTFIT_PARTS.map(row), h("div", { class: "of-row" }, h("small", {}, "액세서리"), inp(o, "acc", "예: 은목걸이, 리본 머리끈", "액세서리"))),
       h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 프리셋"), ...pre.map((x, i) => h("span", { class: "of-pre" }, h("button", { type: "button", title: "이 복장으로 갈아입기", onclick: () => wear(x) }, x.name), h("button", { type: "button", class: "x", "aria-label": x.name + " 프리셋 지우기", onclick: () => { pre.splice(i, 1); sync(); paintO(); } }, "×"))),
-        h("button", { type: "button", class: "b flat", onclick: async () => { const n = (await ask("복장 프리셋 이름 (예: 교복, 잠옷)"))?.trim(); if (!n) return; pre.push({ name: n.slice(0, 20), outfit: JSON.parse(JSON.stringify(p.outfit)) }); sync(); paintO(); } }, "+ 지금 복장 저장")));
+        h("button", { type: "button", class: "b flat", onclick: async () => { const n = (await ask("복장 프리셋 이름 (예: 교복, 잠옷)"))?.trim(); if (!n) return; pre.push({ name: n.slice(0, 20), outfit: JSON.parse(JSON.stringify(p.outfit)) }); sync(); paintO(); } }, "+ 지금 복장 저장")),
+      wearRow());
     return body;
   }
   function sdBtn() { const b = h("button", { type: "button", class: "b flat", onclick: async () => { b.disabled = true; b.textContent = "태그로 바꾸는 중…"; try { const r = await opt.toSd(); dirty(); toast(`SDStudio ${r.created ? "새 캐릭터로" : "캐릭터 프롬프트에"} 넣었어요: ${r.tags.slice(0, 80)}${r.tags.length > 80 ? "…" : ""}`); } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "SDStudio로 보내기"; } } }, "SDStudio로 보내기"); return b; }
+  // 복장 노드 입히기: 지도의 복장 노드를 눌러 넣고 뺀다(이미지 커맨드·SDStudio 복장별 씬에 쓰임)
+  function wearRow() {
+    const fits = (opt.lore ?? []).filter(isOutfitNode); if (!fits.length) return h("p", { class: "mu small" }, "지도에서 ‘+ 로어북 → 복장’으로 복장 노드를 만들면 여기서 입힐 수 있어요.");
+    return h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 노드"), h("div", { class: "sp-chips" }, ...fits.map((n) => { const rid = n.extentions.da_rid, on = (p.wear ?? []).includes(rid);
+      return h("button", { type: "button", class: on ? "on" : "", "aria-pressed": String(on), title: cmdName(outfitOfNode(n).name) || "이름 없음", onclick: () => { p.wear = on ? p.wear.filter((r) => r !== rid) : [...(p.wear ?? []), rid]; sync(); paintO(); } }, String(n.comment ?? "").trim() || "복장"); })));
+  }
   const paintO = () => wrapO.replaceChildren(outfitCard());
 
   return h("div", { class: "rp person" },
     h("p", { class: "mu small" }, "장기기억 플러그인의 인물 위키 칸이에요. 적은 내용은 프롬프트 끝에 자동으로 붙어 AI에게 들어가요(시험 대화에서 바로 확인돼요). 빈 칸은 넣지 않아요."),
-    card("신상", null, ...FIELDS.id.map(field)),
+    card("신상", null, field(["en", "영어 이름 (이미지 커맨드용)", 0, "예: alice — <img=\"alice.happy.clear\">"]), ...FIELDS.id.map(field)),
     card("기본 성격", null, ...FIELDS.core.map(field)),
     h("section", { class: "rp-card pg-card" }, h("header", {}, h("b", {}, "성향"), h("span", { class: "mu small" }, "가운데가 보통 · 끝으로 갈수록 뚜렷해요. 끌거나 ←→ 키로 움직여요(지우기 키로 보통). 뚜렷한 성향만 AI에게 들어가요")), h("div", { class: "pg-grid" }, ...AXES.map(gauge))),
     (paintO(), wrapO),

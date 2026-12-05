@@ -44,6 +44,6 @@ app.whenReady().then(() => {
   win.webContents.session.setPermissionRequestHandler((_w, p, cb) => cb(p === "clipboard-sanitized-write"));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(ORIGIN + "/")) e.preventDefault(); });
-  win.loadURL(ORIGIN + "/" + (() => { const q = [process.env.DUSK_ALL && "all=1", process.env.DUSK_NO_TOUR && "notour=1"].filter(Boolean).join("&"); return q ? "?" + q : ""; })()); // 베타: 모듈·페르소나·플러그인은 숨김(DUSK_ALL=1이면 보임)
+  win.loadURL(ORIGIN + "/" + (() => { const q = [process.env.DUSK_ALL && "all=1", process.env.DUSK_NO_TOUR && "notour=1", process.env.DUSK_BARE_BOT && "bare=1"].filter(Boolean).join("&"); return q ? "?" + q : ""; })()); // 베타: 모듈·페르소나·플러그인은 숨김(DUSK_ALL=1이면 보임)
 }).catch((e) => { dialog.showErrorBox("시작하지 못했어요", String(e?.message ?? e)); app.quit(); });
 app.on("window-all-closed", () => { cli.close(); app.quit(); });

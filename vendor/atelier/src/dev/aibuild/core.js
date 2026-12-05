@@ -13,7 +13,7 @@ const withKind = (k, fn) => { const p = KIND; KIND = k === 'module' ? 'module' :
 const MODULE_ONLY_OFF = ['greeting', 'choiceGreeting'];
 const MODULE_NOTE = '\n\n[편집 대상: 모듈]\n이 원고는 캐릭터가 아니라 RisuAI 모듈이다. 모듈에는 성격·시나리오·첫 메시지·초기 변수(defaultVariables)가 없다. description은 모듈 설명이고, 로어북·정규식·트리거(Lua)만 다룬다. 초기 변수는 Lua의 onStart 등에서 setChatVar로 설정하라.';
 const withExt = (on, fn) => { const p = EXT_OK; EXT_OK = !!on; try { return fn(); } finally { EXT_OK = p; } };
-const EXT_KEYS = ['da_rid', 'da_rule', 'da_folder', 'da_parent', 'da_place', 'da_kind', 'da_person'];
+const EXT_KEYS = ['da_rid', 'da_rule', 'da_folder', 'da_parent', 'da_place', 'da_kind', 'da_person', 'da_outfit', 'da_assetguide'];
   function editable(raw) {
     const r = {};
     for (const f of FIELDS) if (Object.hasOwn(raw, f)) r[f] = clone(raw[f]);

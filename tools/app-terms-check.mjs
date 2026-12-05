@@ -6,7 +6,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const rd = (f) => fs.readFileSync(path.join(root, f), "utf8");
 const doc = rd("docs/APP-TERMS.md");
 // 사전에 안 넣어도 되는 흔한 동작 말
-const COMMON = new Set(["튜토리얼 다시 보기", "열기", "복제", "삭제", "지우기", "닫기", "저장", "취소", "확인", "되돌리기", "다시 하기", "더 보기", "설정", "새 채팅", "다시 생성", "이름 바꾸기", "고르기 끝", "시험", "폴더 밖", "적용", "버리기", "열어서 자세히", "전체 보기", "risum 내보내기", "토글 지우기", "꾸러미 통째로 지우기", "그룹과 안의 것 모두 지우기"]);
+const COMMON = new Set(["튜토리얼 다시 보기", "업데이트 확인", "열기", "복제", "삭제", "지우기", "닫기", "저장", "취소", "확인", "되돌리기", "다시 하기", "더 보기", "설정", "새 채팅", "다시 생성", "이름 바꾸기", "고르기 끝", "시험", "폴더 밖", "적용", "버리기", "열어서 자세히", "전체 보기", "risum 내보내기", "토글 지우기", "꾸러미 통째로 지우기", "그룹과 안의 것 모두 지우기"]);
 const terms = new Map(); // 말 → 나온 곳
 const add = (t, where) => {
   t = String(t).replace(/\$\{[^}]*\}/g, " ").replace(/[…✓]/g, "").replace(/\(.*?\)/g, "").replace(/^[+·\s]+|[\s·]+$/g, "").replace(/\s+/g, " ").trim();

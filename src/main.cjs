@@ -38,6 +38,11 @@ const cliMod = require("./cli.cjs"), cli = cliMod.createCliServer();
 on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token }; });
 on("cli:state", async () => { await cli.ready; const [claude, codex] = await Promise.all([cliMod.status("claude-cli"), cliMod.status("codex-cli")]); return { url: cli.url, token: cli.token, claude, codex }; });
 on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ role: "user", content: "연결 시험이에요. '연결됨'이라고만 답해 주세요." }])).text);
+// ---- 앱 자동 업데이트(GitHub 최신 릴리스) ----
+const upd = require("./updater.cjs");
+on("upd:check", () => upd.check());
+ipcMain.handle("upd:install", (e) => { own(e); return upd.install((p) => { if (!e.sender.isDestroyed()) e.sender.send("upd:progress", p); }); });
+on("upd:auto", () => app.isPackaged && !process.env.DUSK_NO_UPDATE);
 app.whenReady().then(() => {
   protocol.handle("dusk", serve);
   const win = new BrowserWindow({ width: 1500, height: 940, minWidth: 900, minHeight: 560, title: "Dusk Studio", backgroundColor: "#17161d", webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false } });

@@ -4,3 +4,4 @@ contextBridge.exposeInMainWorld("duskHost", {
   loadSecrets: () => i.invoke("secret:load"), saveSecrets: (o) => i.invoke("secret:save", o),
 });
 contextBridge.exposeInMainWorld("duskCli", { runtime: () => i.invoke("cli:runtime"), state: () => i.invoke("cli:state"), test: (kind, model) => i.invoke("cli:test", kind, model) });
+contextBridge.exposeInMainWorld("duskUpdate", { check: () => i.invoke("upd:check"), install: () => i.invoke("upd:install"), auto: () => i.invoke("upd:auto"), onProgress: (f) => i.on("upd:progress", (_e, p) => f(p)) });

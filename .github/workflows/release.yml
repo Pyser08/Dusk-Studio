@@ -56,6 +56,11 @@ jobs:
             dist/*.exe
             dist/*.AppImage
             dist/*.tar.gz
+      - name: 자동 업데이트 정보(latest.json)
+        if: startsWith(github.ref, 'refs/tags/') && runner.os == 'Linux'
+        shell: bash
+        run: |
+          node -e 'const b=require("./out/build.json");require("fs").writeFileSync("dist/latest.json",JSON.stringify({sha:b.sha,date:b.date,tag:process.env.GITHUB_REF_NAME,assets:{win:"Dusk-Studio-aleph-1-win-x64.exe",macArm:"Dusk-Studio-aleph-1-mac-arm64.zip",macX64:"Dusk-Studio-aleph-1-mac-x64.zip",appimage:"Dusk-Studio-aleph-1-linux-x86_64.AppImage"}}))'
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
@@ -67,3 +72,4 @@ jobs:
             dist/*.exe
             dist/*.AppImage
             dist/*.tar.gz
+            dist/latest.json

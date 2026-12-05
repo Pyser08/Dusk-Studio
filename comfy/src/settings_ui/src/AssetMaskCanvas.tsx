@@ -50,7 +50,7 @@ export function AssetMaskCanvas({ width, height, regions, selected, disabled, la
       finish(); event.currentTarget.releasePointerCapture(event.pointerId);
     }}
     onLostPointerCapture={event => { if (drag.current?.pointer === event.pointerId) finish(); }}>
-    <rect width={width} height={height} fill="var(--panel, #fffdfb)" />
+    <rect width={width} height={height} fill="var(--panel, #ffffff)" />
     {regions.map((region, index) => {
       const box = preview?.id === region.id ? preview.box : region.box;
       const color = maskRegionColor(index);

@@ -29,20 +29,20 @@ export function WorkshopSwitcher({ current, onOpen }: { current: Workshop; onOpe
     if (event.key === "ArrowDown" && !open) { event.preventDefault(); onOpen(); setOpen(true); }
   }}>
     <button ref={trigger} type="button" className="brand workshop-trigger" aria-expanded={open} aria-controls={id}
-      aria-label={`Comfy 공방 ${active.label} · 작업 공간 전환`} onClick={() => { if (!open) onOpen(); setOpen(value => !value); }}>
+      aria-label={`Dusk Comfy ${active.label} · 작업 공간 전환`} onClick={() => { if (!open) onOpen(); setOpen(value => !value); }}>
       <span className="brand-mark"><ActiveIcon size={20} /></span>
       <span className="workshop-brand-text">
-        <strong>Comfy<span>공방</span><Sparkles size={12} /></strong>
+        <strong>Dusk<span>Comfy</span><Sparkles size={12} /></strong>
         <small>{active.label}</small>
       </span>
       <ChevronDown size={15} className="workshop-caret" />
     </button>
     {open && <nav id={id} className="workshop-popover" aria-label="작업 공간 선택">
       <p>작업 공간 전환</p>
-      {workspaces.map(({ id: key, label, description, href, icon: Icon }) => {
+      {workspaces.filter(({ id: key }) => !disabledWorkshops.has(key)).map(({ id: key, label, description, href, icon: Icon }) => {
         const content = <>
           <span className="workshop-option-icon"><Icon size={19} /></span>
-          <span><strong>Comfy 공방 {label}</strong><small>{description}</small></span>
+          <span><strong>{label}</strong><small>{description}</small></span>
           {key === current && <Check size={16} className="workshop-selected" />}
         </>;
         if (disabledWorkshops.has(key)) {

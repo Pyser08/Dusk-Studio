@@ -11,4 +11,9 @@
 - 함께 들어 있는 제3자 데이터·글꼴은 각자의 라이선스를 따릅니다(`README.md`의 Third-Party Licenses).
 
 ## 바꾼 것
-(개조하면서 여기에 적습니다)
+- 이름: 화면 브랜드를 "Dusk Comfy"로(창 제목·작업 공간 전환 단추).
+- 삽화·감정 삽화 작업 공간을 끔(`WorkshopNavigation.tsx`의 `disabledWorkshops`, 전환 목록에서도 숨김). 에셋·배경 에셋·로라·설정만 남음. 백엔드 코드는 아직 그대로 둠.
+- 색: 설정 화면(settings_ui) 장미색 팔레트를 Dusk Studio 보라색 팔레트로.
+- 업데이트: 공식 저장소를 `Pyser08/Dusk-Studio`의 `comfy-dist` 브랜치로(`comfy_installer/updater.py`, `packaging/windows/repair_git_update.ps1`). 그 브랜치는 저장소의 `comfy/` 폴더만 떼어 CI(`.github/workflows/comfy-dist.yml`)가 올린다.
+- macOS 번들 ID를 `io.github.pyser08.duskcomfy`로.
+- 원본의 `.github`(macOS 패키지 워크플로)는 뺐다.

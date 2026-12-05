@@ -1,8 +1,8 @@
 # Keep this script ASCII-only, without BOM.
 param(
     [switch]$Force,
-    [string]$Repository = 'https://github.com/lbh848/comfyui_hooking_server',
-    [string]$Branch = 'main'
+    [string]$Repository = 'https://github.com/Pyser08/Dusk-Studio',
+    [string]$Branch = 'comfy-dist'
 )
 
 $ErrorActionPreference = 'Stop'

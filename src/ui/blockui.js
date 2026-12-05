@@ -1,6 +1,7 @@
 // 블럭 흐름 화면(앱 쪽): 왼쪽 팔레트 · 지도 동작(blk:*) · 오른쪽 패널의 블럭·토글 편집.
 // 데이터는 blockstore(숨은 로어북 항목), 편집 규칙은 blockedit(순수). 고칠 때는 env.change()로 감싸 되돌리기·저장이 같이 된다.
 import { h, B, I, ic, toast, ask, box } from "./lib.js";
+import { sizable } from "./sizer.js";
 import { PALETTE, GROUP_LABEL, searchPalette, newBlock, attach, newToggle, setAt, getAt, removeAt, moveAt, blockTitle, blockIssues, VAR_OP_TEXT, SET_TEXT } from "./blockedit.js";
 import { blocksOf, setBlocks } from "./blockstore.js";
 import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults, HUD_FROM_STATUS, buildHudPack, CHOICE_DEFAULT, buildChoicePack, setBgPart, bgField, DIRECTOR_DEFAULT, buildDirectorPack, STYLE_DEFAULT, buildStylePack, INV_DEFAULT, buildInventoryPack, QUEST_DEFAULT, buildQuestPack, NPC_DEFAULT, buildNpcPack, LINT_DEFAULT, buildLintPack } from "./packs.js";
@@ -78,7 +79,7 @@ export function paletteEl(env) {
   const list = searchPalette(q), groups = ["when", "if", "do", "toggle"].map((g) => [g, list.filter((p) => p.group === g)]).filter(([, l]) => l.length);
   const recent = ls.get(LS.recent, []).map((id) => PALETTE.find((p) => p.id === id)).filter(Boolean);
   const search = h("input", { type: "search", class: "bq", placeholder: "찾기 — 체력, 버튼, 확률…", value: q, "aria-label": "블럭 찾기", oninput: (e) => { env.palQ = e.target.value; const pos = e.target.selectionStart; env.redrawPal(); const i = document.querySelector(".bpal .bq"); i?.focus(); i?.setSelectionRange(pos, pos); } });
-  return h("aside", { class: "bpal" },
+  return sizable(h("aside", { class: "bpal" },
     h("div", { class: "ph" }, h("b", { title: "블럭 팔레트 (Dusk 기능): 언제·만약·하기를 골라 자동 동작을 짜요. 저장하면 트리거(Lua)로 봇에 들어가요" }, "블럭 팔레트"), h("span", { class: "grow" }), I("side", "팔레트 접기", () => { ls.set(LS.fold, true); env.redraw(); })),
     search,
     h("div", { class: "seg ptabs" }, [["packs", "꾸러미", "여러 블럭을 묶은 완성 기능(상태 태그·상태창 등)"], ["blocks", "블럭", "언제·만약·하기·토글 낱개"]].map(([k, t, tip]) => h("button", { title: tip, class: tab === k ? "on" : "", onclick: () => { ls.set(LS.tab, k); env.redrawPal(); } }, t))),
@@ -86,7 +87,7 @@ export function paletteEl(env) {
       h("div", { class: "plist" }, groups.length ? groups.map(([g, l]) => h("section", { class: "pgrp" }, h("h4", { class: "g-" + g }, GROUP_LABEL[g]), l.map(item))) : h("p", { class: "mu small" }, "맞는 블럭이 없어요"),
         h("p", { class: "mu small ptip" }, env.sel?.startsWith("b:") ? "고른 블럭이 있어요 — 만약·하기를 누르면 그 블럭에 붙어요." : "누르면 새 블럭, 끌어서 블럭 위에 놓으면 거기에 붙어요.")),
     recent.length ? h("div", { class: "precent" }, h("small", { class: "mu" }, "최근 쓴 것"), recent.map(item)) : null,
-    h("small", { class: "mu pfoot" }, `블럭 ${d.blocks.length} · 토글 ${d.toggles.length}`));
+    h("small", { class: "mu pfoot" }, `블럭 ${d.blocks.length} · 토글 ${d.toggles.length}`)), { key: "bpal", edge: "right", min: 200, max: 520 });
 }
 function startDrag(env, p, e) {
   if (e.button !== 0) return; const btn = e.currentTarget, sx = e.clientX, sy = e.clientY; let ghost = null;

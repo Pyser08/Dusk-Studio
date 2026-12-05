@@ -331,3 +331,5 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 /* AI 입력줄: 구독 CLI 모델·노력 */
 .cmp .mdl{display:flex;gap:4px;align-items:center}.cmp .mdl[hidden]{display:none}
 .cmp .mdl select{font-size:12px;padding:3px 6px;border-radius:8px;border:1px solid var(--ln);background:var(--soft);color:var(--tx);width:auto;max-width:none;flex:none}
+
+.wedge,.wedge *{cursor:ew-resize!important}body.wsizing,body.wsizing *{cursor:ew-resize!important;user-select:none}.test.wedge{box-shadow:inset 3px 0 0 var(--ac)}.sheet.side.wedge,.pv.wedge{box-shadow:var(--sh),inset 3px 0 0 var(--ac)}.bpal.wedge{box-shadow:inset -3px 0 0 var(--ac)}

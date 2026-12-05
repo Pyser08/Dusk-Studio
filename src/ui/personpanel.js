@@ -1,16 +1,16 @@
 // 인물 로어북 옆 칸의 '인물 정보' 카드들. 성향 10축은 막대를 끌거나(←→ 키) 직접 움직인다.
 import { h } from "./lib.js";
 import { AXES, AXIS_LABEL, AXIS_ENDS, FIELDS, OUTFIT_PARTS, ensurePerson, stripBlock, withBlock } from "./person.js";
-import { ask } from "./lib.js";
+import { ask, toast, fail } from "./lib.js";
 import { peopleAxisBandDescription } from "./axesdef.js";
 
 export const isPerson = (x) => x?.extentions?.da_kind === "person";
 // 프롬프트 칸에는 사람이 쓴 글만 보이고, 저장할 때 자동 글을 붙인다
 export const promptView = (x, rv) => ({ get content() { return stripBlock(rv.content); }, set content(t) { rv.content = withBlock(t, x.comment, x.extentions?.da_person); } });
 
-export function personPanel(x, rv, dirty) {
+export function personPanel(x, rv, dirty, opt = {}) {
   const p = ensurePerson(x); p.axes ??= {};
-  const sync = () => { rv.content = withBlock(stripBlock(rv.content), x.comment, p); dirty(); };
+  const sync = () => { (x.extentions ??= {}).da_person = p; rv.content = withBlock(stripBlock(rv.content), x.comment, p); dirty(); opt.onChange?.(); };
   const field = ([k, label, area, hint]) => h("label", { class: "f" }, h("span", {}, label), h(area ? "textarea" : "input", { value: p[k] ?? "", rows: area ? 2 : null, placeholder: hint ?? "", spellcheck: false, "aria-label": label, oninput: (e) => { p[k] = e.target.value; sync(); } }));
   const card = (title, sub, ...k) => h("section", { class: "rp-card" }, h("header", {}, h("b", {}, title), sub ? h("span", { class: "mu small" }, sub) : null), ...k);
 
@@ -35,12 +35,13 @@ export function personPanel(x, rv, dirty) {
     const inp = (obj, k, ph, label) => h("input", { value: obj[k] ?? "", placeholder: ph, spellcheck: false, "aria-label": label, oninput: (e) => { obj[k] = e.target.value; if (!String(obj.s ?? "").trim() && !String(obj.d ?? "").trim() && obj !== o) for (const [pk, v] of Object.entries(o.parts)) if (v === obj) delete o.parts[pk]; sync(); } });
     const row = ([k, l]) => { const v = o.parts[k] ?? {}; const bind = (e) => { o.parts[k] = v; }; const a = inp(v, "s", "간단히 (예: 흰 블라우스)", l + " 간단히"), d = inp(v, "d", "삽화용 상세 (색·소재·모양·상태)", l + " 상세"); a.addEventListener("input", bind, true); d.addEventListener("input", bind, true); return h("div", { class: "of-row" }, h("small", {}, l), a, d); };
     const wear = (x) => { p.outfit = JSON.parse(JSON.stringify(x.outfit)); sync(); paintO(); };
-    const body = h("section", { class: "rp-card pg-card" }, h("header", {}, h("b", {}, "복장"), h("span", { class: "mu small" }, "간단히 적은 것만 AI에게 들어가요. 상세는 삽화(그림 만들기)용이에요")),
+    const body = h("section", { class: "rp-card pg-card" }, h("header", { class: "of-h" }, h("b", {}, "복장"), h("span", { class: "mu small" }, "간단히 적은 것만 AI에게 들어가요. 상세는 삽화용 — ‘SDStudio로 보내기’를 누르면 외모·복장이 영어 태그로 바뀌어 SDStudio 캐릭터 프롬프트에 들어가요"), opt.toSd ? sdBtn() : null),
       h("div", { class: "of-grid" }, ...OUTFIT_PARTS.map(row), h("div", { class: "of-row" }, h("small", {}, "액세서리"), inp(o, "acc", "예: 은목걸이, 리본 머리끈", "액세서리"))),
       h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 프리셋"), ...pre.map((x, i) => h("span", { class: "of-pre" }, h("button", { type: "button", title: "이 복장으로 갈아입기", onclick: () => wear(x) }, x.name), h("button", { type: "button", class: "x", "aria-label": x.name + " 프리셋 지우기", onclick: () => { pre.splice(i, 1); sync(); paintO(); } }, "×"))),
         h("button", { type: "button", class: "b flat", onclick: async () => { const n = (await ask("복장 프리셋 이름 (예: 교복, 잠옷)"))?.trim(); if (!n) return; pre.push({ name: n.slice(0, 20), outfit: JSON.parse(JSON.stringify(p.outfit)) }); sync(); paintO(); } }, "+ 지금 복장 저장")));
     return body;
   }
+  function sdBtn() { const b = h("button", { type: "button", class: "b flat", onclick: async () => { b.disabled = true; b.textContent = "태그로 바꾸는 중…"; try { const r = await opt.toSd(); dirty(); toast(`SDStudio ${r.created ? "새 캐릭터로" : "캐릭터 프롬프트에"} 넣었어요: ${r.tags.slice(0, 80)}${r.tags.length > 80 ? "…" : ""}`); } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = "SDStudio로 보내기"; } } }, "SDStudio로 보내기"); return b; }
   const paintO = () => wrapO.replaceChildren(outfitCard());
 
   return h("div", { class: "rp person" },

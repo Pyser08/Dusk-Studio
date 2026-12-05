@@ -274,12 +274,12 @@ test("겹치면 옮긴 것이 가장 가까운 빈칸으로(다른 것은 그대
   assert.deepEqual(placeFree([{ key: "m", x: 500, y: 500, w: 10, h: 10 }, items[0]], ["m"]), {}, "안 겹치면 그대로");
 });
 
-test("소속 그룹 설명 노드: 그룹 안 맨 앞, 그룹 항목 프롬프트를 보여 줌, 그룹과 함께만 사라짐", () => {
+test("소속 그룹 장소 노드: 그룹 안 맨 앞, 그룹 항목 프롬프트를 보여 줌, 그룹과 함께만 사라짐", () => {
   const o = { globalLore: [], customscript: [], triggerscript: [] }, fid = newGroup(o, k, "aff", { name: "게헨나" }), g = o.globalLore.find((e) => e.extentions?.da_folder?.id === fid);
   newNode(o, k, "person", { parent: fid, name: "히나" });
   ruledView(g).content = "게헨나는 자유로운 학교다";
   let M = mapModel(o, k), f = M.folders.get(fid);
-  assert.equal(f.kids[0].gdesc, true); assert.equal(f.kids[0].desc, "게헨나는 자유로운 학교다"); assert.equal(f.kids[0].name, "게헨나 설명");
+  assert.equal(f.kids[0].gdesc, true); assert.equal(f.kids[0].desc, "게헨나는 자유로운 학교다"); assert.equal(f.kids[0].name, "게헨나"); assert.equal(f.kids[0].kind, "place");
   assert.ok(!M.nodes.some((n) => n.gdesc), "로어북 노드 목록(선·개수)에는 안 들어감");
   const plain = newGroup(o, k, "group", { name: "그냥 그룹" }); assert.ok(!mapModel(o, k).folders.get(plain).kids.some((n) => n.gdesc), "보통 그룹엔 없음");
   removeItems(o, k, [o.globalLore.indexOf(g)], { withKids: true }); M = mapModel(o, k);

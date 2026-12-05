@@ -1,8 +1,9 @@
 // Dusk 코드(AI 제작·SDStudio)가 기대하는 risuai API를 엔진 위에 얹는다.
 export const E = () => globalThis.duskEngine;
+import { normalizeAi, dbFields } from "./aisettings.js";
 export let secrets = {};
 const enc = new TextEncoder(), dec = new TextDecoder();
-export async function loadSecrets() { secrets = (await duskHost.loadSecrets()) ?? {}; secrets.local ??= {}; secrets.api ??= {}; }
+export async function loadSecrets() { secrets = (await duskHost.loadSecrets()) ?? {}; secrets.local ??= {}; secrets.api = normalizeAi(secrets.api ?? {}); }
 export const saveSecrets = () => duskHost.saveSecrets(secrets);
 const kvGet = async (k) => { const v = await duskHost.get(k); return v ? dec.decode(v) : null; };
 // 저장 이름이 파일 이름이 되므로 긴 이름은 줄인다
@@ -38,6 +39,13 @@ export function relay(r, again) {
   });
   return { ...r, result: out };
 }
+// 보조 모델 요청: 보조 설정을 잠깐 db에 넣었다가 메인으로 돌려놓는다(요청은 한 번에 하나씩 줄 세움)
+let subQ = Promise.resolve();
+function withSub(fn) {
+  const run = async () => { const d = E().DBState.db, F = E().LLMFormat, sub = dbFields(secrets.api, "sub", F), main = dbFields(secrets.api, "main", F); if (!sub || !main) return fn(); Object.assign(d, sub); try { return await fn(); } finally { Object.assign(d, main); } };
+  const p = subQ.then(run, run); subQ = p.catch(() => {}); return p;
+}
+const callLLM = async (o) => { const r = await E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel, forceStreaming: true }, o.mode ?? "model"); return relay(r, () => E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel }, o.mode ?? "model")); };
 export function makeApi(changed) {
   const snap = (x) => E().snap(x), db = () => E().DBState.db;
   const noop = async () => {};
@@ -51,7 +59,7 @@ export function makeApi(changed) {
     getChatFromIndex: async (c, t) => snap(db().characters[c]?.chats?.[t]), setChatToIndex: async (c, t, v) => { db().characters[c].chats[t] = snap(v); changed(); },
     readImage: (p) => E().readImage(p), saveAsset: (d, id, name) => E().saveAsset(d, id ?? "", name ?? ""),
     // AI 제작 요청은 스트리밍으로 받고, 조각이 올 때마다 화면(작업 중계)에 알린다. 받은 조각은 그대로 넘긴다.
-    runLLMModel: async (o) => { const r = await E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel, forceStreaming: true }, o.mode ?? "model"); return relay(r, () => E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel }, o.mode ?? "model")); },
+    runLLMModel: async (o) => { if (o.mode === "submodel") return withSub(() => callLLM(o)); return callLLM(o); },
     nativeFetch: proxyFetch, getColorScheme: async () => ({ scheme: { type: "dark" } }), getRuntimeInfo: async () => ({ platform: "dusk-desktop" }),
     showContainer: noop, hideContainer: noop, getRootDocument: async () => null, checkCharOrder: async () => E().checkCharOrder(), addRisuReplacer: noop, removeRisuReplacer: noop, addRisuScriptHandler: noop, removeRisuScriptHandler: noop, requestPluginPermission: async () => false,
   };

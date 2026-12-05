@@ -32,6 +32,16 @@ test("인물·복장 이름이 지침 커맨드 목록에 자동으로", () => {
   fit.extentions.da_outfit.name = "uniform"; assert.ok(syncAssets(o, K)); assert.ok(o.globalLore.find((e) => e.comment === GUIDE_NAME).content.includes("alice.uniform.")); assert.ok(!syncAssets(o, K));
   assert.equal(o.globalLore.find((e) => e.comment === GUIDE_NAME).content.match(/dusk-assets\}\}/g).length, 2);
 });
+test("직접 넣은 씬 에셋도 지침에 추가 커맨드로", () => {
+  const o = { globalLore: [person("앨리스", { en: "alice", outfit: { name: "casual", parts: { top: { s: "후드티" } } } })] };
+  ensureAssetKit(o, K);
+  o.additionalAssets = [["alice.casual.happy.clear", "a", "png"], ["alice.casual.swimming", "b", "png"], ["bob.dance", "c", "png"]];
+  assert.ok(syncAssets(o, K));
+  const g = o.globalLore.find((e) => e.comment === GUIDE_NAME).content;
+  assert.ok(g.includes("extra commands (only for this character): swimming"), g);
+  assert.ok(!g.includes("happy.clear,") && !g.includes("dance"), g);
+  o.additionalAssets.pop(); o.additionalAssets.pop(); assert.ok(syncAssets(o, K)); assert.ok(!o.globalLore.find((e) => e.comment === GUIDE_NAME).content.includes("extra commands"));
+});
 test("복장 노드는 AI에게 안 켜진다", () => {
   const lore = []; newOutfitNode(lore); riskReach(lore);
   assert.equal(lore[0].alwaysActive, false); assert.equal(lore[0].key, ""); assert.equal(lore[0].content, "");

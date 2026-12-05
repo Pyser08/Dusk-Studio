@@ -3,6 +3,10 @@
 // 지침 끝의 자동 글(인물·복장 목록)이 저장할 때 다시 쓰인다. 지침 본문·정규식(테두리 디자인)은 사람이든 AI든 자유롭게 고쳐도 된다.
 import { newId } from "../../vendor/atelier/src/engine/util.js";
 import { ruledView } from "./map.js";
+import { SD_DEFAULT } from "./sddefault.js";
+
+// 기본 씬 이름(지침 본문이 이미 설명하는 것). 이 밖의 이름으로 들어온 에셋은 지침 끝에 "추가 커맨드"로 따로 적는다
+const BUILTIN = new Set(SD_DEFAULT.scenes.map((s) => s.name));
 
 export const GUIDE_NAME = "[에셋] 이미지 지침", REGEX_NAME = "에셋 이미지";
 const t = (s) => String(s ?? "").trim();
@@ -100,13 +104,22 @@ export function newOutfitNode(lore, name = "새 복장") {
 const OPEN = "{{// dusk-assets}}", CLOSE = "{{// /dusk-assets}}";
 const BLOCK = /\n*\{\{\/\/ dusk-assets\}\}[\s\S]*?\{\{\/\/ \/dusk-assets\}\}\n*/g;
 export const stripAssets = (s) => String(s ?? "").replace(BLOCK, "\n").replace(/^\n+|\n+$/g, "");
-export function commandList(lore) {
+// 봇에 실제로 들어 있는 에셋 이름(SDStudio·Dusk Comfy·직접 넣기 어느 쪽이든)에서 인물 커맨드 뒤의 씬 이름을 모은다
+const assetNames = (assets) => (assets ?? []).map((a) => t(Array.isArray(a) ? a[0] : a?.name)).filter(Boolean);
+export function extraScenes(names, prefixes) {
+  const out = new Set();
+  for (const n of names) for (const pre of prefixes) if (n.startsWith(pre)) { const rest = n.slice(pre.length); if (rest && !BUILTIN.has(rest) && !prefixes.some((q) => q !== pre && q.startsWith(pre) && n.startsWith(q))) out.add(rest); }
+  return [...out].sort();
+}
+export function commandList(lore, assets) {
+  const names = assetNames(assets);
   const people = (lore ?? []).filter((e) => e?.extentions?.da_kind === "person" && e.enabled !== false);
   if (!people.length) return "";
   const lines = people.map((e) => {
     const c = personCmd(e), fits = outfitsOf(lore, e), named = fits.filter((f) => f.name), plain = fits.length === 0 || fits.some((f) => !f.name);
     const forms = [...named.map((f) => `'${c}.${f.name}.'`), ...(plain ? [`'${c}.'`] : [])];
-    return `- ${t(e.comment) || c}: ${forms.join(" / ")}`;
+    const extra = extraScenes(names, forms.map((f) => f.slice(1, -1)));
+    return `- ${t(e.comment) || c}: ${forms.join(" / ")}${extra.length ? `\n  extra commands (only for this character): ${extra.join(", ")}` : ""}`;
   });
   return `${OPEN}\n## Character Command list (replace '[Character].[Outfit].' with one of these, matching who is shown and what they wear)\n${lines.join("\n")}\n${CLOSE}`;
 }
@@ -114,7 +127,7 @@ const guideOf = (lore) => (lore ?? []).find((e) => e?.extentions?.da_assetguide)
 // 저장할 때: 지침 항목이 있으면 끝의 자동 글을 지금 인물·복장으로 맞춘다. 바뀌었으면 true
 export function syncAssets(o, k) {
   const lore = o[k.lore], g = guideOf(lore); if (!g) return false;
-  const v = ruledView(g), body = stripAssets(v.content), list = commandList(lore), next = list ? body + "\n\n" + list : body;
+  const v = ruledView(g), body = stripAssets(v.content), list = commandList(lore, o.additionalAssets), next = list ? body + "\n\n" + list : body;
   if (v.content === next) return false;
   v.content = next; return true;
 }

@@ -1,4 +1,6 @@
-# Dusk Atelier Desktop (개인용 시험판)
+# Dusk Studio ℵ-1 (베타)
+
+> 예전 이름 Dusk Atelier Desktop. 베타에서는 모듈·페르소나·플러그인 만들기를 꺼 뒀어요(`DUSK_ALL=1`로 켜면 보임). 라이선스 GPL-3.0(`LICENSE`, 함께 든 코드는 `NOTICE.md`).
 
 봇·모듈을 만들고 리스와 같은 엔진으로 바로 시험하는 앱이에요. 리스 서버와 화면은 들어 있지 않아요.
 

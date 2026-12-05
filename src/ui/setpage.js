@@ -23,7 +23,7 @@ export function openSettings(env, tab = "conn") {
   const body = h("div", { class: "sp-body" }), nav = h("nav", { class: "sp-nav" });
   const close = () => { page.remove(); removeEventListener("keydown", esc); env.draw(); };
   const esc = (e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) close(); };
-  const page = h("div", { class: "setpage", role: "dialog", "aria-label": "설정" }, h("div", { class: "sp-head" }, h("b", {}, "설정"), I("x", "닫기", close)), h("div", { class: "sp-main" }, nav, body));
+  const page = h("div", { class: "setpage", role: "dialog", "aria-label": "설정" }, h("div", { class: "sp-head" }, h("b", {}, "설정"), h("small", { class: "mu" }, "Dusk Studio " + __STUDIO__), I("x", "닫기", close)), h("div", { class: "sp-main" }, nav, body));
   const inp = (o, k, p = {}) => h("input", { type: p.type ?? "text", value: o[k] ?? "", placeholder: p.ph ?? "", spellcheck: false, autocomplete: "off", "aria-label": p.label ?? k, oninput: (e) => { o[k] = p.type === "number" ? (e.target.value === "" ? undefined : +e.target.value) : e.target.value; save(); p.then?.(); } });
   const fld = (t, el, hint) => h("label", { class: "f" }, h("span", {}, t), el, hint ? h("small", { class: "mu" }, hint) : null);
   const card = (title, ...k) => h("section", { class: "sp-card" }, title ? h("h4", {}, title) : null, ...k);

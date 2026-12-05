@@ -38,7 +38,7 @@ export async function sendToSd({ api, target, name, p, outfits = [] }) {
   const tag = async (src) => (src ? readTags(await readAll(await api.runLLMModel({ messages: tagMessages(src), mode: "submodel" }))) : "");
   const lookTags = await tag(look);
   sd ??= createSdStudio(api);
-  let proj = await sd.loadProject(target), made = 0, done = [];
+  let proj = await sd.loadProject(target), made = 0, done = [], detail = [];
   const who = cmdName(p.en) || cmdName(name) || "char";
   const ids = (p.sdChars ??= {}); if (p.sdChar && !ids[""]) ids[""] = p.sdChar;
   for (const f of fits) {
@@ -47,9 +47,9 @@ export async function sendToSd({ api, target, name, p, outfits = [] }) {
     let c = P.charOf(proj, ids[key] ?? "") ?? proj.chars.find((x) => x.name === label);
     if (!c) { const r = addDefaultChar(proj, { name: label, en, prompt: lookTags }, outfitTags); proj = r.project; c = P.charOf(proj, r.id); made++; }
     else proj = P.updateChar(proj, c.id, { prompt: lookTags, en });
-    ids[key] = c.id; done.push(label);
+    ids[key] = c.id; done.push(label); detail.push({ name: f.name || "default", en, cid: c.id, outfitTags });
   }
   p.sdChar = ids[""] ?? Object.values(ids)[0];
   await sd.saveProject(target, proj);
-  return { tags: lookTags || done.join(", "), created: made > 0, chars: done };
+  return { tags: lookTags || done.join(", "), created: made > 0, chars: done, look: lookTags, fits: detail, who, project: proj };
 }

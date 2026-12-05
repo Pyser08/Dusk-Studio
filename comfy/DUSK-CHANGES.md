@@ -17,3 +17,7 @@
 - 업데이트: 공식 저장소를 `Pyser08/Dusk-Studio`의 `comfy-dist` 브랜치로(`comfy_installer/updater.py`, `packaging/windows/repair_git_update.ps1`). 그 브랜치는 저장소의 `comfy/` 폴더만 떼어 CI(`.github/workflows/comfy-dist.yml`)가 올린다.
 - macOS 번들 ID를 `io.github.pyser08.duskcomfy`로.
 - 원본의 `.github`(macOS 패키지 워크플로)는 뺐다.
+
+## Dusk Studio 연동
+- `src/dusk_bridge.py` 추가: `/api/dusk/health`, `/api/dusk/batch` (인물 × 복장 × 씬 일괄 생성, 차례대로), 진행·취소 API.
+- `src/server.py`: 에셋 생성 처리 본문을 `_asset_generate_from_body(body)`로 분리(동작 동일), bridge 등록 한 줄 추가.

@@ -28767,6 +28767,16 @@ async def handle_api_asset_mode_trace_stream(request: web.Request) -> web.Stream
 async def handle_api_asset_mode_generate(request: web.Request) -> web.Response:
     try:
         body = await request.json()
+        return web.json_response(await _asset_generate_from_body(body))
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        print(f"[ASSET] 에셋 생성 핸들러 예외: {type(e).__name__}: {e}")
+        return web.json_response({"success": False, "error": f"{type(e).__name__}: {e}"}, status=500)
+
+
+# Dusk Comfy: 화면 요청과 Dusk 연동(dusk_bridge)이 같은 생성 경로를 쓰도록 본문 처리만 떼어 냈다.
+async def _asset_generate_from_body(body: dict) -> dict:
+    if True:
         asset_profile = workflow_profiles.normalize_asset_workflow_type(
             body.get("asset_workflow_type") or app_config.get("asset_workflow_type", workflow_profiles.ASSET_ILXL)
         )
@@ -28822,11 +28832,7 @@ async def handle_api_asset_mode_generate(request: web.Request) -> web.Response:
             storage_group=body.get("storage_group", ""),
             storage_session=body.get("storage_session", ""),
         )
-        return web.json_response(result)
-    except Exception as e:
-        import traceback; traceback.print_exc()
-        print(f"[ASSET] 에셋 생성 핸들러 예외: {type(e).__name__}: {e}")
-        return web.json_response({"success": False, "error": f"{type(e).__name__}: {e}"}, status=500)
+        return result
 
 
 async def handle_api_qwen_edit_translate(request: web.Request) -> web.Response:
@@ -33753,6 +33759,9 @@ async def handle_api_character_maker_capabilities(
         return _character_maker_error_response("기능 상태 조회", exc)
 
 
+# Dusk Comfy: Dusk Studio 연동(인물·복장별 씬 일괄 생성)
+import dusk_bridge
+dusk_bridge.register(app, asset_mode, _asset_generate_from_body)
 app.router.add_get("/api/asset_mode/status", handle_api_asset_mode_status)
 app.router.add_get("/api/asset_mode/tags", handle_api_asset_mode_tags_get)
 app.router.add_get("/api/asset_mode/hidden_tags", handle_api_asset_mode_hidden_tags_get)

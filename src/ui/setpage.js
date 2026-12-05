@@ -1,10 +1,11 @@
 // 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 시험할 때의 나
 import { h, B, I, toast, fail, sure, menu } from "./lib.js";
+import { comfyPane } from "./comfyui.js";
 import { USABLE, newConn, connOf, listModels, CLI, isCli } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
-const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["refs", "참고 자료"], ["me", "시험할 때의 나"]];
+const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["refs", "참고 자료"], ["me", "시험할 때의 나"], ["comfy", "로컬 그림"]];
 const LS_OFF = "dusk.fragOff", LS_REFS = "dusk.userRefs";
 const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "") ?? d; } catch { return d; } };
 
@@ -53,6 +54,7 @@ export function openSettings(env, tab = "conn") {
       h("div", { class: "row tight" }, B(models.length ? "모델 다시 불러오기" : "모델 불러오기", async () => { out.textContent = "불러오는 중…"; try { st.models[c.id] = await listModels(c); save(); paint(); } catch (e) { out.textContent = ""; fail(e); } }, "flat", "undo"), out));
   };
   const PANES = {
+    comfy: () => comfyPane(),
     conn: () => [h("p", { class: "mu" }, "Claude·ChatGPT 구독이 있으면 Claude Code·Codex 연결로 키 없이 쓸 수 있어요. API를 쓰려면 공급자를 추가하고 키를 넣어요. 키는 운영체제 보안 저장소로 암호화해 이 컴퓨터에만 둬요. 모델은 ‘메인·보조 모델’에서 골라요."),
       ...a.conns.map(connCard),
       h("div", { class: "row tight" }, h("button", { class: "b pri", type: "button", onclick: (e) => menu(e.currentTarget, USABLE.map(([k, v]) => ({ t: v.label, on: () => { const c = newConn(k); a.conns.push(c); if (!a.main.conn) a.main.conn = c.id; save(); paint(); } }))) }, "+ 연결 추가"))],

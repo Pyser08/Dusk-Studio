@@ -5,7 +5,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: "dusk", privileges: { standard: 
 const OUT = path.join(__dirname, "../out"), ORIGIN = "dusk://app";
 const kvDir = () => path.join(app.getPath("userData"), "kv"), secretFile = () => path.join(app.getPath("userData"), "secrets.bin");
 const MIME = { ".js": "text/javascript", ".html": "text/html; charset=utf-8", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp" };
-const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src * data: blob:; media-src * data: blob:; font-src * data:; connect-src 'self' data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'";
+const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src * data: blob:; media-src * data: blob:; font-src * data:; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*; object-src 'none'; base-uri 'none'";
 // 엔진의 /proxy2: 모델·NAI 요청을 메인 프로세스가 대신 보낸다(CORS 없음). 앱 화면에서 온 것만 받는다.
 async function proxy(req) {
   if (req.headers.get("origin") && req.headers.get("origin") !== ORIGIN) return new Response("", { status: 403 });
@@ -38,6 +38,14 @@ const cliMod = require("./cli.cjs"), cli = cliMod.createCliServer();
 on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token }; });
 on("cli:state", async () => { await cli.ready; const [claude, codex] = await Promise.all([cliMod.status("claude-cli"), cliMod.status("codex-cli")]); return { url: cli.url, token: cli.token, claude, codex }; });
 on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ role: "user", content: "연결 시험이에요. '연결됨'이라고만 답해 주세요." }])).text);
+// ---- Dusk Comfy(로컬 ComfyUI 에셋 생성, 별도 프로그램) ----
+const comfy = require("./comfy.cjs");
+on("comfy:status", () => comfy.status());
+ipcMain.handle("comfy:install", (e) => { own(e); return comfy.install((m) => { if (!e.sender.isDestroyed()) e.sender.send("comfy:log", m); }); });
+on("comfy:start", () => comfy.start());
+on("comfy:tail", (n) => comfy.tail(n));
+on("comfy:api", (method, p, body) => comfy.api(String(method || "GET").toUpperCase(), p, body));
+on("comfy:bytes", (p) => comfy.bytes(p));
 // ---- 앱 자동 업데이트(GitHub 최신 릴리스) ----
 const upd = require("./updater.cjs");
 on("upd:check", () => upd.check());

@@ -36,7 +36,7 @@ export function personPanel(x, rv, dirty, opt = {}) {
     const inp = (obj, k, ph, label) => h("input", { value: obj[k] ?? "", placeholder: ph, spellcheck: false, "aria-label": label, oninput: (e) => { obj[k] = e.target.value; if (!String(obj.s ?? "").trim() && !String(obj.d ?? "").trim() && obj !== o) for (const [pk, v] of Object.entries(o.parts)) if (v === obj) delete o.parts[pk]; sync(); } });
     const row = ([k, l]) => { const v = o.parts[k] ?? {}; const bind = (e) => { o.parts[k] = v; }; const a = inp(v, "s", "간단히 (예: 흰 블라우스)", l + " 간단히"), d = inp(v, "d", "삽화용 상세 (색·소재·모양·상태)", l + " 상세"); a.addEventListener("input", bind, true); d.addEventListener("input", bind, true); return h("div", { class: "of-row" }, h("small", {}, l), a, d); };
     const wear = (x) => { p.outfit = JSON.parse(JSON.stringify(x.outfit)); sync(); paintO(); };
-    const body = h("section", { class: "rp-card pg-card" }, h("header", { class: "of-h" }, h("b", {}, "복장"), h("span", { class: "mu small" }, "간단히 적은 것만 AI에게 들어가요. 상세는 삽화용 — ‘SDStudio로 보내기’를 누르면 외모·복장이 영어 태그로 바뀌어 SDStudio 캐릭터 프롬프트에 들어가요"), opt.toSd ? sdBtn() : null),
+    const body = h("section", { class: "rp-card pg-card" }, h("header", { class: "of-h" }, h("b", {}, "복장"), h("span", { class: "mu small" }, "간단히 적은 것만 AI에게 들어가요. 상세는 삽화용 — ‘SDStudio로 보내기’를 누르면 외모·복장이 영어 태그로 바뀌어 SDStudio 캐릭터 프롬프트에 들어가요"), opt.toSd ? sdBtn() : null, opt.toComfy ? comfyBtn() : null),
       h("label", { class: "f" }, h("span", {}, "복장 이름 (커맨드용, 영어 · 비우면 커맨드에 복장 칸이 빠져요)"), inp(o, "name", "예: casual", "복장 이름")),
       h("div", { class: "of-grid" }, ...OUTFIT_PARTS.map(row), h("div", { class: "of-row" }, h("small", {}, "액세서리"), inp(o, "acc", "예: 은목걸이, 리본 머리끈", "액세서리"))),
       h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 프리셋"), ...pre.map((x, i) => h("span", { class: "of-pre" }, h("button", { type: "button", title: "이 복장으로 갈아입기", onclick: () => wear(x) }, x.name), h("button", { type: "button", class: "x", "aria-label": x.name + " 프리셋 지우기", onclick: () => { pre.splice(i, 1); sync(); paintO(); } }, "×"))),
@@ -51,6 +51,7 @@ export function personPanel(x, rv, dirty, opt = {}) {
     return h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 노드"), h("div", { class: "sp-chips" }, ...fits.map((n) => { const rid = n.extentions.da_rid, on = (p.wear ?? []).includes(rid);
       return h("button", { type: "button", class: on ? "on" : "", "aria-pressed": String(on), title: cmdName(outfitOfNode(n).name) || "이름 없음", onclick: () => { p.wear = on ? p.wear.filter((r) => r !== rid) : [...(p.wear ?? []), rid]; sync(); paintO(); } }, String(n.comment ?? "").trim() || "복장"); })));
   }
+  function comfyBtn() { const b = h("button", { type: "button", class: "b flat", title: "복장마다 기본 씬을 Dusk Comfy(로컬 ComfyUI)에 맡겨요", onclick: async () => { b.disabled = true; try { const r = await opt.toComfy(); dirty(); toast(`Dusk Comfy에 ${r.total}장을 맡겼어요. 다 되면 추가 에셋에 '${r.who}.복장.씬' 이름으로 들어가요.`); } catch (e) { fail(e); } finally { b.disabled = false; } } }, "로컬로 일괄 생성"); return b; }
   const paintO = () => wrapO.replaceChildren(outfitCard());
 
   return h("div", { class: "rp person" },

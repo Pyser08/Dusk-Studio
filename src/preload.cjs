@@ -5,3 +5,4 @@ contextBridge.exposeInMainWorld("duskHost", {
 });
 contextBridge.exposeInMainWorld("duskCli", { runtime: () => i.invoke("cli:runtime"), state: () => i.invoke("cli:state"), test: (kind, model) => i.invoke("cli:test", kind, model) });
 contextBridge.exposeInMainWorld("duskUpdate", { check: () => i.invoke("upd:check"), install: () => i.invoke("upd:install"), auto: () => i.invoke("upd:auto"), onProgress: (f) => i.on("upd:progress", (_e, p) => f(p)) });
+contextBridge.exposeInMainWorld("duskComfy", { status: () => i.invoke("comfy:status"), install: () => i.invoke("comfy:install"), start: () => i.invoke("comfy:start"), tail: (n) => i.invoke("comfy:tail", n), api: (m, p, b) => i.invoke("comfy:api", m, p, b), bytes: (p) => i.invoke("comfy:bytes", p), onLog: (f) => i.on("comfy:log", (_e, m) => f(m)) });

@@ -4,6 +4,7 @@ import { partMessages, readPart } from "./partedit.js";
 import { isPerson, promptView, personPanel } from "./personpanel.js";
 import { personBlock } from "./person.js";
 import { sendToSd } from "./sdlink.js";
+import { bigPrompt, watchTranslateKey } from "./promptbox.js";
 import { openSettings, applyRefs } from "./setpage.js";
 import { drawSd, sdSheet, sdTitle } from "./sdview.js";
 import { createAiBuild } from "../../vendor/atelier/src/dev/aibuild/controller.js";
@@ -309,13 +310,13 @@ function sheetBody(o, p) { const k = K(), q = p.t; if (q.startsWith("sd")) retur
     const head = [h("div", { class: "row tight" }, ck("사용", two(() => x.enabled !== false, (v) => { x.enabled = v; }), "v"), ck("언제나 활성화", rv, "alwaysActive", () => { keys.hidden = !!rv.alwaysActive; sk.hidden = !x.selective || !!rv.alwaysActive; }), ck("멀티플 키", x, "selective", () => { sk.hidden = !x.selective || !!rv.alwaysActive; })), keys, sk];
     const misc = [h("div", { class: "row tight" }, f("배치 순서", x, "insertorder", { type: "number" }), sel("폴더", x, "folder", [["", "없음"], ...o[k.lore].filter((y) => y.mode === "folder").map((y) => [y.key, y.comment])])), ck("정규식 사용", x, "useRegex")];
     const rule = h("section", { class: "opt duskrule" }, h("h4", {}, "Dusk 규칙"), h("p", { class: "mu small" }, "켜지는 조건·확률·연쇄·켜질 때 변수. 저장하면 봇 안의 트리거가 계산해서 플러그인 없이 돌아요."), rulePanel(x, o[k.lore], dirty));
-    if (!isPerson(x)) return [...head, f("프롬프트", rv, "content", { area: 1, rows: 8 }), ...misc, rule];
+    if (!isPerson(x)) return [...head, bigPrompt(f("프롬프트", rv, "content", { area: 1, rows: 8 }), rv, "content"), ...misc, rule];
     // 인물: 탭 두 개 — 설정(키·배치·Dusk 규칙) / 프롬프트·인물 정보(인물 정보를 바꾸면 프롬프트 끝 자동 글이 바로 바뀜)
     const tab = S.ltab ?? "set", seg = h("div", { class: "filters ltabs", role: "tablist" }, [["set", "설정·Dusk 규칙"], ["info", "프롬프트·인물 정보"]].map(([v, t]) => h("button", { role: "tab", "aria-selected": String(tab === v), class: tab === v ? "on" : "", onclick: () => { S.ltab = v; drawSheet(); } }, t)));
     if (tab === "set") return [seg, ...head, ...misc, rule];
     const live = h("pre", { class: "autoblk", "aria-label": "자동으로 붙는 글" }), paintLive = () => { live.textContent = personBlock(x.comment, x.extentions?.da_person) || "(인물 정보가 비어 있어 붙는 글이 없어요)"; }; paintLive();
     const target = isM() ? { kind: "module", id: o.id } : { kind: "character", id: o.chaId, index: S.i };
-    return [seg, h("div", { class: "pblk" }, f("프롬프트", promptView(x, rv), "content", { area: 1, rows: 6 }), h("div", { class: "autoprev" }, h("small", { class: "mu" }, "↓ 프롬프트 끝에 자동으로 붙는 글 — 아래 인물 정보를 바꾸면 바로 바뀌어요"), live)),
+    return [seg, h("div", { class: "pblk" }, (() => { const pv = promptView(x, rv); return bigPrompt(f("프롬프트", pv, "content", { area: 1, rows: 6 }), pv, "content"); })(), h("div", { class: "autoprev" }, h("small", { class: "mu" }, "↓ 프롬프트 끝에 자동으로 붙는 글 — 아래 인물 정보를 바꾸면 바로 바뀌어요"), live)),
       personPanel(x, rv, dirty, { onChange: paintLive, toSd: () => sendToSd({ api, target, name: String(x.comment ?? "").trim() || "인물", p: x.extentions.da_person }) })]; }
   if (q === "regex") { const x = o[k.regex]?.[p.i]; if (!x) return null; const inp = h("textarea", { rows: 2, value: S.rx ?? "", placeholder: "여기에 예문을 적으면 바뀐 모습을 바로 보여 줘요", "aria-label": "정규식 시험 예문" }), res = h("div", { class: "try" }); const go = () => { S.rx = inp.value; try { res.textContent = inp.value ? inp.value.replace(new RegExp(x.in, (x.ableFlag ? x.flag || "g" : "g").replace(/[^dgimsuvy]/g, "")), x.out.replaceAll("{{data}}", "$&")) : ""; res.classList.remove("bad"); } catch (e) { res.textContent = "찾기 식이 올바르지 않아요: " + e.message; res.classList.add("bad"); } }; inp.oninput = go; setTimeout(go); return [sel("타입 (언제 바꿀까요)", x, "type", WHEN.map(([v, t]) => [v, t + ({ editdisplay: " — 화면에 보일 때만", editoutput: " — 답변이 저장될 때", editinput: " — 내가 보낼 때", editprocess: " — 모델에 보낼 때만", edittrans: " — 번역문에", disabled: "" }[v] ?? "")])), f("IN (찾을 정규식)", x, "in", { area: 1, code: 1, max: 140, then: go }), f("OUT (바꿀 글)", x, "out", { area: 1, code: 1, fill: 1, then: go }), h("label", { class: "f" }, h("span", {}, "바로 시험(CBS·{{…}}는 계산하지 않아요)"), inp), res, more("세부 조건", ck("플래그 직접 지정", x, "ableFlag", go), f("플래그", x, "flag", { then: go }))]; }
   if (q === "lua") { const a = (o[k.trig] ??= []); if (!userLua(a)) return h("div", { class: "empty" }, h("h2", {}, "아직 Lua가 없어요"), h("p", {}, "아래 입력줄에 “호감도 상태창을 만들어 줘”처럼 적어도 돼요."), B("직접 쓰기", () => change("", () => a.unshift({ comment: "Lua", type: "start", conditions: [], effect: [{ type: "triggerlua", code: "function onStart(id)\n\nend\n" }] })), "pri")); return [f("Lua", a[0].effect[0], "code", { area: 1, code: 1, fill: 1 }), more("세부 조건", ck("저수준 접근 허용", o, "lowLevelAccess"))]; }
@@ -457,5 +458,5 @@ function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e
   globalThis.fetch = async (u, o = {}) => { const url = typeof u === "string" ? u : u instanceof URL ? u.href : null; if (url === "/proxy2") { if (o.body) note(o.body); return f0(u, o); }
     if (url && /^https?:/.test(url)) { if (o.body) note(o.body); const m = (o.method ?? "GET").toUpperCase(); return f0("/proxy2", { method: m, signal: o.signal, body: ["GET", "HEAD"].includes(m) ? undefined : o.body, headers: { "risu-url": encodeURIComponent(url), "risu-header": encodeURIComponent(JSON.stringify(Object.fromEntries(new Headers(o.headers ?? {})))) } }); }
     return f0(u, o); };
-  layout(); watchPart(); E().checkImportRecovery(); await E().retryImportRollback(); choose(); alerts(); draw(); addEventListener("beforeunload", () => { clearTimeout(timer); write(); }); globalThis.__duskReady = true;
+  layout(); watchPart(); watchTranslateKey(); E().checkImportRecovery(); await E().retryImportRollback(); choose(); alerts(); draw(); addEventListener("beforeunload", () => { clearTimeout(timer); write(); }); globalThis.__duskReady = true;
 })().catch((e) => { console.error(e); document.getElementById("app").textContent = "시작 오류: " + (e?.message ?? e); });

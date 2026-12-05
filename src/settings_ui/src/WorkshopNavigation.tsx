@@ -3,7 +3,8 @@ import { hasIllustrationWorkSession } from "./illustrationWorkSession";
 
 export type Workshop = "setting" | "illust" | "emotion" | "asset" | "bg-asset" | "lora";
 export const workshopLabels: Record<Workshop, string> = { setting: "설정", illust: "삽화", emotion: "감정 삽화", asset: "에셋", "bg-asset": "배경 에셋", lora: "로라" };
-export const disabledWorkshops: ReadonlySet<Workshop> = new Set(["emotion"]);
+// Dusk Comfy: 삽화·감정 삽화는 끈다(에셋 생성만 쓴다)
+export const disabledWorkshops: ReadonlySet<Workshop> = new Set(["emotion", "illust"]);
 
 type NavigationState = { current: Workshop; locations: Partial<Record<Workshop, string>> };
 const NavigationContext = createContext<(NavigationState & {
@@ -56,7 +57,7 @@ export function WorkshopNavigation({ children }: { children: ReactNode }) {
     };
   }, [syncLocation]);
   useEffect(() => {
-    document.title = `Comfy공방 · ${workshopLabels[state.current]}`;
+    document.title = `Dusk Comfy · ${workshopLabels[state.current]}`;
   }, [state.current]);
 
   const navigate = useCallback((workshop: Workshop, page?: string, search?: string) => {

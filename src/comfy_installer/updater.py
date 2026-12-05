@@ -26,8 +26,9 @@ class HookingServerUpdateError(RuntimeError):
 
 
 LogCallback = Callable[[str], None]
-HOOKING_REPOSITORY = "https://github.com/lbh848/comfyui_hooking_server"
-HOOKING_BRANCH = "main"
+# Dusk Comfy: 개조판은 Dusk-Studio 저장소 comfy/ 폴더에서 만들고, CI가 그 폴더만 떼어 comfy-dist 브랜치에 올린다(설치 폴더 = 그 브랜치).
+HOOKING_REPOSITORY = "https://github.com/Pyser08/Dusk-Studio"
+HOOKING_BRANCH = "comfy-dist"
 _QUARANTINE_ROOT_NAME = "comfy-installer-quarantine"
 _TRACKED_BACKUP_ROOT_NAME = "update_backup"
 _REPLACED_EXECUTABLES_DIR_NAME = "replaced_executables"

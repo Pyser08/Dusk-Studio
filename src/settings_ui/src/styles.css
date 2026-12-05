@@ -111,24 +111,24 @@
 :root {
   font-family: "Noto Sans KR Variable", "Malgun Gothic", sans-serif;
   color: var(--ink);
-  background: #fbf9f6;
+  background: #f6f5f3;
   font-synthesis: none;
   font-size: 13px;
   font-weight: 450;
-  --ink: #3f303a;
-  --muted: #75616f;
-  --line: #d7c8d0;
-  --rose: #994d6e;
-  --rose-dark: #79334f;
-  --rose-soft: #f5e3ec;
-  --lavender: #f0edf6;
+  --ink: #24222b;
+  --muted: #77727f;
+  --line: #e2dfd9;
+  --rose: #6a4fc4;
+  --rose-dark: #533aa6;
+  --rose-soft: #ece7f8;
+  --lavender: #efebf8;
   --green: #39654e;
-  --panel: #fffdfb;
+  --panel: #ffffff;
   --radius: 10px;
-  --secondary: #614c5a;
-  --control-border: #a28b99;
-  --lavender-ink: #655078;
-  --danger: #9d3b54;
+  --secondary: #4d4858;
+  --control-border: #a7a1b3;
+  --lavender-ink: #5a4aa0;
+  --danger: #b4432c;
 }
 * {
   box-sizing: border-box;
@@ -636,7 +636,7 @@ h1 {
   border-color: var(--rose-dark);
 }
 .button.secondary {
-  background: #fffdfb;
+  background: #ffffff;
   border-color: var(--control-border);
   color: var(--rose-dark);
 }
@@ -1337,7 +1337,7 @@ td .badge {
 .resource-thumbnail-button img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .resource-no-thumbnail { display: flex; width: 100%; height: 100%; flex-direction: column; justify-content: center; align-items: center; gap: 10px; color: #867382; font-size: 11px; }
 .resource-family { position: absolute; top: 11px; left: 11px; max-width: calc(100% - 60px); overflow-wrap: anywhere; background: #28202ce6; color: #fff; font-size: 10px; padding: 5px 8px; border-radius: 5px; pointer-events: none; }
-.resource-select { position: absolute; right: 10px; top: 10px; width: 29px; height: 29px; display: grid; place-items: center; background: #fffdfbf2; border: 1px solid #a18c9b; border-radius: 7px; color: var(--rose-dark); }
+.resource-select { position: absolute; right: 10px; top: 10px; width: 29px; height: 29px; display: grid; place-items: center; background: #fffffff2; border: 1px solid #a18c9b; border-radius: 7px; color: var(--rose-dark); }
 .resource-select.selected { background: var(--rose); border-color: var(--rose); color: white; }
 .resource-card-content { padding: 12px 14px 15px; }
 .resource-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -1642,7 +1642,7 @@ td .badge {
 .modal {
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fffdfb;
+  background: #ffffff;
   width: min(530px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
   padding: 0;

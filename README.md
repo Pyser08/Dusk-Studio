@@ -17,7 +17,7 @@
 - **윈도우**: `Dusk-Studio-aleph-1-win-x64.exe`(설치) 또는 `.zip`(압축만 풀어 실행). SmartScreen이 뜨면 ‘추가 정보 → 실행’.
 - **리눅스**: `.AppImage`에 실행 권한을 주고(`chmod +x`) 실행, 또는 `.tar.gz`를 풀어 `dusk-studio` 실행.
 
-설치판 만들기: `npm run dist:mac` / `dist:win` / `dist:linux` (맥에서 셋 다 만들 수 있어요, 결과는 `dist/`). 태그를 올리면 GitHub Actions가 운영체제마다 만들고 켜서 확인한 뒤 릴리스 초안에 붙여요(`docs/ci/release.yml` — 저장소의 `.github/workflows/`로 옮기면 켜져요).
+설치판 만들기: `npm run dist:mac` / `dist:win` / `dist:linux` (맥에서 셋 다 만들 수 있어요, 결과는 `dist/`). 태그를 올리면 GitHub Actions가 운영체제마다 만들고 켜서 확인한 뒤 릴리스 초안에 붙여요(`.github/workflows/release.yml`).
 
 ## 실행 (Node 22.12 이상)
     npm i && node node_modules/electron/install.js

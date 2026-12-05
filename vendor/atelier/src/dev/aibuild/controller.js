@@ -9,6 +9,7 @@ import { toDraft, toView } from './bridge.js';
 import { checkInputSize } from './limits.js';
 import { partMessages, cleanPart } from './partrewrite.js';
 import { loreSelection, reconcileLoreSelection, validLoreIncluded, assertLoreRefsIncluded, compactLorePacket, loreChanges } from './loreselect.js';
+import { packetCbsIssues } from './respfix.js';
 import { applyDesignToResponse, DesignError, hasDusk, resolveLoreMode } from './duskdesign.js';
 
 export function createAiBuild({ api, host, store: given }) {
@@ -121,7 +122,8 @@ export function createAiBuild({ api, host, store: given }) {
     try {
       raw = await callModel(api, messages, st.settings.model, st.settings.timeout, job);
       assert(!job.cancelled && st.job?.id === job.id && candidateValidMeta(meta), '요청 이후 작업 대상·원고·프롬프트가 바뀌어 결과를 버렸습니다. 다시 요청해 주세요.');
-      raw = extractResponseJson(raw, task);
+      const ex = {};
+      raw = extractResponseJson(raw, task, ex);
       let say = '';
       const takeSay = (r) => { try { const o = JSON.parse(r); if (o && typeof o === 'object' && 'say' in o) { if (typeof o.say === 'string' && o.say.trim()) say = o.say.trim().slice(0, 1200); delete o.say; return JSON.stringify(o); } } catch { /* 형식 오류는 아래 검사에서 */ } return r; };
       raw = takeSay(raw);
@@ -136,7 +138,7 @@ export function createAiBuild({ api, host, store: given }) {
           const retry = [...messages, { role: 'assistant', content: raw }, { role: 'user', content: '방금 응답을 Dusk 검사기에 넣었더니 아래 오류가 났다. 같은 형식(schemaVersion·task·data)의 완전한 JSON 응답 하나로 고쳐서 다시 보내라. 오류와 무관한 부분은 그대로 유지하라.\n- ' + res.errors.join('\n- ') }];
           raw = await callModel(api, retry, st.settings.model, st.settings.timeout, job);
           assert(!job.cancelled && st.job?.id === job.id && candidateValidMeta(meta), '요청 이후 작업 대상·원고·프롬프트가 바뀌어 결과를 버렸습니다. 다시 요청해 주세요.');
-          raw = takeSay(extractResponseJson(raw, task));
+          raw = takeSay(extractResponseJson(raw, task, ex));
           res = convertRaw(raw, task, before);
         }
         if (res.errors.length) throw new DesignError(res.errors);
@@ -149,6 +151,9 @@ export function createAiBuild({ api, host, store: given }) {
       if (scope) {
         assert(packet.data.upsert.every((x) => x.ref === scope) && packet.data.remove.every((x) => x === scope), '선택한 항목 밖의 변경이 포함되어 결과를 버렸습니다.');
       }
+      // 응답 복구 기록·CBS 문제는 수정안 카드의 알림으로 보인다
+      const cbs = packetCbsIssues(packet.data);
+      if (ex.fixes?.length || cbs.length) { info ??= { preview: [], warnings: [], fixes: [] }; info.fixes = [...info.fixes, ...(ex.fixes ?? []).map((f) => '응답 복구: ' + f)]; info.warnings = [...info.warnings, ...cbs.map((w) => 'CBS: ' + w)]; }
       const changes = task === 'workshop' ? packet.data.changes.length : 1;
       s.thread.push({ id: uid(), role: 'assistant', content: task === 'workshop' ? packet.data.reply : say || TASKS[task].label + ' 수정안을 작성했습니다. 아래 카드에서 바뀌는 내용을 확인한 뒤 적용하세요.', ...(say ? { say: true } : {}), task });
       if (changes) s.candidates.push({ ...meta, id: uid(), label: TASKS[task].label + ' · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }), before, packet, ...(info && (info.preview.length || info.warnings.length || info.fixes.length) ? { dusk: info } : {}) });

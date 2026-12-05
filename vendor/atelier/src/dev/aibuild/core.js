@@ -4,6 +4,7 @@ import { nativeContent, ridOf, ruleOf } from '../../engine/lorerules.js';
 import { loreSelection, requestLorebook, validLoreIncluded } from './loreselect.js';
 import { DESIGN_FORMAT, DUSK_GUIDE, designExamples, duskContext } from './duskdesign.js';
 import { pickFragments, renderFragments } from './fragments/index.js';
+import { extractBlocks, applyBlocks, repairJson, jsonTruncated, jsonSyntaxError, TruncatedResponseError } from './respfix.js';
 // Dusk 방식 수정안(설계 JSON을 변환한 것)에만 extentions·folder 필드를 허용한다. 일반 방식 응답에는 허용하지 않는다.
 let EXT_OK = false;
 // 편집 대상 종류(v1.6.9): 'character' | 'module'. 모듈에는 첫 메시지·초기 변수·성격 같은 봇 전용 칸이 없다.
@@ -139,17 +140,29 @@ workshop 외 작업의 data에는 출력 형식의 필드만 넣어라. 참조�
   function defaultPrompt(task) {
     return { system: COMMON + "\n\n" + TASK_GUIDANCE + "\n\n" + TASKS[task].instruction, user: USER_TEMPLATE };
   }
+  // 토큰 절약(봇빌더 1.2): 대화는 최근 12개만, CURRENT_DRAFT에 이미 실린 필드는 참고 자료에서 뺀다
+  const HISTORY_LIMIT = 12;
+  const DRAFT_KEYS = { description: ["description"], lorebook: ["lorebook"], regex: ["regex"], lua: ["scripts", "defaultVariables"], greeting: ["firstMessage"], choiceGreeting: ["firstMessage", "scripts", "defaultVariables", "regex"] };
+  function refContext(task, context) {
+    if (task === "workshop") return "CURRENT_DRAFT와 같음";
+    const out = { ...context };
+    for (const k of DRAFT_KEYS[task] ?? []) if (k in out) out[k] = "CURRENT_DRAFT 참고";
+    return out;
+  }
   function jsonContract(task) {
     return String.raw`[필수 JSON 응답 규칙]
-응답 전체는 JSON 객체 하나여야 한다. 첫 문자는 {, 마지막 문자는 }이다.
+응답은 JSON 객체 하나(첫 문자 {)와, 쓴다면 그 뒤의 원문 블록뿐이다.
 최상위 필드는 "schemaVersion", "task", "data"와 선택 필드 "say"만 사용한다.
-"say"는 사용자에게 건네는 말(한국어 1~3문장): 무엇을 왜 바꿨는지, 고르거나 정해 줄 점이 있으면 짧게 묻는다. 수정안 카드에 같이 보인다. 바꾼 내용을 그대로 되풀이하지 않는다.
+"say"는 사용자에게 건네는 말(한국어 1~3문장): 무엇을 왜 바꿨는지, 고르거나 정해 줄 점이 있으면 짧게 묻는다. 수정안 카드에 같이 보인다. 바꾼 내용을 그대로 되풀이하지 않고, 검토 전 제안이므로 이미 적용했다고 말하지 않는다.
 "schemaVersion"은 숫자 1, "task"는 정확히 "${task}", "data"는 해당 작업의 객체다.
 JSON을 문자열로 한 번 더 감싸거나 배열로 반환하지 마라. 설명, 인사, 사고 과정, Markdown 코드 펜스는 객체 밖에 쓰지 마라.
-모든 키와 문자열은 큰따옴표를 사용한다. 문자열 내부의 큰따옴표는 \", 역슬래시는 \\, 줄바꿈은 \n으로 이스케이프한다. Lua/HTML/정규식도 반드시 JSON 문자열 값 안에 넣는다.
+모든 키와 문자열은 큰따옴표를 사용한다. 문자열 내부의 큰따옴표는 \", 역슬래시는 \\, 줄바꿈은 \n으로 이스케이프한다.
+긴 Lua/HTML/CSS/정규식/본문은 이스케이프 대신 원문 블록으로 보낼 수 있다: JSON 값 자리에 {"block":"이름"}을 넣고, JSON 객체가 끝난 뒤 줄에 <<<이름>>>, 다음 줄부터 원문 그대로, 마지막 줄에 <<</이름>>>를 쓴다. 이름은 영문·숫자·_ 1~40자, 응답 안에서 겹치지 않게. 참조한 블록은 모두 있어야 하고 쓰지 않는 블록은 두지 않는다. 짧은 값은 그냥 JSON 문자열로 쓴다. 블록 안은 이스케이프하지 않고 코드 펜스도 쓰지 않는다.
+CBS에 {{else}}·{{elseif}}·{{#else}}를 쓰지 마라(리스가 글자 그대로 표시한다).
 주석, 후행 쉼표, 작은따옴표 문자열, undefined, 생략 기호는 금지한다. null/true/false는 문자열이 아니다.
 출력 형식의 필수 키를 빠뜨리지 마라. 빈 목록은 [], 빈 변수 객체는 {}로 쓴다. variables의 값은 숫자여도 "0" 같은 문자열이다.
 새 항목의 ref는 null, 기존 항목 수정·삭제의 ref는 현재안에 실제로 있는 값만 사용한다.
+삭제(remove)에는 사용자가 명시적으로 요청한 ref만 넣는다. 변수 값에 객체·배열을 넣지 마라. 이전 대화에 나온 자료가 지금 원고에 있다고 가정하지 마라.
 workshop의 대화 답변은 data.reply에만 넣고, 수정 요청이 없으면 data.changes는 []로 둔다.
 workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최대 6개다. choiceGreeting과 lua/regex/greeting을 함께 넣지 마라.
 아래 예시는 구조와 이스케이프 참고용이다. 예시 내용 자체를 복사하지 말고 사용자 요청에 맞는 실제 완성 데이터로 교체하라.
@@ -190,7 +203,7 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
     const context = contextOf(session.draft, included);
     if (lore === "dusk" && ["lorebook", "workshop"].includes(task)) context.lorebook = duskContext(session.draft.globalLore).filter((o) => included[Number(o.ref.slice(1))] !== false);
     const refs = { description: context.description, lorebook: context.lorebook, regex: context.regex, lua: { scripts: context.scripts, variables: context.defaultVariables }, greeting: context.firstMessage, choiceGreeting: { text: context.firstMessage, scripts: context.scripts, variables: context.defaultVariables, regex: context.regex } };
-    const values = { TASK_NAME: TASKS[task].label, CURRENT_DRAFT: JSON.stringify(task === "workshop" ? context : refs[task]), USER_REQUEST: request, REFERENCE_CONTEXT: JSON.stringify({ project: session.kind, brief: session.brief, [KIND === "module" ? "module" : "character"]: context, conversation: session.thread.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content })), compatibility: "RisuAI API v3 / RisuBard. risu-btn → onButtonClick(accessKey, buttonKey); getChatVar/setChatVar. HTML/CSS 미리보기와 코드 실행은 제공하지 않는다." }), OUTPUT_FORMAT: formatFor(task, lore) };
+    const values = { TASK_NAME: TASKS[task].label, CURRENT_DRAFT: JSON.stringify(task === "workshop" ? context : refs[task]), USER_REQUEST: request, REFERENCE_CONTEXT: JSON.stringify({ project: session.kind, brief: session.brief, [KIND === "module" ? "module" : "character"]: refContext(task, context), conversation: session.thread.filter((m) => !m.error).slice(-HISTORY_LIMIT).map((m) => ({ role: m.role, content: m.content })), compatibility: "RisuAI API v3 / RisuBard. risu-btn → onButtonClick(accessKey, buttonKey); getChatVar/setChatVar. HTML/CSS 미리보기와 코드 실행은 제공하지 않는다." }), OUTPUT_FORMAT: formatFor(task, lore) };
     const reference = JSON.parse(values.REFERENCE_CONTEXT);
     reference.pendingProposals = session.candidates.filter((c) => !c.status).map((c) => ({ id: c.id, task: c.packet.task, data: c.packet.data }));
     reference.pendingProposalNote = "미적용 제안이다. 현재 원고와 구분하고, 새 수정안의 참조는 현재 원고 기준으로 작성하라.";
@@ -212,6 +225,7 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
     if ("mode" in entry) assert(["multiple", "constant", "normal", "child", "folder"].includes(entry.mode), "지원하지 않는 로어북 모드입니다.");
     if ("insertorder" in entry) assert(Number.isFinite(entry.insertorder), "삽입 순서가 올바르지 않습니다.");
     if ("activationPercent" in entry) assert(Number.isFinite(entry.activationPercent) && entry.activationPercent >= 0 && entry.activationPercent <= 100, "활성화 확률은 0~100입니다.");
+    if ("in" in entry && typeof entry.in === "string") assert(!/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(entry.in), "정규식 패턴(in)에 제어문자가 들어 있습니다. \\b·\\f 같은 역슬래시는 JSON 문자열에서 \\\\b·\\\\f로 쓰거나 <<<블록>>>으로 보내세요.");
     if ("type" in entry) assert(["editinput", "editoutput", "editprocess", "editdisplay"].includes(entry.type), "정규식 적용 유형이 올바르지 않습니다.");
     if (isNew) for (const k of type === "lore" ? ["key", "content"] : ["in", "out", "type"]) assert(k in entry, "새 항목 필수 값 누락: " + k);
   }
@@ -328,9 +342,20 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
     }
     throw new Error("알 수 없는 작업입니다.");
   }
-  function extractResponseJson(raw, task) {
+  // 원문 블록(<<<이름>>>)을 꺼내고, 고칠 수 있는 JSON 문법은 고쳐(out.fixes에 기록) 응답 JSON 문자열 하나를 돌려준다.
+  function extractResponseJson(raw, task, out = {}) {
     assert(typeof raw === "string" && bytes(raw) <= 1048576, "응답이 없거나 1MiB 상한을 초과했습니다.");
-    const text = raw.trim();
+    const { text: body, blocks } = extractBlocks(raw.trim());
+    out.fixes = [];
+    let json = findResponseJson(body.trim(), task, out);
+    if (blocks.size || json.includes('"block"') || json.includes("<<<")) {
+      let value; try { value = JSON.parse(json); } catch { return json; }
+      json = JSON.stringify(applyBlocks(value, blocks));
+      if (blocks.size) out.fixes.push(`원문 블록 ${blocks.size}개 적용`);
+    }
+    return json;
+  }
+  function findResponseJson(text, task, out) {
     // Keep complete JSON intact, so existing validation still rejects wrong schemas.
     try {
       JSON.parse(text);
@@ -367,7 +392,19 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
         if (value.schemaVersion === 1 && value.task === task && Object.hasOwn(value, "data")) candidates.push(candidate);
       } catch {}
     }
-    assert(candidates.length !== 0, "완전한 JSON 응답 객체를 찾지 못했습니다. 응답이 잘렸거나 JSON 문법이 잘못되었는지 확인하세요.");
+    if (!candidates.length) {
+      // 관대한 정규화: 첫 { ~ 마지막 } 구간을 고쳐 본다
+      const a = text.indexOf("{"), b = text.lastIndexOf("}");
+      const fixed = a >= 0 && b > a ? repairJson(text.slice(a, b + 1)) : null;
+      if (fixed) {
+        try {
+          const value = JSON.parse(fixed.text);
+          if (value?.schemaVersion === 1 && value.task === task && Object.hasOwn(value, "data")) { out.fixes.push(...fixed.fixes); return fixed.text; }
+        } catch {}
+      }
+      if (jsonTruncated(text)) throw new TruncatedResponseError(`응답이 중간에 끊겼어요(${text.length.toLocaleString("ko-KR")}자 받음). 다시 요청하거나 더 작게 나눠 요청해 주세요.`);
+      throw jsonSyntaxError(text);
+    }
     assert(candidates.length === 1, "응답 JSON 객체가 여러 개여서 결과를 선택할 수 없습니다. 객체 하나로 다시 요청하세요.");
     return candidates[0];
   }

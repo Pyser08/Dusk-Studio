@@ -308,3 +308,8 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .nd .pt.hint{animation:pthint .7s ease-in-out infinite alternate;border-color:var(--ac)!important;transform:scale(1.5)}@keyframes pthint{to{box-shadow:0 0 0 6px color-mix(in srgb,var(--ac) 25%,transparent)}}
 .nd.ln2:hover .pt::after{content:attr(data-tip);position:absolute;left:14px;top:-4px;white-space:nowrap;font-size:10.5px;background:var(--tx);color:var(--pane);padding:1px 6px;border-radius:5px}
 .ln2 .hd b.noname{color:var(--mu);font-weight:500;font-style:italic}
+/* 소속 그룹 설명 노드 (지울 수 없음, 그룹과 함께만) */
+.nd.ln2.gdesc{border-style:dashed}
+.kb-gdesc{background:color-mix(in srgb,var(--nc,#8b5cf6) 18%,transparent);color:var(--fg)}
+.gd-body{font-size:12px;line-height:1.45;color:var(--fg);opacity:.85;margin:4px 0 6px;white-space:pre-wrap;overflow:hidden;max-height:4.4em}
+.gd-body.empty{color:var(--mu);font-style:italic;opacity:1}

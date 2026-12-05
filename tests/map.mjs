@@ -10,7 +10,7 @@ test("폴더 중첩과 선", () => {
     L("h", "히나", "p", { chain: [{ rid: "a", prob: 60 }], set: [{ name: "긴장" }] }, "{{getvar::호감}}"), L("a", "아코", "p", { group: "부" }), L("i", "이오리", "g", { cond: [{ t: "without", rid: "h" }] }), L("x", "밖", null, null, "", { enabled: false })],
     customscript: [{ comment: "상태", in: "x", out: "{{getvar::호감}}", type: "editdisplay" }], triggerscript: [{ effect: [{ type: "triggerlua", code: 'function onInput(id) setChatVar(id,"호감",1) end' }] }] };
   const M = mapModel(o, k);
-  assert.equal(M.top.length, 1); assert.equal(M.top[0].name, "게헨나"); assert.equal(M.top[0].subs[0].name, "선도부"); assert.equal(M.top[0].subs[0].kids.length, 2); assert.equal(M.top[0].kids[0].name, "이오리");
+  assert.equal(M.top.length, 1); assert.equal(M.top[0].name, "게헨나"); assert.equal(M.top[0].subs[0].name, "선도부"); assert.equal(M.top[0].subs[0].kids.filter((n) => !n.gdesc).length, 2); assert.equal(M.top[0].kids.find((n) => !n.gdesc).name, "이오리");
   assert.equal(M.free[0].state, "off"); assert.equal(M.nodes[1].group, "부");
   assert.deepEqual(M.edges.filter((e) => e.kind === "chain").map(({ from, to, label, both }) => ({ from, to, label, both })), [{ from: "l2", to: "l3", label: "60%", both: undefined }]);
   assert.ok(M.edges.some((e) => e.kind === "without" && e.from === "l2" && e.to === "l4"));
@@ -272,4 +272,16 @@ test("겹치면 옮긴 것이 가장 가까운 빈칸으로(다른 것은 그대
   const m = { ...items[2], ...mv.m }, hit = (p, q) => p.x < q.x + q.w + G && q.x < p.x + p.w + G && p.y < q.y + q.h + G && q.y < p.y + p.h + G;
   assert.ok(!hit(m, items[0]) && !hit(m, items[1]));
   assert.deepEqual(placeFree([{ key: "m", x: 500, y: 500, w: 10, h: 10 }, items[0]], ["m"]), {}, "안 겹치면 그대로");
+});
+
+test("소속 그룹 설명 노드: 그룹 안 맨 앞, 그룹 항목 프롬프트를 보여 줌, 그룹과 함께만 사라짐", () => {
+  const o = { globalLore: [], customscript: [], triggerscript: [] }, fid = newGroup(o, k, "aff", { name: "게헨나" }), g = o.globalLore.find((e) => e.extentions?.da_folder?.id === fid);
+  newNode(o, k, "person", { parent: fid, name: "히나" });
+  ruledView(g).content = "게헨나는 자유로운 학교다";
+  let M = mapModel(o, k), f = M.folders.get(fid);
+  assert.equal(f.kids[0].gdesc, true); assert.equal(f.kids[0].desc, "게헨나는 자유로운 학교다"); assert.equal(f.kids[0].name, "게헨나 설명");
+  assert.ok(!M.nodes.some((n) => n.gdesc), "로어북 노드 목록(선·개수)에는 안 들어감");
+  const plain = newGroup(o, k, "group", { name: "그냥 그룹" }); assert.ok(!mapModel(o, k).folders.get(plain).kids.some((n) => n.gdesc), "보통 그룹엔 없음");
+  removeItems(o, k, [o.globalLore.indexOf(g)], { withKids: true }); M = mapModel(o, k);
+  assert.ok(!M.folders.has(fid) && !o.globalLore.some((e) => /게헨나는/.test(e.content)), "그룹을 지우면 설명도 사라짐");
 });

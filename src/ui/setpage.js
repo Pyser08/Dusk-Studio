@@ -1,7 +1,7 @@
 // 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 시험할 때의 나
 import { h, B, I, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
-import { USABLE, newConn, connOf, listModels, CLI, isCli } from "./aisettings.js";
+import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, vertexKey } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
@@ -43,13 +43,20 @@ export function openSettings(env, tab = "conn") {
       h("p", { class: "mu small" }, info.hint + " 요청마다 CLI를 실행하므로 API보다 첫 답이 몇 초 느려요."), st0,
       h("div", { class: "row tight" }, B("연결 시험", async () => { out.textContent = "시험 중… (처음엔 10초쯤 걸려요)"; try { const t = await globalThis.duskCli.test(c.kind, a.main.conn === c.id ? a.main.model : ""); out.textContent = "답: " + String(t).trim().slice(0, 80); } catch (e) { out.textContent = ""; fail(e); } }, "flat", "check"), out));
   };
+  // Vertex AI: 서비스 계정 JSON(키 대신)과 지역. JSON은 붙여 넣는 즉시 키 칸 값으로 바꿔 보안 저장소에만 둔다
+  const vertexFields = (c) => {
+    const msg = h("small", { class: c.key ? "mu" : "mu bad" }, c.key ? "서비스 계정 저장됨 — 바꾸려면 새 JSON을 붙여 넣어요" : "서비스 계정 JSON이 필요해요");
+    const ta = h("textarea", { rows: 3, placeholder: '{ "type": "service_account", "project_id": … }', "aria-label": "서비스 계정 JSON", onchange: (e) => { const v = e.target.value.trim(); if (!v) return; try { c.key = vertexKey(v); e.target.value = ""; msg.textContent = "서비스 계정 저장됨"; msg.classList.remove("bad"); save(); } catch (err) { fail(err); } } });
+    return [h("div", { class: "row" }, fld("이름", inp(c, "name")), fld("지역", inp(c, "region", { ph: "global", label: "지역" }), "예: global, us-central1, asia-northeast3")),
+      fld("서비스 계정 JSON", ta, "Google Cloud 콘솔 › IAM › 서비스 계정 › 키 만들기(JSON). Vertex AI 사용자 권한이 있어야 해요"), msg];
+  };
   const connCard = (c) => {
     if (isCli(c)) return cliCard(c);
     const k = kindOf(c.kind), models = st.models[c.id] ?? [], out = h("small", { class: "mu" }, models.length ? `모델 ${models.length}개 불러옴` : "");
     return card(null,
       h("div", { class: "sp-ct" }, h("b", {}, c.name), h("small", { class: "mu" }, `${k.label} · ${c.format}`), h("span", { class: "grow" }), I("trash", "연결 지우기", async () => { if (!(await sure(`‘${c.name}’ 연결을 지울까요? 저장한 키도 지워져요.`))) return; a.conns = a.conns.filter((x) => x !== c); for (const w of ["main", "sub"]) if (a[w].conn === c.id) a[w] = { conn: "", model: "" }; save(); paint(); })),
-      h("div", { class: "row" }, fld("이름", inp(c, "name")), fld(k.keyOptional ? "API 키 (없어도 돼요)" : "API 키", inp(c, "key", { type: "password", ph: "붙여 넣기", label: "API 키" }))),
-      !k.baseUrl || c.kind === "custom" || c.fullUrl ? fld("주소", inp(c, "baseUrl", { ph: k.baseUrl || "https://…/v1", label: "주소" }), c.fullUrl ? "전체 요청 주소(예전 설정)" : "OpenAI 호환은 …/v1 까지") : null,
+      isVertex(c) ? vertexFields(c) : h("div", { class: "row" }, fld("이름", inp(c, "name")), fld(k.keyOptional ? "API 키 (없어도 돼요)" : "API 키", inp(c, "key", { type: "password", ph: "붙여 넣기", label: "API 키" }))),
+      !isVertex(c) && (!k.baseUrl || c.kind === "custom" || c.fullUrl) ? fld("주소", inp(c, "baseUrl", { ph: k.baseUrl || "https://…/v1", label: "주소" }), c.fullUrl ? "전체 요청 주소(예전 설정)" : "OpenAI 호환은 …/v1 까지") : null,
       c.kind === "custom" ? fld("요청 형식", h("select", { onchange: (e) => { c.format = e.target.value; save(); paint(); } }, [["openai", "OpenAI 호환"], ["anthropic", "Anthropic"], ["gemini", "Gemini"]].map(([v, t]) => h("option", { value: v, selected: c.format === v }, t)))) : null,
       h("div", { class: "row tight" }, B(models.length ? "모델 다시 불러오기" : "모델 불러오기", async () => { out.textContent = "불러오는 중…"; try { st.models[c.id] = await listModels(c); save(); paint(); } catch (e) { out.textContent = ""; fail(e); } }, "flat", "undo"), out));
   };

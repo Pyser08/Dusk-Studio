@@ -86,6 +86,7 @@ function createCliServer() {
   let port = 0;
   const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const srv = http.createServer((req, res) => {
+    if (req.url.startsWith("/vertex/")) return require("./vertex.cjs").handle(req, res, new URL(req.url, "http://x")); // 키 = 서비스 계정(이 컴퓨터 안에서만)
     if (req.headers.authorization !== "Bearer " + token) return send(res, 401, { error: { message: "토큰이 맞지 않아요" } });
     const u = new URL(req.url, "http://x");
     if (req.method === "GET" && u.pathname === "/v1/models") return send(res, 200, { data: [] });

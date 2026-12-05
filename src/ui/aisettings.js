@@ -3,7 +3,17 @@
 import { KINDS, kindOf, baseUrlOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 
 // 이 앱(RisuBard 요청기)이 보낼 수 있는 형식만
-export const USABLE_API = Object.entries(KINDS).filter(([k, v]) => ["openai", "anthropic", "gemini"].includes(v.format) && !["copilot", "vertex"].includes(k));
+// Vertex AI는 메인 프로세스 중계(서비스 계정 → 토큰)를 거쳐 OpenAI 호환으로 보낸다. 목록에선 Gemini Studio 바로 밑
+export const USABLE_API = Object.entries(KINDS).filter(([k, v]) => (["openai", "anthropic", "gemini"].includes(v.format) || k === "vertex") && k !== "copilot");
+export const isVertex = (c) => c?.kind === "vertex";
+// 서비스 계정 JSON → 키 칸 값(메인 중계가 풀어 쓴다). 브라우저·노드 둘 다
+const b64u = (s) => { const b = new TextEncoder().encode(s); let x = ""; for (const c of b) x += String.fromCharCode(c); return btoa(x).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+export function vertexKey(json) {
+  let j; try { j = JSON.parse(String(json ?? "")); } catch { throw new Error("서비스 계정 JSON을 그대로 붙여 넣어 주세요"); }
+  if (!j.client_email || !j.private_key || !j.project_id) throw new Error("서비스 계정 JSON에 client_email·private_key·project_id가 있어야 해요");
+  return "dvx." + b64u(JSON.stringify({ client_email: j.client_email, private_key: j.private_key, project_id: j.project_id, token_uri: j.token_uri }));
+}
+const vertexBase = (c) => (cliRt.url ?? "http://127.0.0.1:9/v1").replace(/\/v1$/, "") + "/vertex/" + (String(c.region || "").trim() || "global");
 // 구독 CLI: 메인 프로세스가 연 이 컴퓨터 안 OpenAI 호환 주소로 보낸다(키 대신 실행마다 바뀌는 토큰)
 export const CLI = {
   "claude-cli": { label: "Claude Code (구독)", models: ["sonnet", "opus", "haiku"], efforts: ["low", "medium", "high", "xhigh", "max"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
@@ -23,7 +33,7 @@ export function normalizeAi(a = {}) {
   a.conns ??= []; a.main ??= { conn: "", model: "" }; a.sub ??= { conn: "", model: "" }; a.models ??= {};
   return a;
 }
-export const newConn = (kind) => { if (CLI[kind]) return { id: uid(), kind, name: CLI[kind].label, format: "openai", baseUrl: "", key: "" }; const k = kindOf(kind); return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };
+export const newConn = (kind) => { if (CLI[kind]) return { id: uid(), kind, name: CLI[kind].label, format: "openai", baseUrl: "", key: "" }; const k = kindOf(kind); if (kind === "vertex") return { id: uid(), kind, name: k.label, format: "openai", baseUrl: "", key: "", region: "global" }; return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };
 export const connOf = (a, id) => a.conns.find((c) => c.id === id);
 export const ready = (a) => { const c = connOf(a, a.main.conn); return !!(c && (a.main.model || isCli(c))); };
 const nameOf = (a, s) => s.model || (isCli(connOf(a, s.conn)) ? CLI[connOf(a, s.conn).kind].label.replace(/ \(구독\)$/, "") : "");
@@ -32,6 +42,7 @@ export const label = (a) => (ready(a) ? nameOf(a, a.main) + (a.sub.conn && nameO
 // 요청 주소: OpenAI 호환은 …/chat/completions, Anthropic은 …/messages, Gemini는 …/models
 export function requestUrl(c) {
   if (isCli(c)) return (cliRt.url ?? "http://127.0.0.1:9/v1") + "/chat/completions";
+  if (isVertex(c)) return vertexBase(c) + "/chat/completions";
   if (c.fullUrl) return c.baseUrl;
   const base = String(baseUrlOf(c)).replace(/\/+$/, "");
   return base + (c.format === "anthropic" ? "/messages" : c.format === "gemini" ? "/models" : "/chat/completions");
@@ -47,6 +58,7 @@ export function dbFields(a, which, F) {
 // 모델 목록 불러오기 (Dusk 프로바이더 models.js와 같은 규칙)
 export async function listModels(c) {
   if (isCli(c)) return CLI[c.kind].models;
+  if (isVertex(c)) { const r = await fetch(vertexBase(c) + "/models", { headers: { authorization: "Bearer " + c.key } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j?.error?.message || `모델 목록을 못 불러왔어요 (HTTP ${r.status})`); return (j.data ?? []).map((m) => m.id).sort(); }
   const k = kindOf(c.kind); if (!k.models && c.kind !== "custom") throw new Error("이 공급자는 모델 목록을 불러올 수 없어요");
   const base = c.fullUrl ? String(c.baseUrl).replace(/\/(chat\/completions|messages|models)\/?$/, "") : String(baseUrlOf(c)).replace(/\/+$/, "");
   const headers = !c.key ? {} : c.format === "anthropic" ? { "x-api-key": c.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" } : c.format === "gemini" ? { "x-goog-api-key": c.key } : { authorization: `Bearer ${c.key}` };

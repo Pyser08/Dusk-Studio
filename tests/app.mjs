@@ -21,7 +21,10 @@ try {
   await p.evaluate(() => { __dusk.S.view = "cards"; }); await btn("빈 봇").click(); await p.getByLabel("이름", { exact: true }).fill("마리"); ok("빈 봇 점검", (await p.locator(".issues summary").innerText()).includes("2"), await p.locator(".board").innerText());
   await card("설명").click(); await lab("설명").fill("설명 {{char}} {{calc::1+1}}"); await p.keyboard.press("Escape"); ok("Esc로 닫고 카드에 바로 반영", (await p.locator(".sheet").isHidden()) && (await card("설명").innerText()).includes("설명"));
   await card("첫 메시지").click(); await lab("첫 메시지").fill("안녕 {{user}}"); await shut();
-  await addSec("로어북", "로어북"); await p.getByLabel("카드 이름").fill("성당 설정"); await lab("활성화 키").fill("성당"); await lab("프롬프트").fill("LORE {{char}}"); await shot("v3-sheet"); await shut();
+  await addSec("로어북", "로어북"); await p.getByLabel("카드 이름").fill("성당 설정"); await lab("활성화 키").fill("성당"); await lab("프롬프트").fill("LORE {{char}}"); await shot("v3-sheet");
+  { const n0 = got.length, a0 = answer; answer = "고친부분"; await lab("프롬프트").evaluate((t) => { t.focus(); t.setSelectionRange(0, 4); document.dispatchEvent(new Event("selectionchange")); }); ok("부분 고르면 입력줄이 고른 부분으로", await until(() => p.locator(".scope").innerText().then((t) => t.includes("고른 부분 4자")))); await p.getByLabel("AI에게 시키기").fill("바꿔"); await p.getByLabel("AI에게 시키기").press("Enter");
+    ok("부분 수정: 고른 자리만 바뀜", await until(async () => (await lab("프롬프트").inputValue()) === "고친부분 {{char}}"), await lab("프롬프트").inputValue()); ok("부분 수정 요청에 전체 글·고칠 부분", got.length > n0 && got.at(-1).b.includes("고칠 부분") && got.at(-1).b.includes("LORE")); await lab("프롬프트").fill("LORE {{char}}"); answer = a0; }
+  await shut();
   await addSec("로어북", "로어북"); await p.getByLabel("카드 이름").fill("바다"); await lab("활성화 키").fill("바다"); await lab("프롬프트").fill("SEA STORY"); await shut(); await p.waitForTimeout(600);
   ok("점검이 사라짐", (await p.locator(".issues").count()) === 0, await p.locator(".issues").allInnerTexts());
   const N = () => p.evaluate(() => duskEngine.DBState.db.characters[0].globalLore.map((x) => [x.comment, x.enabled !== false]));

@@ -13,6 +13,7 @@ import { syncBlocks, isBlockStore, blocksOf, isBlockTrigger } from "./blockstore
 import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, getAt } from "./blockedit.js";
 import { PACKS } from "./packs.js";
 import { WORLDS, wnodeName } from "./worlds.js";
+import { stripRegion } from "./region.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
 export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]) && !String(trig[0].effect[0].code ?? "").startsWith("-- DUSK-BLOCKS");
@@ -86,6 +87,8 @@ export function varsIn(text) {
   return { r: uniq(r).filter(mine), w: uniq(w).filter(mine) };
 }
 
+// 그룹 설명 노드에 보일 글: 지역은 자동 글(지역 정보)을 빼고, 사람이 쓴 글이 없으면 자동 글의 첫 줄들
+const gdescText = (f) => { const c = ruledView(f.x).content?.trim() ?? ""; if (f.kind !== "region") return c; const own = stripRegion(c); return own || c.split("\n").slice(2, 5).filter((l) => !l.startsWith("{{")).join(" · "); };
 // 판에 올릴 것 모으기 (순수: 시험할 수 있게 DOM 없이)
 export function mapModel(o, k) {
   const lore = o[k.lore] ?? [], nodes = [], folders = new Map(), edges = [], vars = new Map();
@@ -110,7 +113,7 @@ export function mapModel(o, k) {
   const top = [], free = [];
   for (const n of nodes) { const p = folders.get(n.parent); (p ? p.kids : free).push(n); }
   // 소속 그룹 설명: 그룹 항목 자체의 프롬프트(구성원이 켜지면 같이 들어감)를 그룹 안 노드로 보여 준다. 지울 수 없고 그룹과 함께만 사라진다
-  for (const f of folders.values()) if (f.kind === "aff" || f.kind === "region") f.kids.unshift({ id: "l" + f.i, t: "lore", gdesc: true, region: f.kind === "region", i: f.i, fid: f.fid, kind: "place", name: f.name, x: f.x, rule: null, parent: f.fid, state: "idle", keys: [], desc: ruledView(f.x).content?.trim() ?? "" });
+  for (const f of folders.values()) if (f.kind === "aff" || f.kind === "region") f.kids.unshift({ id: "l" + f.i, t: "lore", gdesc: true, region: f.kind === "region", i: f.i, fid: f.fid, kind: "place", name: f.name, x: f.x, rule: null, parent: f.fid, state: "idle", keys: [], desc: gdescText(f) });
   for (const f of folders.values()) if (!folders.get(f.parent) || f.parent === f.fid) top.push(f);
   const regex = (o[k.regex] ?? []).map((x, i) => { const n = { id: "r" + i, t: "regex", i, name: x.comment || "(이름 없음)", x, state: x.type === "disabled" ? "off" : "idle", tag: WHEN[x.type] ?? x.type }; const io = varsIn((x.in ?? "") + "\n" + (x.out ?? "")); for (const a of io.r) { v(a).r.push(n.id); edges.push({ kind: "read", from: "v:" + a, to: n.id }); } for (const a of io.w) { v(a).w.push(n.id); edges.push({ kind: "write", from: n.id, to: "v:" + a }); } return n; });
   const trig = o[k.trig] ?? [], act = [], code = userLua(trig) ? trig[0].effect[0].code ?? "" : "";

@@ -2,6 +2,8 @@ import { E, makeApi, loadSecrets, saveSecrets, secrets, openStudio } from "./hos
 import { ready, label, dbFields, setCliRuntime, connOf, isCli, CLI } from "./aisettings.js";
 import { partMessages, readPart } from "./partedit.js";
 import { isPerson, promptView, personPanel } from "./personpanel.js";
+import { regionPanel, regionPromptView, regionName } from "./regionpanel.js";
+import { regionBlock } from "./region.js";
 import { personBlock, withBlock, stripBlock } from "./person.js";
 import { setPersonRender } from "../../vendor/atelier/src/dev/aibuild/duskdesign.js";
 import { sendToSd } from "./sdlink.js";
@@ -323,6 +325,10 @@ function sheetBody(o, p) { const k = K(), q = p.t; if (q.startsWith("sd")) retur
   if (q === "intro") return [f("설명", o, isM() ? "description" : "desc", { area: 1, fill: 1 }), isM() ? null : more("성격·시나리오·예시 대화로 나눠 쓰기", f("성격", o, "personality", { area: 1 }), f("시나리오", o, "scenario", { area: 1 }), f("예시 대화", o, "exampleMessage", { area: 1 }))];
   if (q === "first") return f(p.i ? "추가 첫 메시지" : "첫 메시지", p.i ? o.alternateGreetings : o, p.i ? p.i - 1 : "firstMessage", { area: 1, fill: 1, then: later });
   if (q === "gdesc") { const x = o[k.lore]?.[p.i]; if (!x || !folderIdOf(x)) return null; // 소속 그룹 설명 = 그룹 항목의 프롬프트
+    if (groupKindOf(x) === "region") { const rv = ruledView(x), live = h("pre", { class: "autoblk", "aria-label": "자동으로 붙는 글" }), paintLive = () => { live.textContent = regionBlock(regionName(x), x.extentions?.da_region) || "(아직 고르거나 적은 것이 없어 붙는 글이 없어요)"; }; paintLive();
+      return [h("p", { class: "mu small" }, "이 지역의 설명이에요. 안의 장소나 하위 지역이 켜지면 같이 AI에게 들어가고, 상위 지역도 함께 켜져요. 이 노드는 그룹을 지울 때 함께 지워져요."),
+        regionPanel(x, rv, dirty, { onChange: paintLive }),
+        h("div", { class: "pblk" }, (() => { const pv = regionPromptView(x, rv); return f("직접 쓰는 지역 설명 (칸에 안 맞는 것)", pv, "content", { area: 1, rows: 4 }); })(), h("div", { class: "autoprev" }, h("small", { class: "mu" }, "↓ 지역 설명 끝에 자동으로 붙는 글 — 위에서 고르거나 적으면 바로 바뀌어요"), live))]; }
     return [h("p", { class: "mu small" }, "이 소속의 장소예요. 구성원 중 누구라도 켜지면 이 설명도 같이 AI에게 들어가요(어디에 모이는지·분위기·규칙 등). 이 노드는 따로 지울 수 없고, 그룹을 지울 때 함께 지워져요."), f("프롬프트", ruledView(x), "content", { area: 1, fill: 1 })]; }
   if (q === "lore") { const x = o[k.lore]?.[p.i]; if (!x) return null; const rv = ruledView(x);
     // 플러그인 로어북 편집 화면처럼 한 화면에: 위 리스 칸(사용·언제나 활성화·멀티플 키 → 활성화 키 → 두번째 키 → 프롬프트 → 배치 순서·폴더·정규식), 아래 Dusk 규칙 카드

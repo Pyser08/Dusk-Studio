@@ -317,3 +317,17 @@ test("세계관 노드: 틀로 만들기·세트 깔기·지도 배지", async (
   const again = installWorlds(o, k, ["slice"]); assert.equal(again.fid, s.fid, "세계관 그룹은 하나만");
   const M = mapModel(o, k); const top = M.top.find((f) => f.fid === s.fid); assert.equal(top.name, "세계관"); assert.ok(top.kids.some((n) => wnodeName(n.x) === "세계관 개요"));
 });
+
+test("지역 정보: 고른 값·칸이 지역 설명 끝 자동 글로, 사람이 쓴 글은 그대로", async () => {
+  const { regionBlock, withRegion, stripRegion, gaugeWord } = await import("../src/ui/region.js");
+  const { newGroup } = await import("../src/ui/mapedit.js");
+  const r = { scale: "나라", climate: "온대", season: "사계절 뚜렷", terrain: ["숲", "산맥"], g: { temp: 50, rain: 85, danger: 30 }, info: { species: "늑대, 은빛 사슴", detail: " " } };
+  const b = regionBlock("에르딘", r);
+  assert.match(b, /규모: 나라 \/ 기후: 온대 \(사계절 뚜렷\)/); assert.match(b, /지형: 숲, 산맥/); assert.match(b, /강수 늘 비·안개 \/ 위험도 대체로 안전/);
+  assert.ok(!/기온/.test(b), "보통(50)은 안 넣음"); assert.match(b, /서식종: 늑대, 은빛 사슴/); assert.ok(!/세부 정보/.test(b), "빈 칸은 안 넣음");
+  assert.equal(gaugeWord("temp", 10), "혹한"); assert.equal(regionBlock("x", { g: { temp: 55 } }), "");
+  const t = withRegion("안개 낀 왕국.", "에르딘", r); assert.equal(stripRegion(t), "안개 낀 왕국."); assert.equal(stripRegion(withRegion(t, "에르딘", r)), "안개 낀 왕국.");
+  const o = { globalLore: [], triggerscript: [] }, fid = newGroup(o, k, "region", { name: "에르딘" }), e = o.globalLore[0];
+  ruledView(e).content = withRegion("", "에르딘", r); const M = mapModel(o, k); const g = M.top[0].kids[0];
+  assert.ok(g.gdesc && /규모: 나라/.test(g.desc) && !g.desc.includes("{{"), g.desc);
+});

@@ -337,3 +337,5 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .codef{display:flex;flex-direction:column;gap:6px;min-height:0}.f.fill .codef{flex:1}.f.fill .codef .rb-code{flex:1;max-height:none}
 .code-links{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.code-links:empty{display:none}.code-links .chip{cursor:pointer;line-height:20px}.code-links .chip.var{background:var(--soft)}
 .flash{animation:dflash 1.6s ease}@keyframes dflash{0%,60%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
+
+.menu button.has-sub .mt{flex:1}.menu button.has-sub .sub-ar{margin-left:12px;opacity:.55;font-size:11px}.menu button.open{background:var(--soft)}

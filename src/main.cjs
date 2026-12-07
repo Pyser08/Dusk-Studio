@@ -38,13 +38,11 @@ const cliMod = require("./cli.cjs"), cli = cliMod.createCliServer();
 on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token }; });
 on("cli:state", async () => { await cli.ready; const [claude, codex] = await Promise.all([cliMod.status("claude-cli"), cliMod.status("codex-cli")]); return { url: cli.url, token: cli.token, claude, codex }; });
 on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ role: "user", content: "연결 시험이에요. '연결됨'이라고만 답해 주세요." }])).text);
-// ---- 로컬 그림: 앱이 직접 설치·실행·종료하는 ComfyUI (src/comfy.cjs) ----
+// ---- Dusk Comfy(로컬 ComfyUI 에셋 생성, 별도 프로그램) ----
 const comfy = require("./comfy.cjs");
 on("comfy:status", () => comfy.status());
 ipcMain.handle("comfy:install", (e) => { own(e); return comfy.install((m) => { if (!e.sender.isDestroyed()) e.sender.send("comfy:log", m); }); });
 on("comfy:start", () => comfy.start());
-on("comfy:stop", () => comfy.stop());
-on("comfy:open", (w) => comfy.openFolder(w));
 on("comfy:tail", (n) => comfy.tail(n));
 on("comfy:api", (method, p, body) => comfy.api(String(method || "GET").toUpperCase(), p, body));
 on("comfy:bytes", (p) => comfy.bytes(p));

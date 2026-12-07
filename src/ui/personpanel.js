@@ -51,7 +51,7 @@ export function personPanel(x, rv, dirty, opt = {}) {
     return h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 노드"), h("div", { class: "sp-chips" }, ...fits.map((n) => { const rid = n.extentions.da_rid, on = (p.wear ?? []).includes(rid);
       return h("button", { type: "button", class: on ? "on" : "", "aria-pressed": String(on), title: cmdName(outfitOfNode(n).name) || "이름 없음", onclick: () => { p.wear = on ? p.wear.filter((r) => r !== rid) : [...(p.wear ?? []), rid]; sync(); paintO(); } }, String(n.comment ?? "").trim() || "복장"); })));
   }
-  function comfyBtn() { const b = h("button", { type: "button", class: "b flat", title: "복장마다 기본 씬을 앱 안 ComfyUI로 그려요", onclick: async () => { b.disabled = true; try { const r = await opt.toComfy(); dirty(); toast(`로컬 그림 ${r.total}장을 시작했어요. 한 장씩 끝날 때마다 추가 에셋에 '${r.who}.복장.씬' 이름으로 들어가요.`); } catch (e) { fail(e); } finally { b.disabled = false; } } }, "로컬로 일괄 생성"); return b; }
+  function comfyBtn() { const b = h("button", { type: "button", class: "b flat", title: "복장마다 기본 씬을 Dusk Comfy(로컬 ComfyUI)에 맡겨요", onclick: async () => { b.disabled = true; try { const r = await opt.toComfy(); dirty(); toast(`Dusk Comfy에 ${r.total}장을 맡겼어요. 다 되면 추가 에셋에 '${r.who}.복장.씬' 이름으로 들어가요.`); } catch (e) { fail(e); } finally { b.disabled = false; } } }, "로컬로 일괄 생성"); return b; }
   const paintO = () => wrapO.replaceChildren(outfitCard());
 
   return h("div", { class: "rp person" },

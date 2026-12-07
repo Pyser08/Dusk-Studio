@@ -1,0 +1,21 @@
+# Dusk Comfy(comfy/ 폴더)만 떼어 comfy-dist 브랜치에 올린다. 사용자의 Dusk Comfy 설치 폴더는 이 브랜치를 받은 것이라,
+# 개조판 안의 업데이트(git fast-forward)가 그대로 동작한다.
+name: comfy-dist
+on:
+  push:
+    branches: [main]
+    paths: ["comfy/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: comfy/ → comfy-dist
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git subtree split --prefix=comfy -b comfy-dist
+          git push origin comfy-dist

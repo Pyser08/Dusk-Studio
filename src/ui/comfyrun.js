@@ -1,44 +1,44 @@
-// 인물 → 앱 안 ComfyUI 일괄 생성: SDStudio로 보내기(외모·복장 태그, 복장별 SD 캐릭터와 씬)를 먼저 하고,
-// 그 씬들을 ComfyUI 문법으로 바꿔 한 장씩 직접 맡긴다. 한 장이 끝날 때마다 봇의 추가 에셋에 "인물.복장.씬"으로 넣는다.
+// 인물 → Dusk Comfy 일괄 생성: SDStudio로 보내기(외모·복장 태그, 복장별 SD 캐릭터와 씬)를 먼저 하고,
+// 그 씬들을 ComfyUI 문법으로 바꿔 한 번에 맡긴다. 진행을 지켜보다 끝나면 그림을 봇의 추가 에셋에 "인물.복장.씬"으로 넣는다.
 import * as P from "../../vendor/atelier/src/engine/sdstudio/project.js";
 import { sendToSd } from "./sdlink.js";
-import { comfyStatus, scenesOf, assetName, planJobs, drawOne, loadOpts } from "./comfylink.js";
+import { comfyStatus, startBatch, batchStatus, scenesOf, assetName, fetchImage } from "./comfylink.js";
 
-// 지금 돌고 있는 일괄 생성(앱 전체에 하나). Comfy 탭이 진행을 보여 주고 취소할 수 있다
-export const run = { busy: false, done: 0, total: 0, failed: 0, who: "", last: "", ctl: null, listeners: new Set() };
-const emit = () => { for (const f of run.listeners) try { f(run); } catch (e) { console.error(e); } };
-export const onRun = (f) => { run.listeners.add(f); return () => run.listeners.delete(f); };
-export const cancelRun = () => run.ctl?.abort();
-
-// env: { api, target, name, p, outfits, o, saveAsset(bytes,name)→path, change(msg, fn), progress(text), done(result) }
-export async function comfyBatch(env, deps = {}) {
-  if (run.busy) throw new Error("이미 그리는 중이에요. Comfy 탭에서 진행을 볼 수 있어요.");
-  const s = await (deps.status ?? comfyStatus)();
-  if (!s.running) throw new Error("ComfyUI가 켜져 있지 않아요. 설정 › 로컬 그림에서 설치·실행해 주세요.");
-  const opts = { ...loadOpts(), ...(deps.opts ?? {}) };
-  if (!opts.ckpt) throw new Error("체크포인트를 골라 주세요 (설정 › 로컬 그림)");
+// env: { api, target, name, p, outfits, o, saveAsset(bytes,name)→path, change(msg, fn), progress(text) }
+export async function comfyBatch(env) {
+  const s = await comfyStatus();
+  if (!s.running) throw new Error("Dusk Comfy가 켜져 있지 않아요. 설정 › 로컬 그림에서 설치·실행해 주세요.");
   env.progress?.("외모·복장을 태그로 바꾸는 중…");
-  const r = await (deps.sendToSd ?? sendToSd)(env);
+  const r = await sendToSd(env);
   const first = P.charOf(r.project, r.fits[0]?.cid);
   const scenes = scenesOf(r.project, first);
   if (!scenes.length) throw new Error("SDStudio 캐릭터에 씬이 없어요.");
-  const jobs = planJobs({ character: r.who, appearance: r.look, outfits: r.fits.map((f) => ({ name: f.name, tags: f.outfitTags })), scenes, opts });
-  Object.assign(run, { busy: true, done: 0, total: jobs.length, failed: 0, who: r.who, last: "", ctl: new AbortController() }); emit();
-  (async () => {
-    let added = 0, stopped = false;
-    for (const j of jobs) {
-      if (run.ctl.signal.aborted) { stopped = true; break; }
-      run.last = `${j.outfit} · ${j.scene}`; emit(); env.progress?.(`ComfyUI 생성 ${run.done + 1}/${run.total} · ${run.last}`);
+  const b = await startBatch({ character: r.who, appearance: r.look, outfits: r.fits.map((f) => ({ name: f.name, tags: f.outfitTags })), scenes });
+  env.p.comfyBatch = { id: b.id, who: r.who, at: Date.now() };
+  env.progress?.(`Dusk Comfy에 ${b.total}장을 맡겼어요`);
+  watch(b.id, r.who, env);
+  return { id: b.id, total: b.total, who: r.who };
+}
+const live = new Map();
+export function watch(id, who, env) {
+  if (live.has(id)) return;
+  live.set(id, true);
+  const tick = async () => {
+    let st; try { st = await batchStatus(id); } catch (e) { env.progress?.("Dusk Comfy 응답 없음 — 다시 시도 중"); return setTimeout(tick, 15000); }
+    env.progress?.(`Dusk Comfy 생성 ${st.done}/${st.total}${st.state === "running" ? "" : " · " + st.state}`);
+    if (st.state === "queued" || st.state === "running") return setTimeout(tick, 5000);
+    live.delete(id);
+    const ok = (st.items ?? []).filter((j) => j.state === "done" && j.file);
+    let n = 0;
+    for (const j of ok) {
       try {
-        const g = await (deps.drawOne ?? drawOne)(j, opts, { signal: run.ctl.signal });
-        const name = assetName(r.who, j), path = await env.saveAsset(g.bytes, `${name}.${g.ext}`);
-        env.change(null, () => { const list = (env.o.additionalAssets ??= []); const i = list.findIndex((a) => a[0] === name); const item = [name, path, g.ext]; if (i >= 0) list[i] = item; else list.push(item); });
-        added++;
-      } catch (e) { if (run.ctl.signal.aborted) { stopped = true; break; } run.failed++; console.error(e); run.err = String(e?.message ?? e); }
-      run.done++; emit();
+        const bytes = await fetchImage(who, j), name = assetName(who, j);
+        const path = await env.saveAsset(bytes, name + "." + (j.file.split(".").pop() || "webp"));
+        env.change(null, () => { const list = (env.o.additionalAssets ??= []); const i = list.findIndex((a) => a[0] === name); const item = [name, path, j.file.split(".").pop() || "webp"]; if (i >= 0) list[i] = item; else list.push(item); });
+        n++;
+      } catch (e) { console.error(e); }
     }
-    Object.assign(run, { busy: false, ctl: null }); emit();
-    env.done?.({ added, failed: run.failed, state: stopped ? "cancelled" : "done" });
-  })();
-  return { total: jobs.length, who: r.who };
+    env.done?.({ added: n, failed: (st.items ?? []).filter((j) => j.state === "error").length, state: st.state });
+  };
+  tick();
 }

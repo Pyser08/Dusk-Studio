@@ -141,6 +141,23 @@ export function setChain(o, k, ai, bi, dir) {
   one(a, b, dir.ab); one(b, a, dir.ba);
   o[k.trig] = syncLoreTrigger(o[k.trig] ?? [], lore).triggers;
 }
+// 지도의 연결 선 하나 지우기(사람이 만든 것만: 연쇄·with/without 조건·장소→그룹). 자동 연결(auto)은 건드리지 않는다. 바뀌었으면 true
+const idx = (id) => (/^l\d+$/.test(id ?? "") ? Number(id.slice(1)) : -1);
+export function unlinkEdge(o, k, e) {
+  const lore = o[k.lore] ?? [], a = lore[idx(e?.from)];
+  if (e?.kind === "chain") { const b = lore[idx(e.to)]; if (!a || !b) return false; const had = !!(chainOf(a, b) || chainOf(b, a)); setChain(o, k, idx(e.from), idx(e.to), { ab: null, ba: null }); return had; }
+  if (e?.kind === "with" || e?.kind === "without") {
+    const t = lore[idx(e.to)], r = t?.extentions?.da_rule, rid = a && ridOf(a); if (!r || !rid) return false;
+    const before = (r.cond ?? []).length; r.cond = (r.cond ?? []).filter((c) => c.auto || c.t !== e.kind || c.rid !== rid); if (r.cond.length === before) return false;
+    t.content = nativeContent(t.content ?? "", ruleOf(t), ridOf(t)); syncRules(o, k); return true;
+  }
+  if (e?.kind === "place") {
+    const p = a?.extentions?.da_place, fid = String(e.to ?? "").replace(/^f:/, ""); if (!p?.links?.includes(fid)) return false;
+    p.links = p.links.filter((x) => x !== fid); return true;
+  }
+  return false;
+}
+const DROPPABLE = new Set(["chain", "with", "without", "place"]);
 
 const NAME = (x) => x.comment || x.key || "(이름 없음)";
 const WHEN = { editdisplay: "디스플레이 수정", editoutput: "출력문 수정", editinput: "입력문 수정", editprocess: "리퀘스트 데이터 수정", edittrans: "번역문 수정", disabled: "비활성화됨" };
@@ -403,7 +420,7 @@ export function mapEl(ctx) {
   addEventListener("keydown", onKey); addEventListener("keyup", onKey);
   el.onpointerdown = (e) => {
     if (e.button === 1 || (e.button === 0 && space)) { e.preventDefault(); drag = { x: e.clientX - vp.x, y: e.clientY - vp.y, moved: false }; el.setPointerCapture(e.pointerId); return; }
-    if (e.button !== 0 || e.target.closest("button,.rz,.fh,.lane>h3,.epop,.zoom,.legend,.pbar")) return;
+    if (e.button !== 0 || e.target.closest("button,.rz,.fh,.lane>h3,.epop,.zoom,.legend,.pbar,.hit")) return;
     e.preventDefault(); const r = el.getBoundingClientRect(); band = { x0: e.clientX, y0: e.clientY, add: e.shiftKey || e.metaKey || e.ctrlKey, base: new Set(picked), el: h("div", { class: "band" }) }; el.append(band.el); el.setPointerCapture(e.pointerId); band.r = r; };
   el.onpointermove = (e) => {
     if (drag) { drag.moved = true; vp.x = e.clientX - drag.x; vp.y = e.clientY - drag.y; apply(); el.classList.add("panning"); return; }
@@ -447,7 +464,13 @@ export function mapEl(ctx) {
       }
       const hot = sel && (e.from === sel || e.to === sel);
       svg.append(mk("path", { d, "data-a": e.from, "data-b": e.to, class: `w ${e.kind}${hot ? " hot" : sel ? " off" : " faint"}`, "marker-end": e.kind === "chain" || e.kind === "call" ? "url(#ah)" : e.kind === "place" ? "" : "url(#ahm)", ...(e.both ? { "marker-start": "url(#ah)" } : {}) }));
-      if (e.kind === "chain") { const last = svg.lastChild, mid = last.getPointAtLength(last.getTotalLength() / 2); lx = mid.x; ly = mid.y; const hit = mk("path", { d, class: "hit" }); hit.addEventListener("click", (ev) => { ev.stopPropagation(); popEdge(e, lx, ly); }); svg.append(hit); mids.set(e.from + ">" + e.to, [lx, ly]); }
+      if (DROPPABLE.has(e.kind)) { const w = svg.lastChild, mid = w.getPointAtLength(w.getTotalLength() / 2), mx = mid.x, my = mid.y; if (e.kind === "chain") { lx = mx; ly = my; mids.set(e.from + ">" + e.to, [lx, ly]); }
+        // 보이지 않는 넓은 선: 올리면 굵게 + 가운데 × 단추, 누르면 고르기(연쇄는 옵션 창도), 오른쪽 클릭은 메뉴, 고른 뒤 Delete로 지우기
+        const hit = mk("path", { d, class: "hit", "data-kind": e.kind }); hit.ew = w;
+        hit.addEventListener("pointerenter", () => { w.classList.add("ehov"); showX(e, w, mx, my); }); hit.addEventListener("pointerleave", () => { w.classList.remove("ehov"); hideX(); });
+        hit.addEventListener("click", (ev) => { ev.stopPropagation(); pickEdge(e, w); if (e.kind === "chain") popEdge(e, mx, my); });
+        hit.addEventListener("contextmenu", (ev) => { ev.preventDefault(); ev.stopPropagation(); closePop(); pickEdge(e, w); ctx.menu(ev.clientX, ev.clientY, [...(e.kind === "chain" ? [{ t: "연쇄 옵션…", on: () => popEdge(e, mx, my) }] : []), { t: "연결 지우기", icon: "trash", bad: true, on: () => dropEdge(e) }]); });
+        svg.append(hit); }
       if (e.label) { const t = mk("text", { x: lx, y: ly - 8, class: "wl" }); t.textContent = e.label; svg.append(t); }
     }
   };
@@ -471,6 +494,16 @@ export function mapEl(ctx) {
     return h("div", { class: "pk" }, h("label", { class: "ck" }, h("input", { type: "checkbox", checked: n > 0, onchange: (e) => { ctx.act("chainpick", { key: keyOfNode(src), n: e.target.checked ? 1 : 0 }); } }), `${src.name}에서 나가는 연쇄 ${outs.length}개 중`), n > 0 ? h("label", { class: "pp" }, h("input", { type: "number", min: 1, max: outs.length, value: n, onchange: (e) => ctx.act("chainpick", { key: keyOfNode(src), n: Math.max(1, Math.min(outs.length, +e.target.value || 1)) }) }), "개만 고르기") : h("span", { class: "mu small" }, "몇 개만 고르기"),
       n > 0 ? h("div", { class: "shares" }, outs.map((x, j) => h("span", {}, x.t.name, h("b", {}, sh[j].toFixed(sh[j] % 1 ? 1 : 0) + "%")))) : null); }
   function closePop(keep) { pop?.remove(); pop = null; if (!keep) ctx.afterLink = null; }
+  // ---- 연결 지우기: × 단추·고르고 Delete·오른쪽 클릭 메뉴 ----
+  let selEdge = null, xTimer = 0;
+  const ex = h("button", { class: "ex", type: "button", title: "연결 지우기", "aria-label": "연결 지우기", hidden: true }, "×");
+  ex.addEventListener("pointerenter", () => { clearTimeout(xTimer); ex.w?.classList.add("ehov"); }); ex.addEventListener("pointerleave", () => { ex.w?.classList.remove("ehov"); hideX(); });
+  ex.addEventListener("pointerdown", (ev) => ev.stopPropagation()); ex.addEventListener("click", (ev) => { ev.stopPropagation(); if (ex.e) dropEdge(ex.e); }); ex.addEventListener("contextmenu", (ev) => { ev.preventDefault(); ev.stopPropagation(); const e = ex.e; if (e) ctx.menu(ev.clientX, ev.clientY, [{ t: "연결 지우기", icon: "trash", bad: true, on: () => dropEdge(e) }]); });
+  inner.append(ex);
+  function showX(e, w, x, y) { clearTimeout(xTimer); ex.e = e; ex.w = w; ex.style.left = x + "px"; ex.style.top = y + "px"; ex.hidden = false; }
+  function hideX() { clearTimeout(xTimer); xTimer = setTimeout(() => { ex.hidden = true; ex.e = ex.w = null; }, 220); }
+  function pickEdge(e, w) { for (const p of svg.querySelectorAll(".w.esel")) p.classList.remove("esel"); selEdge = e; w?.classList.add("esel"); el.focus({ preventScroll: true }); }
+  function dropEdge(e) { closePop(); ex.hidden = true; selEdge = null; if (ctx.unlink) ctx.unlink(e); else if (e.kind === "chain") { ctx.link(e.a.i, e.b.i, { ab: null, ba: null }); ctx.redraw(); } }
   function popEdge(e, x, y) {
     closePop(true); ctx.afterLink = { from: e.from, to: e.to }; const A = e.a, B = e.b, pab = chainOf(A.x, B.x)?.prob ?? null, pba = chainOf(B.x, A.x)?.prob ?? null, dir = pab != null && pba != null ? "both" : pab != null ? "ab" : "ba";
     const num = (v, set) => h("label", { class: "pp", title: "숫자 또는 수식 (예: aff_히나 / 3)" }, h("input", { type: "text", value: v ?? 100, onchange: (ev) => set(ev.target.value) }), isNaN(Number(v ?? 100)) ? "" : "%");
@@ -483,7 +516,7 @@ export function mapEl(ctx) {
       pickRow(dir === "ba" ? B : A));
     pop.style.left = x * vp.z + vp.x + "px"; pop.style.top = y * vp.z + vp.y + "px"; el.append(pop);
   }
-  el.addEventListener("pointerdown", () => closePop());
+  el.addEventListener("pointerdown", (ev) => { closePop(); if (!ev.target.closest?.(".hit")) { selEdge = null; for (const p of svg.querySelectorAll(".w.esel")) p.classList.remove("esel"); } });
   // ---- 자유 배치 ----
   // 처음엔 흐름 배치로 그린 뒤 위치를 재서 저장하고, 그 뒤로는 저장한 자리(부모 상자 기준)에 그린다.
   const L = ctx.layout ?? {}, kids = (box) => [...box.querySelectorAll("[data-key]")].filter((x) => x.parentElement.closest("[data-box]") === (box === inner ? null : box) && x !== box);
@@ -599,7 +632,10 @@ export function mapEl(ctx) {
     if (k) { const f = [...M.folders.values()].find((x) => "f:" + x.fid === k); return ctx.menu(cx, cy, [...NK.map(([n, t]) => ({ t: `여기에 ${t} 노드`, icon: "plus", on: () => ctx.act("node", { kind: n, at: here }) })), ...worldItems(cx, cy, here, true), { t: "여기에 하위 그룹…", icon: "folder", sub: () => GK.map(([g, t]) => ({ t: t + " 만들기", icon: "folder", on: () => ctx.act("newgroup", { kind: g, at: here }) })) }, "-", { t: "이름 바꾸기", on: () => ctx.act("rename", { key: k }) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }, f.kind === "aff" ? { t: "하위 소속 고르기…", icon: "folder", on: () => ctx.act("affpick", { key: k }) } : null, f.kind !== "aff" && f.x.extentions?.da_folder ? { t: f.x.extentions.da_folder.deck ? "이벤트 덱 설정…" : "이벤트 덱으로…", icon: "book", on: () => ctx.act("deck", { key: k }) } : null, ...GK.filter(([g]) => g !== f.kind).map(([g, t]) => ({ t: `${t}(으)로 바꾸기`, on: () => ctx.act("gkind", { key: k, kind: g }) })), { t: fold.has(f.id) ? "펼치기" : "접기", on: () => { fold.has(f.id) ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, "-", { t: "그룹 풀기 (안의 것은 남김)", on: () => ctx.act("ungroup", { key: k }) }, { t: "그룹과 안의 것 모두 지우기", icon: "trash", bad: true, on: () => ctx.act("remove", { keys: [k], withKids: true }) }]); }
     ctx.menu(cx, cy, [...make, "-", { t: "게이지 만들기 (턴마다 바뀌는 변수)…", icon: "var", on: () => ctx.act("gauge", { at: here }) }, { t: "상태 흐름 만들기 (단계·날씨·분위기)…", icon: "flow", on: () => ctx.act("flow", { at: here }) }, { t: "시계 만들기…", on: () => ctx.act("clock", { at: here }) }, { t: "업적 만들기…", on: () => ctx.act("achieve", { at: here }) }, { t: "엔딩 만들기…", on: () => ctx.act("ending", { at: here }) }, "-", { t: "전체 보기", on: fit }]);
   });
-  el.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea,select")) return; const lore = [...picked].filter((q) => q.startsWith("n:") || q.startsWith("f:")), blks = [...picked, ...(sel?.startsWith("b:") && !picked.size ? [sel] : [])].filter((q) => q.startsWith("b:")).map((q) => q.slice(2));
+  el.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea,select")) return;
+    if ((e.key === "Delete" || e.key === "Backspace") && selEdge) { e.preventDefault(); return dropEdge(selEdge); }
+    if (e.key === "Escape" && selEdge) { selEdge = null; for (const p of svg.querySelectorAll(".w.esel")) p.classList.remove("esel"); }
+    const lore = [...picked].filter((q) => q.startsWith("n:") || q.startsWith("f:")), blks = [...picked, ...(sel?.startsWith("b:") && !picked.size ? [sel] : [])].filter((q) => q.startsWith("b:")).map((q) => q.slice(2));
     if ((e.key === "Delete" || e.key === "Backspace") && blks.length && !lore.length) { e.preventDefault(); return ctx.act("blk:remove", { ids: blks }); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && blks.length && !lore.length) { e.preventDefault(); return ctx.act("blk:copy", { ids: blks }); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") { e.preventDefault(); return ctx.act("blk:paste", {}); }

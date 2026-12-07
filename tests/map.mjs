@@ -1,6 +1,6 @@
 // 지도 모델(순수): 폴더 나무·연쇄·조건·변수 선을 제대로 모으는지
 import test from "node:test"; import assert from "node:assert/strict";
-import { mapModel, varsIn, setChain, ruledView, userLua } from "../src/ui/map.js";
+import { mapModel, varsIn, setChain, unlinkEdge, ruledView, userLua } from "../src/ui/map.js";
 import { ruleOf } from "../vendor/atelier/src/engine/lorerules.js";
 const k = { lore: "globalLore", regex: "customscript", trig: "triggerscript" };
 const L = (rid, name, parent, rule, content = "", x = {}) => ({ key: name, comment: name, content, mode: "normal", ...x, extentions: { da_rid: rid, ...(parent ? { da_parent: parent } : {}), ...(rule ? { da_rule: rule } : {}) } });
@@ -28,6 +28,22 @@ test("연쇄 잇기: 규칙 없는 항목에 규칙을 붙이고 쌍방·끊기,
   const v = ruledView(o.globalLore[0]); v.content = "새 본문"; assert.equal(ruledView(o.globalLore[0]).content, "새 본문"); assert.match(o.globalLore[0].content, /\{\{#if \{\{getvar::da_/);
   v.alwaysActive = true; assert.deepEqual(ruleOf(o.globalLore[0]).cond, []); v.alwaysActive = false; assert.deepEqual(ruleOf(o.globalLore[0]).cond, [{ t: "keys" }]);
   setChain(o, k, 0, 1, { ab: null, ba: null }); M = mapModel(o, k); assert.equal(M.edges.filter((x) => x.kind === "chain").length, 0);
+});
+test("연결 선 지우기: 연쇄·with/without 조건·장소→그룹을 데이터에서 빼고, 자동 연결은 남긴다", () => {
+  const o = { globalLore: [{ comment: "[소속] 게헨나", mode: "folder", key: "", extentions: { da_folder: { id: "g" } } },
+    L("a", "가", null, { chain: [{ rid: "b", prob: 60 }] }), L("b", "나", null, {}),
+    L("c", "다", null, { cond: [{ t: "with", rid: "a" }, { t: "without", rid: "b" }, { t: "with", rid: "a", auto: "region" }] }),
+    { key: "광장", comment: "[장소] 광장", content: "", mode: "normal", extentions: { da_rid: "p", da_place: { links: ["g"] } } }], triggerscript: [] };
+  for (const e of o.globalLore) if (e.extentions?.da_rule) e.content = "본문";
+  const find = (kind) => mapModel(o, k).edges.find((e) => e.kind === kind);
+  assert.ok(find("chain") && find("with") && find("without") && find("place"));
+  assert.equal(unlinkEdge(o, k, find("chain")), true); assert.equal(find("chain"), undefined); assert.deepEqual(ruleOf(o.globalLore[1]).chain, []);
+  const before = o.globalLore[3].content;
+  assert.equal(unlinkEdge(o, k, find("with")), true); assert.equal(find("with"), undefined); assert.notEqual(o.globalLore[3].content, before, "본문(리스 문법)도 다시 씀");
+  assert.equal(unlinkEdge(o, k, find("without")), true); assert.equal(find("without"), undefined);
+  assert.deepEqual(ruleOf(o.globalLore[3]).cond, [{ t: "with", rid: "a", auto: "region" }], "자동 연결은 그대로");
+  assert.equal(unlinkEdge(o, k, find("place")), true); assert.equal(find("place"), undefined); assert.deepEqual(o.globalLore[4].extentions.da_place.links, []);
+  assert.equal(unlinkEdge(o, k, { kind: "with", from: "l1", to: "l3" }), false, "이미 없으면 false");
 });
 import { mid, hits } from "../src/ui/preview.js";
 test("미리보기: 바뀐 부분과 걸린 정규식", () => {

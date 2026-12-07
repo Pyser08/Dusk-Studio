@@ -67,6 +67,8 @@ section h2 .add{font-size:13px;font-weight:400;padding:3px 8px}.chips{display:fl
 .fh .cnt{margin-left:auto;font-size:11.5px;color:var(--mu);background:var(--soft);border-radius:99px;padding:0 8px}.fh .cnt.lit{background:#2fa36b22;color:#2fa36b;font-weight:600}
 .map.focus .nd:not(.sel):not(.near){opacity:.38}.map.focus .fb{border-color:var(--ln)}.map.focus .wires .w:not(.hot){opacity:.18}
 .wires .w.hov{stroke-width:2.8;opacity:1!important}
+.wires .hit{stroke-width:16}.wires .w.ehov,.wires .w.esel{stroke-width:3.6;opacity:1!important}.wires .w.esel{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--ac) 60%,transparent))}
+.mapin .ex{position:absolute;z-index:5;width:22px;height:22px;margin:-11px 0 0 -11px;padding:0;border-radius:50%;border:1px solid var(--ln);background:var(--pane);color:#c0392b;font-size:15px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:0 2px 8px #0002;cursor:pointer}.mapin .ex[hidden]{display:none}.mapin .ex:hover{background:#c0392b;color:#fff;border-color:#c0392b}
 @media(prefers-color-scheme:dark){.nd{box-shadow:none}.fb{background:color-mix(in srgb,var(--fc) 7%,var(--bg))}.map{background-image:radial-gradient(#ffffff10 1px,transparent 1px)}}
 .zoom .fit{border-left:1px solid var(--ln);font-size:12.5px}
 

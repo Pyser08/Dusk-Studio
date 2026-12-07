@@ -3,7 +3,7 @@ import { createRequire } from "node:module"; import fs from "node:fs"; import os
 const { _electron } = createRequire("/opt/npm-tools/node_modules/")("playwright");
 const root = path.resolve(import.meta.dirname, ".."), dd = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-sizer-")), bin = createRequire(import.meta.url)("electron"), shots = process.env.SHOTS;
 let bad = 0; const ok = (n, c, x = "") => { if (!c) bad++; console.log((c ? "✔ " : "✘ ") + n + (c ? "" : " → " + x)); };
-const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_NO_TOUR: "1" } });
+const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_COMFY_NO_AUTOSTART: "1", DUSK_NO_TOUR: "1" } });
 const p = await app.firstWindow(); p.setDefaultTimeout(8000);
 await p.setViewportSize({ width: 1500, height: 900 });
 const drag = async (sel, edge, dx) => { const r = await p.locator(sel).first().boundingBox(); const x = edge === "left" ? r.x + 3 : r.x + r.width - 3, y = r.y + r.height / 2; await p.mouse.move(x, y); await p.mouse.move(x + 1, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y); await p.mouse.move(x + dx, y); await p.mouse.up(); return r.width; };

@@ -4,7 +4,7 @@ const { _electron } = createRequire("/opt/npm-tools/node_modules/")("playwright"
 const root = path.resolve(import.meta.dirname, ".."), dd = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-outfit-")), bin = createRequire(import.meta.url)("electron"), shots = process.env.SHOTS;
 let bad = 0; const ok = (n, c, x = "") => { if (!c) bad++; console.log((c ? "✔ " : "✘ ") + n + (c ? "" : " → " + x)); };
 const until = async (f, ms = 5000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await f().catch(() => false); if (v) return v; await new Promise((r) => setTimeout(r, 150)); } return f().catch(() => false); };
-const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_NO_TOUR: "1" } });
+const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_COMFY_NO_AUTOSTART: "1", DUSK_NO_TOUR: "1" } });
 const p = await app.firstWindow(); p.setDefaultTimeout(8000); await p.setViewportSize({ width: 1500, height: 950 });
 try {
   await p.waitForFunction(() => globalThis.__duskReady, null, { timeout: 40000 });

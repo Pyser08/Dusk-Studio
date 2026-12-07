@@ -5,7 +5,7 @@ const root = path.resolve(import.meta.dirname, ".."), dd = fs.mkdtempSync(path.j
 let bad = 0; const ok = (n, c, x = "") => { if (!c) bad++; console.log((c ? "✔ " : "✘ ") + n + (c ? "" : " → " + String(x).slice(0, 600))); };
 const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 const until = async (f, ms = 20000) => { const end = Date.now() + ms; for (;;) { const v = await f().catch(() => null); if (v) return v; if (Date.now() > end) return null; await new Promise((r) => setTimeout(r, 200)); } };
-const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_NO_TOUR: "1", DUSK_CLAUDE_BIN: path.join(root, "tests/fake/claude.mjs"), DUSK_FAKE_LOG: log } });
+const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_COMFY_NO_AUTOSTART: "1", DUSK_NO_TOUR: "1", DUSK_CLAUDE_BIN: path.join(root, "tests/fake/claude.mjs"), DUSK_FAKE_LOG: log } });
 const p = await app.firstWindow(); p.setDefaultTimeout(10000);
 try {
   await p.waitForFunction(() => globalThis.__duskReady, null, { timeout: 40000 });

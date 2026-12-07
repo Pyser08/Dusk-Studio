@@ -7,7 +7,7 @@ const build = JSON.parse(fs.readFileSync(path.join(root, "out/build.json"), "utf
 let latest = { sha: "ffff", date: "2999-01-01T00:00:00Z", tag: "ℵ-2", assets: {} }, hits = 0;
 const srv = http.createServer((q, s) => { hits++; if (q.url === "/latest.json") { s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify(latest)); } else { s.writeHead(404); s.end(); } });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
-const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_NO_TOUR: "1", DUSK_UPDATE_URL: `http://127.0.0.1:${srv.address().port}/` } });
+const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_COMFY_NO_AUTOSTART: "1", DUSK_NO_TOUR: "1", DUSK_UPDATE_URL: `http://127.0.0.1:${srv.address().port}/` } });
 const p = await app.firstWindow(); p.setDefaultTimeout(8000);
 const menuCheck = async () => { await p.locator("header").getByRole("button", { name: "더 보기" }).click(); await p.locator(".menu").getByRole("menuitem", { name: "업데이트 확인" }).click(); };
 try {

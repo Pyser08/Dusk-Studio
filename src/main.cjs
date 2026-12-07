@@ -55,6 +55,8 @@ ipcMain.handle("upd:install", (e) => { own(e); return upd.install((p) => { if (!
 on("upd:auto", () => app.isPackaged && !process.env.DUSK_NO_UPDATE);
 app.whenReady().then(() => {
   protocol.handle("dusk", serve);
+  // Dusk Comfy: 이미 한 번 준비된 컴퓨터면 앱이 켜지자마자 뒤에서 서버를 켜 둔다(탭을 누르면 바로 열리게)
+  setTimeout(() => comfy.autostart().catch((e) => console.warn("Dusk Comfy autostart:", e?.message ?? e)), 0);
   const win = new BrowserWindow({ width: 1500, height: 940, minWidth: 900, minHeight: 560, title: "Dusk Studio", backgroundColor: "#17161d", webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.webContents.session.setPermissionRequestHandler((_w, p, cb) => cb(p === "clipboard-sanitized-write"));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: "deny" }; });

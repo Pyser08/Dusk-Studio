@@ -245,7 +245,7 @@ pre.luav{max-height:60vh;overflow:auto;font-size:11.5px;white-space:pre;backgrou
 .stab:hover,.stab:focus-visible{transform:none;color:var(--tx);border-color:color-mix(in srgb,var(--ac) 45%,var(--ln))}.stab:hover::before,.stab:focus-visible::before{opacity:1}
 .stab.comfy.on::after{content:'';position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:#1f9d7a}
 .stab.busy{color:var(--ac)}.stab.busy::before{opacity:1;animation:pulse 1s infinite}
-body.drawer .stabs{right:var(--sdw,75vw)}body.drawer .stab.sd{transform:none;color:var(--tx);border-color:color-mix(in srgb,var(--ac) 45%,var(--ln))}body.drawer .stab.sd::before{opacity:1}body.drawer .stab.comfy{display:none}
+body.drawer .stabs{right:var(--sdw,75vw)}body.drawer .stab.sd{transform:none;color:var(--tx);border-color:color-mix(in srgb,var(--ac) 45%,var(--ln))}body.drawer .stab.sd::before{opacity:1}body.sd .stab.comfy{display:none}body.comfyopen .stab.sd{display:none}body.comfyopen .stab.comfy{transform:none;color:var(--tx);border-color:color-mix(in srgb,var(--ac) 45%,var(--ln))}body.comfyopen .stab.comfy::before{opacity:1}
 body.drawer .rb-root{left:auto;width:var(--sdw,75vw);padding:0;background:transparent;justify-content:stretch;align-items:stretch;animation:drawerIn .28s cubic-bezier(.2,.8,.2,1)}
 body.drawer .rb-root .rb-win{width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;border-radius:18px 0 0 18px!important;box-shadow:-20px 0 60px #0003}
 @keyframes drawerIn{from{transform:translateX(100%)}to{transform:none}}
@@ -341,7 +341,11 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .cmp .mdl select{font-size:12px;padding:3px 6px;border-radius:8px;border:1px solid var(--ln);background:var(--soft);color:var(--tx);width:auto;max-width:none;flex:none}
 
 .wedge,.wedge *{cursor:ew-resize!important}body.wsizing,body.wsizing *{cursor:ew-resize!important;user-select:none}.test.wedge{box-shadow:inset 3px 0 0 var(--ac)}.sheet.side.wedge,.pv.wedge{box-shadow:var(--sh),inset 3px 0 0 var(--ac)}.bpal.wedge{box-shadow:inset -3px 0 0 var(--ac)}
-.comfywin{position:fixed;inset:0;z-index:46;background:var(--bg);display:flex;flex-direction:column}.cw-head{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--ln)}.comfywin iframe{flex:1;border:0;width:100%;background:#fff}.cw-log{max-height:260px;overflow:auto;background:var(--bg);border-radius:8px;padding:8px;font-size:12px;white-space:pre-wrap}
+.comfyroot{position:fixed;top:0;bottom:0;right:0;width:var(--sdw,75vw);z-index:29;display:flex;visibility:hidden;pointer-events:none;transform:translateX(100%)}.comfyroot.open{visibility:visible;pointer-events:auto;transform:none;animation:drawerIn .28s cubic-bezier(.2,.8,.2,1)}body.sdsizing .comfyroot{animation:none}body.sdsizing .comfyroot iframe{pointer-events:none}
+.cw-win{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg);border:1px solid var(--ln);border-right:0;border-radius:18px 0 0 18px;box-shadow:-20px 0 60px #0003;overflow:hidden}.cw-head{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--ln)}
+.cw-body{position:relative;flex:1;min-height:0}.cw-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;visibility:hidden}.comfyroot.open .cw-body iframe.ready{visibility:visible}
+.cw-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;z-index:1;background:var(--bg)}.cw-wait[hidden]{display:none}.cw-say{margin:0;color:var(--tx)}.cw-wait .cw-log{width:min(640px,100%);max-height:200px}.cw-wait .cw-log:empty{display:none}
+.cw-log{max-height:260px;overflow:auto;background:var(--bg);border-radius:8px;padding:8px;font-size:12px;white-space:pre-wrap}
 .codef{display:flex;flex-direction:column;gap:6px;min-height:0}.f.fill .codef{flex:1}.f.fill .codef .rb-code{flex:1;max-height:none}
 .code-links{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.code-links:empty{display:none}.code-links .chip{cursor:pointer;line-height:20px}.code-links .chip.var{background:var(--soft)}
 .flash{animation:dflash 1.6s ease}@keyframes dflash{0%,60%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}

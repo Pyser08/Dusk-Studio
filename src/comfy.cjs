@@ -1,10 +1,10 @@
 // Dusk Comfy(로컬 그림 만들기, soya님 Comfy공방 개조판 · 앱 안에 함께 들어 있음 · AGPL-3.0) 관리:
 // 설치(= 앱에 들어 있는 comfy/를 사용자 폴더로 복사), 실행(원본 실행 스크립트), 상태, 그리고 127.0.0.1 API 중계.
-// 앱이 뒤에서 켜고(브라우저 안 열림) 앱을 끄면 같이 끈다. 화면은 앱 창 안에 띄운다(comfyui.js). 비밀번호 없이 127.0.0.1에서만 열린다.
+// 앱이 켜질 때 Python 환경이 이미 있으면 뒤에서 바로 켜고(브라우저 안 열림, autostart) 앱을 끄면 같이 끈다. 화면은 앱 창 안에 띄운다(comfyui.js). 비밀번호 없이 127.0.0.1에서만 열린다.
 // 소스에서 실행 중(개발)이면 저장소의 comfy/ 폴더를 그대로 쓴다(복사 없음).
 // 앱이 새 판으로 바뀌면 코드만 다시 덮어쓴다(data/·config/·Python 환경·ComfyUI·모델은 그대로). Git·내려받기 필요 없음.
 const { app, net } = require("electron");
-const fs = require("node:fs"), path = require("node:path"), { spawn, execFile } = require("node:child_process");
+const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto"), { spawn, execFile } = require("node:child_process");
 
 const PORT = Number(process.env.DUSK_COMFY_PORT) || 8189;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -35,9 +35,38 @@ async function killPort() {
 }
 async function status() {
   const d = dir(), installed = fs.existsSync(path.join(d, "src", "server.py")) || !!bundled();
-  return { dir: d, installed, dev: d === devDir(), bundled: !!bundled(), running: !!(await health()) && !(await stale()), starting: !!(child && child.exitCode === null), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
+  return { dir: d, installed, dev: d === devDir(), bundled: !!bundled(), running: !!(await health()) && !(await stale()), starting: !!(child && child.exitCode === null), mode, prepared: prepared(), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
 }
-let child = null, llmBase64 = false;
+let child = null, llmBase64 = false, mode = "";
+// 빠른 길: 준비 단계(uv sync·영상 도구·모델·폴더)는 처음 설치 때와 코드·패키지 목록이 바뀌었을 때만 돈다.
+// 한 번 끝까지 준비해서 서버가 떴으면 .venv 안에 표식을 남기고, 다음부터는 .venv의 python으로 launch.py를 바로 실행한다.
+const UV_VERSION = "0.11.8";
+const srcDir = () => path.join(dir(), "src");
+const venvPy = () => path.join(srcDir(), ".venv", ...(process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python"]));
+const readyFile = () => path.join(srcDir(), ".venv", ".dusk-ready");
+const PREP = ["pyproject.toml", "uv.lock", "ensure_models.py", "ensure_video_tools.py", "app_paths.py", "run_en.sh", "run_en.bat"];
+function fingerprint() {
+  const h = crypto.createHash("sha256").update(want());
+  for (const f of PREP) { h.update("\0" + f + "\0"); try { h.update(fs.readFileSync(path.join(srcDir(), f))); } catch {} }
+  return h.digest("hex");
+}
+const prepared = () => { try { return fs.existsSync(venvPy()) && fs.readFileSync(readyFile(), "utf8").trim() === fingerprint(); } catch { return false; } };
+const markReady = () => { try { fs.writeFileSync(readyFile(), fingerprint()); } catch {} };
+const unmark = () => { try { fs.rmSync(readyFile(), { force: true }); } catch {} };
+// 원본 실행 스크립트(uv run)가 만들어 주는 환경을 똑같이: .venv·uv를 PATH 앞에, Windows는 ffmpeg·임시 폴더·UTF-8까지
+function fastEnv() {
+  const s = srcDir(), win = process.platform === "win32", sep = win ? ";" : ":";
+  const pre = [path.join(s, ".venv", win ? "Scripts" : "bin"), path.join(s, ".tools", "uv-" + UV_VERSION)];
+  const env = { ...process.env, NO_BROWSER: "1", VIRTUAL_ENV: path.join(s, ".venv") };
+  if (win) {
+    pre.push(path.join(s, ".tools", "ffmpeg", "bin"));
+    const tmp = path.join(s, ".tools", "tmp"); fs.mkdirSync(tmp, { recursive: true });
+    Object.assign(env, { UV_CACHE_DIR: path.join(s, ".tools", "uv-cache"), TEMP: tmp, TMP: tmp, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8:backslashreplace" });
+  }
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") || "PATH";
+  env[key] = [...pre, env[key] || ""].join(sep);
+  return env;
+}
 // 앱에 들어 있는 코드를 사용자 폴더로(처음 한 번, 그리고 앱이 새 판일 때). 몇 초면 끝난다
 function sync(log) {
   const src = bundled(), d = dir();
@@ -65,20 +94,51 @@ async function start() {
   if (child && child.exitCode === null) return { already: true };
   if (await health()) { if (!(await stale())) return { already: true }; await killPort(); }
   fs.mkdirSync(path.dirname(logFile()), { recursive: true });
-  const out = fs.openSync(logFile(), "a");
-  // 원본 실행 스크립트가 uv·Python 3.12·패키지·모델 준비를 맡는다(처음엔 오래 걸림). 브라우저는 열지 않는다(NO_BROWSER)
-  const env = { ...process.env, NO_BROWSER: "1" };
-  child = process.platform === "win32"
-    ? spawn("cmd.exe", ["/c", path.join(d, "src", "run_en.bat"), "asset"], { cwd: d, stdio: ["ignore", out, out], windowsHide: true, env })
-    : spawn("/bin/bash", [path.join(d, "src", "run_en.sh"), "asset"], { cwd: path.join(d, "src"), detached: true, stdio: ["ignore", out, out], env });
-  child.on("exit", () => { try { fs.closeSync(out); } catch {} });
+  const fast = prepared();
+  log(fast ? "--- 빠른 실행(.venv python → launch.py) ---" : "--- 전체 준비 후 실행(run_en) ---");
+  spawnServer(fast);
   if (llmBase64) {
     const timer = setInterval(async () => {
       try { if (await health()) { clearInterval(timer); await setLlmBase64(true); } } catch {}
     }, 1000);
     setTimeout(() => clearInterval(timer), 120000);
   }
-  return { started: true, log: logFile() };
+  return { started: true, fast: mode === "fast", log: logFile() };
+}
+const log = (m) => { try { fs.mkdirSync(path.dirname(logFile()), { recursive: true }); fs.appendFileSync(logFile(), `[DUSK ${new Date().toISOString()}] ${m}\n`); } catch {} };
+function spawnServer(fast) {
+  const d = dir(), s = srcDir(), win = process.platform === "win32";
+  const out = fs.openSync(logFile(), "a");
+  mode = fast ? "fast" : "full";
+  if (fast) {
+    // run_en 끝부분과 같은 호출: python -u launch.py asset
+    child = spawn(venvPy(), ["-u", path.join(s, "launch.py"), "asset"], { cwd: s, detached: !win, stdio: ["ignore", out, out], windowsHide: true, env: fastEnv() });
+  } else {
+    // 원본 실행 스크립트가 uv·Python 3.12·패키지·모델 준비를 맡는다(처음엔 오래 걸림). 브라우저는 열지 않는다(NO_BROWSER)
+    const env = { ...process.env, NO_BROWSER: "1" };
+    child = win
+      ? spawn("cmd.exe", ["/c", path.join(s, "run_en.bat"), "asset"], { cwd: d, stdio: ["ignore", out, out], windowsHide: true, env })
+      : spawn("/bin/bash", [path.join(s, "run_en.sh"), "asset"], { cwd: s, detached: true, stdio: ["ignore", out, out], env });
+  }
+  const me = child, t0 = Date.now(); let up = false;
+  // 서버가 건강해지면: 전체 준비가 끝까지 됐다는 뜻이니 표식을 남긴다(다음부터 빠른 길)
+  const watch = setInterval(async () => {
+    if (me.exitCode !== null || Date.now() - t0 > 60 * 60e3) return clearInterval(watch);
+    if (await health()) { clearInterval(watch); up = true; if (!fast) markReady(); }
+  }, 500);
+  me.on("exit", (code) => {
+    clearInterval(watch); try { fs.closeSync(out); } catch {}
+    // 빠른 길이 서버를 못 띄우고 끝났으면 표식을 지우고 전체 준비로 한 번 더(패키지가 깨졌거나 모델이 빠진 경우)
+    if (fast && !up && !stopping && child === me) { log(`빠른 실행이 끝남(code ${code}) → 전체 준비로 다시`); unmark(); spawnServer(false); }
+  });
+}
+let stopping = false;
+// 앱이 켜질 때: 설치돼 있고 Python 환경이 이미 있으면 서버를 뒤에서 바로 켠다(처음 설치는 사용자가 누를 때만)
+async function autostart() {
+  if (process.env.DUSK_COMFY_NO_AUTOSTART) return { skipped: true };
+  try { sync(); } catch {}
+  if (!fs.existsSync(path.join(srcDir(), "server.py")) || !fs.existsSync(venvPy())) return { skipped: true };
+  return start();
 }
 async function setLlmBase64(enabled) {
   llmBase64 = !!enabled;
@@ -89,6 +149,7 @@ async function setLlmBase64(enabled) {
 // 끄기: 실행 스크립트와 그 아래 Python·ComfyUI까지 통째로
 function stop() {
   if (!child || child.exitCode !== null) return { stopped: false };
+  stopping = true; setTimeout(() => { stopping = false; }, 3000);
   try { if (process.platform === "win32") execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"]); else process.kill(-child.pid, "SIGTERM"); } catch { try { child.kill(); } catch {} }
   return { stopped: true };
 }
@@ -108,4 +169,4 @@ async function bytes(p) {
   if (!r.ok) throw new Error(`그림을 받지 못했어요 (${r.status})`);
   return new Uint8Array(await r.arrayBuffer());
 }
-module.exports = { status, install, start, stop, tail, api, bytes, setLlmBase64, BASE, PORT };
+module.exports = { status, install, start, autostart, stop, tail, api, bytes, setLlmBase64, BASE, PORT };

@@ -25,7 +25,7 @@ import { sizable } from "./sizer.js";
 import { syncAssets, ensureAssetKit, isOutfitNode, outfitOfNode, newOutfitNode, outfitsOf } from "./assetkit.js";
 import { outfitSheet } from "./outfitpanel.js";
 import { comfyBatch } from "./comfyrun.js";
-import { openComfyUi } from "./comfyui.js";
+import { openComfyUi, closeComfyUi, isComfyOpen, warmComfy } from "./comfyui.js";
 import { comfyStatus } from "./comfylink.js";
 import { codeField, codeLinks, langOf } from "./codefield.js";
 import { liveTail, liveTargets } from "./live.js";
@@ -152,22 +152,21 @@ function drawDrop() { if (!$.drop) {
     $.comfy = h("button", { class: "stab comfy", hidden: true, "aria-label": "Dusk Comfy", title: "Dusk Comfy (로컬 ComfyUI)", onclick: () => comfyTab().catch(fail) }, ic("brush"), h("span", {}, "Comfy"));
     $.tabs = h("div", { class: "stabs" }, $.drop, $.comfy); document.body.append($.tabs); }
   $.tabs.hidden = S.home || !["bot", "module", "persona"].includes(S.kind);
-  if (globalThis.duskComfy && !(Date.now() - ($.comfyAt ?? 0) < 15000)) { $.comfyAt = Date.now(); comfyStatus().then((st) => { $.comfy.hidden = !st.installed; $.comfy.classList.toggle("on", !!st.running); }).catch(() => {}); } }
-// Comfy 탭: 켜져 있으면 화면을 열고, 꺼져 있으면 켠 뒤 준비되면 연다(처음엔 오래 걸림)
-async function comfyTab() { if ($.comfy.classList.contains("busy")) return toast("Dusk Comfy를 켜는 중이에요. 준비되면 화면이 열려요.");
-  const st = await comfyStatus(); $.comfy.hidden = !st.installed; if (!st.installed) return toast("Dusk Comfy가 설치돼 있지 않아요. 설정 › 로컬 그림에서 설치해 주세요.");
-  if (st.running) { $.comfy.classList.add("on"); return openComfyUi(); }
-  $.comfy.classList.add("busy"); toast("Dusk Comfy를 켜는 중이에요. 준비되면 화면이 열려요.");
-  try { await globalThis.duskComfy.start(); for (let t = 0; t < 120; t++) { await new Promise((r) => setTimeout(r, 2500)); const s2 = await comfyStatus(); if (s2.running) { $.comfy.classList.add("on"); return openComfyUi(); } }
-    toast("아직 준비 중이에요. 설정 › 로컬 그림의 로그를 확인해 주세요."); } finally { $.comfy.classList.remove("busy"); } }
+  // Dusk Comfy: 서버가 (앱이 켜질 때 뒤에서) 준비되면 화면을 숨긴 채 미리 불러 둔다
+  if (globalThis.duskComfy && !(Date.now() - ($.comfyAt ?? 0) < 15000)) { $.comfyAt = Date.now(); warmComfy(comfyState).catch(() => {}); } }
+const comfyState = (st) => { if (!$.comfy) return; $.comfy.hidden = !st.installed; $.comfy.classList.toggle("on", !!st.running); $.comfy.classList.toggle("busy", !st.running && !!st.starting); };
+// Comfy 탭: SD 스튜디오처럼 오른쪽 패널을 바로 열고 닫는다. 아직 켜는 중이면 패널 안에 진행 상태를 보여 준다
+async function comfyTab() { if (isComfyOpen()) return closeComfyUi(); if (document.body.classList.contains("sd")) sdClose(); sdWidth(); sdGrip(); await openComfyUi(comfyState); }
 let sdApp = null;
 const sdWidth = (w) => { const v = Math.max(420, Math.min(innerWidth - 160, w ?? (+localStorage.getItem("dusk.sdw") || Math.round(innerWidth * 0.75)))); document.body.style.setProperty("--sdw", v + "px"); return v; };
 function sdGrip() { let g = document.querySelector(".sdgrip"); if (g) return; g = h("div", { class: "sdgrip", title: "끌어서 크기 조절", "aria-hidden": "true" }); document.body.append(g);
   g.onpointerdown = (e) => { e.preventDefault(); g.setPointerCapture(e.pointerId); document.body.classList.add("sdsizing"); const mv = (ev) => sdWidth(innerWidth - ev.clientX), up = (ev) => { g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); document.body.classList.remove("sdsizing"); localStorage.setItem("dusk.sdw", String(sdWidth(innerWidth - ev.clientX))); }; g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up); }; }
-async function sdOpen() { sdWidth(); sdGrip(); if (S.kind === "persona") return toast("페르소나용 SD 스튜디오는 아직 준비 중이에요. 지금은 봇·모듈에서 쓸 수 있어요."); const o = cur(); await write(); document.body.classList.add("sd", "drawer"); $.drop.classList.add("busy");
+async function sdOpen() { sdWidth(); sdGrip(); if (S.kind === "persona") return toast("페르소나용 SD 스튜디오는 아직 준비 중이에요. 지금은 봇·모듈에서 쓸 수 있어요."); const o = cur(); await write(); if (isComfyOpen()) closeComfyUi(); document.body.classList.add("sd", "drawer"); $.drop.classList.add("busy");
   try { sdApp = await openStudio(api, isM() ? { kind: "module", id: o.id } : { kind: "character", id: o.chaId, index: S.i }); } catch (e) { document.body.classList.remove("sd", "drawer"); throw e; } finally { $.drop.classList.remove("busy"); }
-  const t = setInterval(() => { const r = document.querySelector(".rb-root"); if (!r || r.hidden) { clearInterval(t); document.body.classList.remove("sd", "drawer"); record(); draw(); } }, 300); }
-const sdClose = () => { sdApp?.close?.(); document.body.classList.remove("sd", "drawer"); };
+  const t = setInterval(() => { const r = document.querySelector(".rb-root"); if (!r || r.hidden) { clearInterval(t); sdOff(); record(); draw(); } }, 300); }
+// SD를 닫을 때 Comfy 패널이 열려 있으면 오른쪽 패널 자리(drawer)는 남긴다
+const sdOff = () => { document.body.classList.remove("sd"); if (!isComfyOpen()) document.body.classList.remove("drawer"); };
+const sdClose = () => { sdApp?.close?.(); sdOff(); };
 function drawBoard() { const o = cur(); if (!o || S.home) return; if (S.kind === "persona") return drawPersona(); if (S.kind === "plugin") return drawPlugin(); if (S.view === "map") return drawMap(); if (S.view === "sd") return drawSd(sdEnv()).catch(fail); $.issues = lint(o, S.kind, db()); const q = S.q.toLowerCase(), all = cards().filter((c) => !q || [c.title, c.text, c.key].join(" ").toLowerCase().includes(q) || (c.folder && cards().some((x) => x.in === c.key && [x.title, x.text, x.key].join(" ").toLowerCase().includes(q)))), y = $.board.scrollTop, plus = { who: isM() ? null : () => addTo.first(), lore: () => menu($.board.querySelector('[data-sec=lore] .add'), [{ t: "로어북", icon: "plus", on: () => addTo.lore() }, { t: "폴더", icon: "folder", on: addTo.folder }]), look: () => addTo.regex(), art: studio };
   $.board.replaceChildren(h("div", { class: "in" }, h("div", { class: "title" }, isM() ? null : h("button", { class: "pic", "aria-label": "대표 그림 바꾸기", onclick: async () => { try { const [x] = await pick("image/*"); if (x) { const p = await E().saveAsset(new Uint8Array(await x.arrayBuffer()), "", x.name); change("대표 그림을 바꿨어요", () => { o.image = p; }); } } catch (e) { fail(e); } } }, bg(o)), h("div", { class: "grow" }, h("input", { class: "name", value: o.name ?? "", "aria-label": "이름", placeholder: "이름", oninput: (e) => { o.name = e.target.value; dirty(); } }), isM() ? ck("모든 봇에서 켜기", two(() => db().enabledModules?.includes(o.id), (x) => { db().enabledModules = (db().enabledModules ?? []).filter((y) => y !== o.id).concat(x ? [o.id] : []); }), "v", drawTest) : h("div", { class: "chips" }, (db().modules ?? []).map((m) => { const all = db().enabledModules?.includes(m.id), on = o.modules?.includes(m.id); return h("button", { class: on || all ? "on" : "", disabled: !!all, title: all ? "모든 봇에서 켜져 있어요" : "", "aria-pressed": String(!!(on || all)), onclick: () => change("모듈을 바꿨어요", () => { o.modules = (o.modules ?? []).filter((y) => y !== m.id).concat(on ? [] : [m.id]); }) }, (on || all ? "✓ " : "+ ") + m.name); }), h("button", { onclick: () => open("more") }, "고급 설정")))),
     h("div", { class: "bar" }, viewSw(), h("div", { class: "filters" }, [["all", "전체"], ...SEC].map(([k, t]) => h("button", { class: S.filter === k ? "on" : "", "aria-pressed": String(S.filter === k), onclick: () => { S.filter = k; drawBoard(); } }, t))), h("input", { type: "search", class: "bq", placeholder: "카드 거르기", "aria-label": "카드 거르기", value: S.q, oninput: (e) => { S.q = e.target.value; clearTimeout($.qt); $.qt = setTimeout(() => { drawBoard(); const i = $.board.querySelector(".bq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 120); } })),

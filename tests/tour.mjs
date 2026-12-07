@@ -3,7 +3,7 @@ import { createRequire } from "node:module"; import fs from "node:fs"; import os
 const { _electron } = createRequire("/opt/npm-tools/node_modules/")("playwright");
 const root = path.resolve(import.meta.dirname, ".."), dd = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-tour-")), bin = createRequire(import.meta.url)("electron"), shots = process.env.SHOTS;
 let bad = 0; const ok = (n, c, x = "") => { if (!c) bad++; console.log((c ? "✔ " : "✘ ") + n + (c ? "" : " → " + x)); };
-const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd } });
+const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_COMFY_NO_AUTOSTART: "1" } });
 const p = await app.firstWindow(); p.setDefaultTimeout(8000);
 try {
   await p.waitForFunction(() => globalThis.__duskReady, null, { timeout: 40000 });

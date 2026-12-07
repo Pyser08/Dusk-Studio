@@ -1,18 +1,73 @@
-// Dusk Comfy 화면: 설정 탭 카드(설치·실행·상태·로그)와 개조판 화면을 이 앱 창 안에 띄우는 겹창.
+// Dusk Comfy 화면: 설정 탭 카드(설치·실행·상태·로그)와 개조판 화면을 SD 스튜디오처럼 오른쪽에 여는 패널.
 import { h, B, I, toast, fail } from "./lib.js";
 import { comfyStatus } from "./comfylink.js";
 
-// 개조판 화면(127.0.0.1)을 창 안에 크게
-export async function openComfyUi() {
-  const s = await comfyStatus();
-  if (!s.running) throw new Error("Dusk Comfy가 켜져 있지 않아요. 설정 › 로컬 그림에서 실행해 주세요.");
-  document.querySelector(".comfywin")?.remove();
-  const close = () => { w.remove(); removeEventListener("keydown", esc, true); };
-  const esc = (e) => { if (e.key === "Escape" && e.target === document.body) close(); };
-  const w = h("div", { class: "comfywin", role: "dialog", "aria-label": "Dusk Comfy" },
-    h("div", { class: "cw-head" }, h("b", {}, "Dusk Comfy"), h("small", { class: "mu" }, "로컬 ComfyUI 에셋 생성 · soya님 Comfy공방 개조판"), h("span", { class: "grow" }), I("x", "닫기", close)),
-    h("iframe", { src: s.ui, title: "Dusk Comfy 화면" }));
-  document.body.append(w); addEventListener("keydown", esc, true);
+// 개조판 화면(127.0.0.1)을 SD 스튜디오처럼 오른쪽 패널로. 패널과 iframe은 한 번 만들면 남겨 두고 숨기기만 해서,
+// 다시 누르면 바로 보인다. 서버가 준비되면(앱이 켜질 때 뒤에서 켬) iframe을 숨긴 채 미리 불러 둔다.
+let P = null;
+const win = () => globalThis.duskComfy;
+function panel() {
+  if (P) return P;
+  const say = h("p", { class: "cw-say" }, "Dusk Comfy를 켜는 중이에요…"), log = h("pre", { class: "cw-log" }), wait = h("div", { class: "cw-wait" }, h("div", { class: "pulse" }), say, log);
+  const body = h("div", { class: "cw-body" }, wait);
+  const root = h("div", { class: "comfyroot", role: "dialog", "aria-label": "Dusk Comfy", "aria-hidden": "true" },
+    h("div", { class: "cw-win" },
+      h("div", { class: "cw-head" }, h("b", {}, "Dusk Comfy"), h("small", { class: "mu" }, "로컬 ComfyUI 에셋 생성 · soya님 Comfy공방 개조판"), h("span", { class: "grow" }),
+        I("redo", "화면 새로고침", () => { if (P.frame) { P.loaded = false; P.frame.src = P.url; paintWait("화면을 다시 불러오는 중이에요…"); } }), I("x", "닫기", () => closeComfyUi())),
+      body));
+  document.body.append(root);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && isComfyOpen() && (e.target === document.body || e.target.closest?.(".comfyroot,.stabs"))) closeComfyUi(); }, true);
+  P = { root, body, wait, say, log, frame: null, loaded: false, url: "", polling: null };
+  return P;
+}
+function paintWait(t) { const p = panel(); p.say.textContent = t; p.wait.hidden = !!(p.frame && p.loaded); if (p.frame) p.frame.classList.toggle("ready", p.loaded); }
+// 서버가 켜져 있을 때 iframe을 (숨긴 채) 만든다. 이미 있으면 그대로
+export function preloadComfy(url) {
+  const p = panel(); if (p.frame && p.url === url) return p.frame;
+  p.frame?.remove(); p.url = url; p.loaded = false;
+  p.frame = h("iframe", { src: url, title: "Dusk Comfy 화면" });
+  p.frame.addEventListener("load", () => { p.loaded = true; paintWait(""); });
+  p.body.append(p.frame); paintWait("화면을 불러오는 중이에요…");
+  return p.frame;
+}
+export const isComfyOpen = () => !!P?.root.classList.contains("open");
+export function closeComfyUi() {
+  if (!P) return; P.root.classList.remove("open"); P.root.setAttribute("aria-hidden", "true"); document.body.classList.remove("comfyopen");
+  if (!document.body.classList.contains("sd")) document.body.classList.remove("drawer");
+  P.root.dispatchEvent(new Event("comfyclose"));
+}
+// 준비될 때까지 기다렸다가 iframe을 미리 만든다. onState(st): 탭 표시용
+export function warmComfy(onState) {
+  const p = panel(); if (p.polling) return p.polling;
+  p.polling = (async () => {
+    try {
+      for (let t = 0; ; t++) {
+        const st = await win().status(); onState?.(st);
+        if (!st.installed) return st;
+        if (st.running) { preloadComfy(st.ui); return st; }
+        if (!st.starting) { if (isComfyOpen()) paintWait("Dusk Comfy가 꺼져 있어요. 아래 로그를 확인하거나 설정 › 로컬 그림에서 실행해 주세요."); return st; }
+        if (isComfyOpen()) { paintWait(st.mode === "full" ? "Dusk Comfy를 준비하는 중이에요(패키지·모델 확인). 처음엔 오래 걸려요…" : "Dusk Comfy를 켜는 중이에요…"); p.log.textContent = (await win().tail(12)) || ""; }
+        await new Promise((r) => setTimeout(r, t < 20 ? 400 : 1500));
+      }
+    } finally { p.polling = null; }
+  })();
+  return p.polling;
+}
+// 패널을 바로 연다. 서버가 아직이면 안에 진행 상태를 보여 주고, 켜지면 iframe으로 바꾼다
+export async function openComfyUi(onState) {
+  const p = panel();
+  document.body.classList.add("drawer", "comfyopen"); p.root.classList.add("open"); p.root.setAttribute("aria-hidden", "false");
+  if (p.frame && p.loaded) {
+    // 미리 불러 둔 화면을 그대로 보여 주고, 서버가 그새 꺼졌는지는 뒤에서만 확인
+    win().status().then((st) => { onState?.(st); if (!st.running) { p.frame.remove(); p.frame = null; p.loaded = false; paintWait("Dusk Comfy가 꺼졌어요. 다시 켜는 중이에요…"); return win().start().then(() => warmComfy(onState)); } }).catch(() => {});
+    return;
+  }
+  paintWait(p.frame ? "화면을 불러오는 중이에요…" : "Dusk Comfy를 켜는 중이에요…");
+  const st = await win().status(); onState?.(st);
+  if (!st.installed) { closeComfyUi(); throw new Error("Dusk Comfy가 설치돼 있지 않아요. 설정 › 로컬 그림에서 설치해 주세요."); }
+  if (st.running) { preloadComfy(st.ui); return; }
+  if (!st.starting) await win().start();
+  return warmComfy(onState);
 }
 
 export function comfyPane() {
@@ -31,7 +86,7 @@ export function comfyPane() {
         h("div", { class: "row tight" },
           !s.installed ? act("설치", async () => { globalThis.duskComfy.onLog((m) => toast(m)); await globalThis.duskComfy.install(); toast("설치했어요. 이제 실행해 주세요."); }, "pri") : null,
           s.installed && !s.running ? act("실행", async () => { await globalThis.duskComfy.start(); toast("실행했어요. 처음엔 준비가 오래 걸려요 — 아래 로그를 보세요."); }, "pri") : null,
-          s.running ? act("화면 열기", () => openComfyUi(), "pri") : null,
+          s.running ? act("화면 열기", () => { document.querySelector(".setpage .sp-head .i")?.click(); return openComfyUi(); }, "pri") : null,
           s.running || s.starting ? act("끄기", async () => { await globalThis.duskComfy.stop(); toast("껐어요"); }, "flat") : null,
           act("다시 확인", async () => {}, "flat"))),
       s.installed ? h("section", { class: "sp-card" }, h("h4", {}, "실행 로그"), log, B("로그 새로고침", refreshLog, "flat")) : null,

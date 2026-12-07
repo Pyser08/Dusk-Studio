@@ -21,8 +21,12 @@ jobs:
           cd ../RisuBard && corepack enable && pnpm install --frozen-lockfile --ignore-scripts
       - run: npm ci
       - run: npm run build
+      - name: Dusk Comfy 설정 화면(comfy/src/settings_ui) 빌드 — 설치판엔 결과(dist)만 넣는다
+        run: cd comfy/src/settings_ui && npm ci && npm run build
       - uses: actions/upload-artifact@v4
         with: { name: out, path: out, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        with: { name: comfy-ui, path: comfy/src/settings_ui/dist, retention-days: 3 }
   pack:
     needs: web
     strategy:
@@ -40,6 +44,8 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v4
         with: { name: out, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: comfy-ui, path: comfy/src/settings_ui/dist }
       - run: npx electron-builder ${{ matrix.flag }} --publish never
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
       - name: 켜서 확인

@@ -1,7 +1,7 @@
 """font_assets - 말풍선 모드 폰트 관리(번들 설치/업로드/목록/로드).
 
 - 기본 폰트 원본과 라이선스를 src/defaults/fonts/에 포함해 오프라인 배포.
-- 기본 폰트: Noto Sans KR Medium, GriunXHangeul_Gowoon-Rg.
+- 기본 폰트: Noto Sans KR Medium. (Dusk Studio: 고운 폰트는 수정·재배포 조건이 맞지 않아 뺐다. 필요하면 직접 올려 쓰기)
 - 기본 폰트와 사용자 업로드 폰트(.ttf/.otf/.ttc)를 data/fonts/에서 사용.
 - 변수폰트는 variation(wght=500)으로 Medium 을 적용해 로드한다.
 
@@ -33,12 +33,6 @@ BUILTIN_FONTS = {
         "filename": "NotoSansKR-VF.ttf",
         "license_filename": "LICENSE-OFL.txt",
         "variation": [("wght", 500.0)],
-    },
-    # Preserve the uploaded-file ID already used by saved font selections.
-    "GriunXHangeul_Gowoon-Rg.ttf": {
-        "name": "GriunXHangeul_Gowoon-Rg",
-        "filename": "GriunXHangeul_Gowoon-Rg.ttf",
-        "license_filename": "LICENSE-GriunXHangeul_Gowoon.txt",
     },
 }
 

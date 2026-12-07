@@ -28,3 +28,8 @@
 - 외부 접속 막음: 터널(cloudflared)·Tailscale 시작 API는 403으로 거절. 설정 서버의 외부 연결 게이트웨이(`0.0.0.0:28202`)는 띄우지 않음.
 - 대시보드의 삽화·감정 삽화 탭 묶음과 설정 화면의 삽화·감정 삽화 작업 공간을 숨김(에셋·배경 에셋·로라·설정만).
 - Dusk Studio가 뒤에서 켜고(`NO_BROWSER=1`, 브라우저 안 열림) 앱을 끄면 같이 끈다. 화면은 Dusk Studio 창 안에 띄운다.
+
+## 앱 안에 함께 넣기 (2026-12-07, 브랜치 claude/comfy-merge)
+- Dusk Studio 설치판에 이 폴더를 함께 넣는다(electron-builder extraResources, 설치판엔 실행에 필요한 것만). 앱이 처음 켤 때 사용자 폴더로 복사하고, 앱이 새 판이면 코드만 덮어쓴다(data/·config/·Python 환경·ComfyUI·모델은 그대로). 따로 내려받기(comfy-dist 브랜치·git clone) 없음.
+- 라이선스: 원작자에게 AGPL-3.0으로 함께 배포하는 허락을 요청함. 답을 받기 전에는 main에 합치지 않는다.
+- 뺀 것: `Comfy공방.exe`, `build_exe.bat`, `repair_git_update.bat`(git 업데이트는 앱 업데이트가 대신함), 고운 폰트와 그 고지(수정·재배포 조건이 맞지 않음, `modes/font_assets.py`의 기본 폰트 목록에서도 제거).

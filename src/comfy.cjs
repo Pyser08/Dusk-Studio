@@ -1,21 +1,20 @@
-// Dusk Comfy(로컬 ComfyUI 에셋 생성, 저장소 comfy/ 폴더의 별도 프로그램 · CC BY-NC-SA 4.0) 관리:
-// 설치(= Dusk-Studio 저장소의 comfy-dist 브랜치를 git으로 받기), 실행(원본 실행 스크립트), 상태, 그리고 127.0.0.1 API 중계.
+// Dusk Comfy(로컬 그림 만들기, soya님 Comfy공방 개조판 · 앱 안에 함께 들어 있음 · AGPL-3.0) 관리:
+// 설치(= 앱에 들어 있는 comfy/를 사용자 폴더로 복사), 실행(원본 실행 스크립트), 상태, 그리고 127.0.0.1 API 중계.
 // 앱이 뒤에서 켜고(브라우저 안 열림) 앱을 끄면 같이 끈다. 화면은 앱 창 안에 띄운다(comfyui.js). 비밀번호 없이 127.0.0.1에서만 열린다.
-// 소스에서 실행 중(개발)이면 저장소의 comfy/ 폴더를 그대로 쓴다(받기 없음).
-// 코드는 섞지 않고 HTTP로만 이야기한다. 개조판 안의 업데이트(설정 › 업데이트)는 이 git 폴더를 그대로 fast-forward 한다.
+// 소스에서 실행 중(개발)이면 저장소의 comfy/ 폴더를 그대로 쓴다(복사 없음).
+// 앱이 새 판으로 바뀌면 코드만 다시 덮어쓴다(data/·config/·Python 환경·ComfyUI·모델은 그대로). Git·내려받기 필요 없음.
 const { app, net } = require("electron");
 const fs = require("node:fs"), path = require("node:path"), { spawn, execFile } = require("node:child_process");
 
-const REPO = process.env.DUSK_COMFY_REPO || "https://github.com/Pyser08/Dusk-Studio";
-const BRANCH = process.env.DUSK_COMFY_BRANCH || "comfy-dist";
 const PORT = Number(process.env.DUSK_COMFY_PORT) || 8189;
 const BASE = `http://127.0.0.1:${PORT}`;
 const devDir = () => { if (app.isPackaged) return null; const d = path.join(app.getAppPath(), "comfy"); return fs.existsSync(path.join(d, "src", "server.py")) ? d : null; };
 const dir = () => process.env.DUSK_COMFY_DIR || devDir() || path.join(app.getPath("userData"), "dusk-comfy");
+// 설치판에 같이 들어 있는 원본(electron-builder extraResources)
+const bundled = () => { if (!app.isPackaged) return null; const d = path.join(process.resourcesPath, "comfy"); return fs.existsSync(path.join(d, "src", "server.py")) ? d : null; };
+const STAMP = ".dusk-bundle";
+const want = () => `${app.getVersion()}+${require("../package.json").studioVersion || ""}`;
 const logFile = () => path.join(dir(), "data", "logs", "dusk-launch.log");
-
-const run = (cmd, args, opt = {}) => new Promise((res, rej) => execFile(cmd, args, { timeout: 0, ...opt }, (e, out, err) => (e ? rej(new Error(String(err || e.message).trim().slice(-600))) : res(String(out)))));
-const hasGit = () => run("git", ["--version"]).then(() => true, () => false);
 
 async function health() {
   try { const r = await net.fetch(BASE + "/api/dusk/health", { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; }
@@ -35,23 +34,34 @@ async function killPort() {
   return pids.length;
 }
 async function status() {
-  const d = dir(), installed = fs.existsSync(path.join(d, "src", "server.py"));
-  return { dir: d, installed, dev: d === devDir(), git: await hasGit(), running: !!(await health()) && !(await stale()), starting: !!(child && child.exitCode === null), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
+  const d = dir(), installed = fs.existsSync(path.join(d, "src", "server.py")) || !!bundled();
+  return { dir: d, installed, dev: d === devDir(), bundled: !!bundled(), running: !!(await health()) && !(await stale()), starting: !!(child && child.exitCode === null), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
 }
 let child = null;
-async function install(log) {
-  const d = dir();
-  if (fs.existsSync(path.join(d, "src", "server.py"))) return { already: true };
-  if (!(await hasGit())) throw new Error(process.platform === "darwin" ? "Git이 필요해요. 터미널에서 xcode-select --install 로 설치해 주세요." : "Git이 필요해요. https://git-scm.com 에서 설치해 주세요.");
-  fs.mkdirSync(path.dirname(d), { recursive: true });
-  log?.("내려받는 중… (처음 한 번, 수백 MB)");
-  await run("git", ["clone", "--branch", BRANCH, "--single-branch", REPO, d]);
-  log?.("내려받기 끝");
+// 앱에 들어 있는 코드를 사용자 폴더로(처음 한 번, 그리고 앱이 새 판일 때). 몇 초면 끝난다
+function sync(log) {
+  const src = bundled(), d = dir();
+  if (!src || d === devDir() || process.env.DUSK_COMFY_DIR) return { skipped: true };
+  const stamp = path.join(d, STAMP);
+  let cur = ""; try { cur = fs.readFileSync(stamp, "utf8").trim(); } catch {}
+  if (cur === want() && fs.existsSync(path.join(d, "src", "server.py"))) return { already: true };
+  log?.(cur ? "새 판으로 코드 바꾸는 중…" : "준비하는 중…");
+  fs.mkdirSync(d, { recursive: true });
+  fs.cpSync(src, d, { recursive: true, force: true });
+  if (process.platform !== "win32") try { fs.chmodSync(path.join(d, "src", "run_en.sh"), 0o755); } catch {}
+  fs.writeFileSync(stamp, want());
   return { installed: true };
+}
+async function install(log) {
+  if (fs.existsSync(path.join(dir(), "src", "server.py")) && !bundled()) return { already: true };
+  if (!bundled() && !devDir() && !process.env.DUSK_COMFY_DIR) throw new Error("이 판에는 Dusk Comfy가 들어 있지 않아요.");
+  return sync(log);
 }
 async function start() {
   const d = dir();
-  if (!fs.existsSync(path.join(d, "src", "server.py"))) throw new Error("먼저 설치해 주세요.");
+  if (child && child.exitCode === null) return { already: true };
+  sync();
+  if (!fs.existsSync(path.join(d, "src", "server.py"))) throw new Error("Dusk Comfy 파일을 찾지 못했어요.");
   if (child && child.exitCode === null) return { already: true };
   if (await health()) { if (!(await stale())) return { already: true }; await killPort(); }
   fs.mkdirSync(path.dirname(logFile()), { recursive: true });

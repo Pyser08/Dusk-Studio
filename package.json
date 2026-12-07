@@ -1,6 +1,6 @@
 {
   "name": "dusk-atelier-desktop",
-  "license": "GPL-3.0-only",
+  "license": "AGPL-3.0-only",
   "version": "0.0.1",
   "studioVersion": "ℵ-1",
   "private": true,
@@ -99,6 +99,57 @@
       ],
       "category": "Development",
       "executableName": "dusk-studio"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "comfy",
+        "to": "comfy",
+        "filter": [
+          "**/*",
+          "!data/**",
+          "!config/**",
+          "data/.gitkeep",
+          "config/.gitkeep",
+          "!**/__pycache__/**",
+          "!**/.pytest_cache/**",
+          "!**/.DS_Store",
+          "!src/.venv/**",
+          "!src/.tools/**",
+          "!src/venv/**",
+          "!src/tools/**",
+          "!src/settings_ui/node_modules/**",
+          "!src/settings_ui/src/**",
+          "!src/settings_ui/public/**",
+          "!src/settings_ui/*.json",
+          "!src/settings_ui/*.ts",
+          "!src/settings_ui/index.html",
+          "!src/tests/**",
+          "!src/customprompt/old/**",
+          "!src/packaging/**",
+          "!src/docker/**",
+          "!src/workflow/**",
+          "!src/workflow_backup*/**",
+          "!src/backups/**",
+          "!src/update_backup/**",
+          "!src/current_work/**",
+          "!src/logs/**",
+          "!src/asset/**",
+          "!src/asset_data/**",
+          "!src/style_lora_data/**",
+          "!src/pose_data/**",
+          "!src/character_maker_data/**",
+          "!src/bot/**",
+          "!src/instance_lora/**",
+          "!src/mode_workflow/**",
+          "!src/current_mode_workflow/**",
+          "!src/ComfyUI/**",
+          "!src/comfyui/**",
+          "!src/models/**",
+          "!**/*.bat",
+          "src/run_en.bat",
+          "!**/*.exe"
+        ]
+      }
+    ]
   }
 }

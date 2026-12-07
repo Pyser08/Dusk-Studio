@@ -38,7 +38,7 @@ const cliMod = require("./cli.cjs"), cli = cliMod.createCliServer();
 on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token }; });
 on("cli:state", async () => { await cli.ready; const [claude, codex] = await Promise.all([cliMod.status("claude-cli"), cliMod.status("codex-cli")]); return { url: cli.url, token: cli.token, claude, codex }; });
 on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ role: "user", content: "연결 시험이에요. '연결됨'이라고만 답해 주세요." }])).text);
-// ---- Dusk Comfy(로컬 ComfyUI 에셋 생성, 별도 프로그램) ----
+// ---- Dusk Comfy(로컬 ComfyUI 에셋 생성, 앱에 함께 들어 있음) ----
 const comfy = require("./comfy.cjs");
 on("comfy:status", () => comfy.status());
 ipcMain.handle("comfy:install", (e) => { own(e); return comfy.install((m) => { if (!e.sender.isDestroyed()) e.sender.send("comfy:log", m); }); });

@@ -257,6 +257,26 @@ def _match_chunk(file_args) -> list:
     return out
 
 
+
+def apply_dusk_overrides(positive: str, negative: str, selections: dict | None) -> tuple[str, str]:
+    """Dusk Comfy: Dusk Studio(dusk_bridge)가 보낸 네거티브 덧붙이기·시드 고정을 적용한다.
+
+    dusk_negative: 네거티브 맨 앞에 덧붙인다(ANIMA의 "\n[SDXL]\n" 구분도 그대로 남는다).
+    dusk_seed: [SEED] 블럭 값을 바꾼다(없거나 -1이면 원래대로 랜덤).
+    """
+    sel = selections or {}
+    extra = str(sel.get("dusk_negative") or "").strip().strip(",").strip()
+    if extra:
+        negative = f"{extra}, {negative}" if str(negative or "").strip() else extra
+    seed = sel.get("dusk_seed")
+    try:
+        seed = int(seed) if seed not in (None, "") else -1
+    except (TypeError, ValueError):
+        seed = -1
+    if seed >= 0 and "[SEED]" in positive:
+        positive = re.sub(r"\[SEED\]\n-?\d+", f"[SEED]\n{seed % (2 ** 32)}", positive, count=1)
+    return positive, negative
+
 class AssetMode:
     """에셋 생성 모드 매니저"""
 
@@ -2219,6 +2239,7 @@ class AssetMode:
                 )
             if not positive:
                 return {"success": False, "error": "프롬프트가 비어있음"}
+            positive, negative = apply_dusk_overrides(positive, negative, preset_selections)
 
             # Embed original references into JSON at the shared generation boundary.
             effective_snapref = bool(snapref_enabled and workflow_profiles.asset_capabilities(asset_workflow_type)["reference"])

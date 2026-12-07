@@ -33776,7 +33776,7 @@ async def handle_api_character_maker_capabilities(
 
 # Dusk Comfy: Dusk Studio 연동(인물·복장별 씬 일괄 생성)
 import dusk_bridge
-dusk_bridge.register(app, asset_mode, _asset_generate_from_body)
+dusk_bridge.register(app, asset_mode, _asset_generate_from_body, data_root())
 app.router.add_get("/api/asset_mode/status", handle_api_asset_mode_status)
 app.router.add_get("/api/asset_mode/tags", handle_api_asset_mode_tags_get)
 app.router.add_get("/api/asset_mode/hidden_tags", handle_api_asset_mode_hidden_tags_get)

@@ -41,3 +41,10 @@
 - 설정 화면의 "02 · 암호키" 칸과 "암호키 미입력" 설치 막힘을 없앴다(`settings_ui/src/pages.tsx`, `InstallControls.tsx`, `settings_server.py`).
 - Gemini/Vertex Base64 래핑(제공사 안전 필터를 피하려는 송수신 방식)은 쓰지 않는다: `modes/llm_service.py`의 `_gemini_base64_enabled`가 늘 False를 돌려주고, 대시보드·설정 화면의 해당 토글을 숨겼다(`frontend/static/app.css`, `settings_ui/src/LlmPage.tsx`). 나머지 코드는 그대로 둠. 그림·파일 전송에 쓰는 base64는 건드리지 않았다.
 - 서버 시작 때 기본 삽화 워크플로(`배포_공방_삽화_ANIMA_V4.json`)가 없으면 "찾을 수 없습니다" 오류를 남기지 않고 조용히 건너뛴다(`server.py`의 `update_workflow_if_needed(quiet_missing=True)`, 시작 경로 세 곳만). 화면에서 직접 다시 읽기·삽화 생성 때는 원래대로 알린다. 시험: `tests/test_dusk_quiet_workflow.py`.
+
+## Dusk Studio 일괄 생성 연동 2판 (2026-12-07)
+- `dusk_bridge.py`(dusk-bridge-2): 앱이 SD 스튜디오 규칙으로 펼친 그릴 목록(`items`: 복장·씬·프롬프트·복장 태그·네거티브·시드·크기·앱 쪽 표시값)을 받는다. 예전 모양(복장 × 씬)도 받는다.
+- 작업 상태(지금 그리는 항목 포함) 조회, 취소, 다시 그리기(`/retry`, 키를 안 주면 실패한 것만)를 더했다.
+- 작업을 `data/dusk/batches.json`에 남겨 서버를 껐다 켜도 남은 것을 이어 그린다(끝난 작업은 최근 30개만).
+- `modes/asset_mode.py`: `apply_dusk_overrides`가 요청의 `dusk_negative`(앞에 덧붙임)·`dusk_seed`([SEED] 블록 교체)를 적용한다. 이 값이 없는 원래 요청은 그대로다.
+- 시험: `tests/test_dusk_bridge.py`.

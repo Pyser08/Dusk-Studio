@@ -109,7 +109,8 @@
 
     <!-- 탭 바 -->
     <nav class="tab-bar" id="primary-tab-bar" aria-label="주요 기능">
-        <div class="tab-group tab-group--illustration" role="group" aria-label="삽화 기능">
+        <!-- Dusk Comfy: 삽화·감정 삽화는 숨김(에셋만 씀) -->
+        <div class="tab-group tab-group--illustration" role="group" aria-label="삽화 기능" hidden>
             <span class="tab-group-label" aria-hidden="true">삽화</span>
             <button type="button" id="tab-btn-backup" class="tab-btn active" onclick="switchTab('backup')">삽화 백업</button>
             <button type="button" id="tab-btn-illustration-prompt" class="tab-btn" onclick="switchTab('illustration-prompt')">삽화 프롬프트 설정</button>
@@ -121,7 +122,7 @@
                 </span>
             </button>
         </div>
-        <div class="tab-group tab-group--emotion" role="group" aria-label="감정 삽화 기능">
+        <div class="tab-group tab-group--emotion" role="group" aria-label="감정 삽화 기능" hidden>
             <span class="tab-group-label" aria-hidden="true">감정 삽화</span>
             <button type="button" id="tab-btn-comfy-emotion" class="tab-btn" onclick="switchTab('comfy-emotion')">Comfy 공방 감정 삽화</button>
         </div>

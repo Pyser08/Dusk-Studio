@@ -16870,3 +16870,6 @@
             background: var(--button-primary-bg);
             color: var(--button-primary-text);
         }
+
+/* Dusk Comfy: 숨긴 탭 묶음 */
+.tab-group[hidden]{display:none!important}

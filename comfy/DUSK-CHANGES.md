@@ -21,3 +21,10 @@
 ## Dusk Studio 연동
 - `src/dusk_bridge.py` 추가: `/api/dusk/health`, `/api/dusk/batch` (인물 × 복장 × 씬 일괄 생성, 차례대로), 진행·취소 API.
 - `src/server.py`: 에셋 생성 처리 본문을 `_asset_generate_from_body(body)`로 분리(동작 동일), bridge 등록 한 줄 추가.
+
+## 이 컴퓨터 전용으로 (2026-12-07)
+- 비밀번호·로그인 없앰: `src/frontend_auth.py`를 로그인 없는 입구로 바꾸고 `frontend/login.html`을 지움. 대시보드는 바로 열린다.
+- 서버를 `127.0.0.1`에만 연다(`server.py`의 `HOST`). 원본은 외부 접속용으로 `0.0.0.0`.
+- 외부 접속 막음: 터널(cloudflared)·Tailscale 시작 API는 403으로 거절. 설정 서버의 외부 연결 게이트웨이(`0.0.0.0:28202`)는 띄우지 않음.
+- 대시보드의 삽화·감정 삽화 탭 묶음과 설정 화면의 삽화·감정 삽화 작업 공간을 숨김(에셋·배경 에셋·로라·설정만).
+- Dusk Studio가 뒤에서 켜고(`NO_BROWSER=1`, 브라우저 안 열림) 앱을 끄면 같이 끈다. 화면은 Dusk Studio 창 안에 띄운다.

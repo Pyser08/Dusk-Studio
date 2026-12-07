@@ -39,7 +39,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
-HOST = "0.0.0.0"
+HOST = "127.0.0.1"  # Dusk Comfy: 이 컴퓨터에서만 (로그인 없음)
 PORT = 8189
 
 # Check before importing application modules or initializing shared data.
@@ -296,7 +296,6 @@ frontend_auth_manager = FrontendAuthManager(FRONTEND_AUTH_FILE)
 frontend_auth_controller = FrontendAuthController(
     frontend_auth_manager,
     index_file=os.path.join(FRONTEND_DIR, "index.html"),
-    login_file=os.path.join(FRONTEND_DIR, "login.html"),
 )
 
 
@@ -31534,6 +31533,8 @@ async def _start_cloudflared_on_subprocess_loop(
     return {"status": "error", "error": message}, 500
 
 async def handle_api_tunnel_start(request: web.Request) -> web.Response:
+    # Dusk Comfy: 로그인 없이 127.0.0.1에서만 연다 → 대시보드를 밖으로 여는 터널·Tailscale은 막는다
+    return web.json_response({"success": False, "error": "Dusk Comfy는 이 컴퓨터에서만 열려요. 외부 접속(터널·Tailscale)은 꺼 두었어요."}, status=403)
     try:
         cf_bin = await _ensure_cloudflared()
         payload, status = await _run_on_tunnel_subprocess_loop(
@@ -32113,6 +32114,8 @@ async def _wait_tailscale_serve_state(
 
 
 async def handle_api_tailscale_start(request: web.Request) -> web.Response:
+    # Dusk Comfy: 로그인 없이 127.0.0.1에서만 연다 → 대시보드를 밖으로 여는 터널·Tailscale은 막는다
+    return web.json_response({"success": False, "error": "Dusk Comfy는 이 컴퓨터에서만 열려요. 외부 접속(터널·Tailscale)은 꺼 두었어요."}, status=403)
     global _tailscale_active, _tailscale_url
     ts = _tailscale_bin()
     if not ts:

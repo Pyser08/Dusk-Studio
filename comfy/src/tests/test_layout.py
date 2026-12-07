@@ -105,27 +105,21 @@ class LayoutTests(unittest.TestCase):
 
 
 class FrontendLayoutTests(unittest.IsolatedAsyncioTestCase):
-    async def test_login_and_extracted_static_files(self):
+    async def test_no_login_and_extracted_static_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             app = web.Application()
             frontend = SOURCE_DIR / "frontend"
-            controller = FrontendAuthController(
-                FrontendAuthManager(Path(temporary) / "config" / "key" / "frontend_auth.json"),
-                index_file=frontend / "index.html",
-                login_file=frontend / "login.html",
-            )
+            controller = FrontendAuthController(FrontendAuthManager(), index_file=frontend / "index.html")
             controller.register_routes(app)
             app.router.add_static("/static/", frontend / "static", show_index=False)
             async with TestClient(TestServer(app)) as client:
                 response = await client.get("/?app=asset")
                 self.assertEqual(response.status, 200)
-                self.assertIn("config/key/frontend_auth.json", await response.text())
-                response = await client.post("/api/frontend-auth/setup", json={"password": "test-password"})
-                self.assertEqual(response.status, 200)
-                response = await client.get("/?app=asset")
                 body = await response.text()
                 self.assertIn('/static/app.js', body)
                 self.assertIn('/static/app.css', body)
+                response = await client.get("/api/frontend-auth/status")
+                self.assertTrue((await response.json())["authenticated"])
                 for name, content_type in (("app.js", "javascript"), ("app.css", "text/css"), ("entry.js", "javascript")):
                     response = await client.get("/static/" + name)
                     self.assertEqual(response.status, 200)

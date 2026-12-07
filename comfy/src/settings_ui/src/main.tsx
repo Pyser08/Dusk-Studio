@@ -2,8 +2,6 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@fontsource-variable/noto-sans-kr";
 import App from "./App";
-import IllustApp from "./IllustApp";
-import EmotionApp from "./EmotionApp";
 import AssetApp from "./AssetApp";
 import BgAssetApp from "./BgAssetApp";
 import LoraApp from "./LoraApp";
@@ -29,8 +27,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
       <WorkshopNavigation><ModalWorkspace>
         <WorkshopScreen workshop="setting"><App /></WorkshopScreen>
-        <WorkshopScreen workshop="illust"><IllustApp /></WorkshopScreen>
-        <WorkshopScreen workshop="emotion"><EmotionApp /></WorkshopScreen>
         <WorkshopScreen workshop="asset"><AssetApp /></WorkshopScreen>
         <WorkshopScreen workshop="bg-asset"><BgAssetApp /></WorkshopScreen>
         <WorkshopScreen workshop="lora"><LoraApp /></WorkshopScreen>

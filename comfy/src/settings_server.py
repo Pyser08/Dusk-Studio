@@ -896,8 +896,9 @@ def create_app(dist_dir: Path = DIST_DIR, project_root: Path = SOURCE_DIR, *, in
             headers={"Cache-Control": "no-store"},
         )
 
-    from settings_external_connection import register_external_connection
-    stop_external_connections = register_external_connection(app, internal_lora, SETTINGS_UI_SCHEMA)
+    # Dusk Comfy: 외부 연결 게이트웨이(0.0.0.0:28202)와 터널은 쓰지 않는다. 이 컴퓨터(127.0.0.1)에서만 연다.
+    async def stop_external_connections() -> None:
+        return None
     from danbooru_browser import register_danbooru_browser
     register_danbooru_browser(app, project_root, SETTINGS_UI_SCHEMA)
     register_program_logs(app, project_root, SETTINGS_UI_SCHEMA, runtime, illustration_runtime=internal_lora)

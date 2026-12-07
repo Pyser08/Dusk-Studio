@@ -43,6 +43,7 @@ const comfy = require("./comfy.cjs");
 on("comfy:status", () => comfy.status());
 ipcMain.handle("comfy:install", (e) => { own(e); return comfy.install((m) => { if (!e.sender.isDestroyed()) e.sender.send("comfy:log", m); }); });
 on("comfy:start", () => comfy.start());
+on("comfy:stop", () => comfy.stop());
 on("comfy:tail", (n) => comfy.tail(n));
 on("comfy:api", (method, p, body) => comfy.api(String(method || "GET").toUpperCase(), p, body));
 on("comfy:bytes", (p) => comfy.bytes(p));

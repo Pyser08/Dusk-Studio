@@ -25,6 +25,8 @@ import { sizable } from "./sizer.js";
 import { syncAssets, ensureAssetKit, isOutfitNode, outfitOfNode, newOutfitNode, outfitsOf } from "./assetkit.js";
 import { outfitSheet } from "./outfitpanel.js";
 import { comfyBatch } from "./comfyrun.js";
+import { openComfyUi } from "./comfyui.js";
+import { comfyStatus } from "./comfylink.js";
 import { codeField, codeLinks, langOf } from "./codefield.js";
 import { liveTail, liveTargets } from "./live.js";
 import { changeItems, diffView, explainMessages, readExplain, readAll } from "./review.js";
@@ -144,8 +146,20 @@ function secBody(id, all) { if (id === "art") { const o = cur(), g = isM() ? [["
   return [free.length || !folders.length ? zone("", h("div", { class: "cds" }, free.map(cardEl), free.length || S.q ? null : h("button", { class: "cd new", onclick: () => addTo.lore() }, ic("plus"), "첫 로어북 만들기"))) : null, folders.map((d) => zone(d.key, h("div", {}, h("h3", {}, ic("folder"), d.title, I("plus", d.title + "에 추가", () => addTo.lore({ folder: d.key })), I("edit", d.title + " 이름 바꾸기", async () => { const n = await ask("폴더 이름", d.title); if (n) change("이름을 바꿨어요", () => { d.obj.comment = n; }); }), I("trash", d.title + " 폴더만 지우기", () => dropCard(d))), h("div", { class: "cds" }, all.filter((c) => !c.folder && c.in === d.key).map(cardEl)))))]; }
 async function addArt(k, files) { const o = cur(), list = files ?? (await pick("", true)); if (!list.length) return; const got = []; for (const x of list) got.push([x.name.replace(/\.[^.]+$/, ""), await E().saveAsset(new Uint8Array(await x.arrayBuffer()), "", x.name), x.name.split(".").pop()]); change(`그림 ${got.length}개를 넣었어요`, () => (o[k] ??= []).push(...got.map((g) => (k === "emotionImages" ? g.slice(0, 2) : g)))); }
 async function studio() { await sdOpen(); return sdApp; }
-function drawDrop() { if (!$.drop) { $.drop = h("button", { class: "drop", "aria-label": "SD 스튜디오", title: "SD 스튜디오 (그림 만들기)", onclick: () => (document.body.classList.contains("sd") ? sdClose() : sdOpen().catch(fail)) }, ic("chev"), h("span", {}, "SD")); document.body.append($.drop); }
-  $.drop.hidden = S.home || !["bot", "module", "persona"].includes(S.kind); }
+// 오른쪽 가장자리 탭: SD 스튜디오, 그 아래 Dusk Comfy(설치돼 있을 때만)
+function drawDrop() { if (!$.drop) {
+    $.drop = h("button", { class: "stab sd", "aria-label": "SD 스튜디오", title: "SD 스튜디오 (그림 만들기)", onclick: () => (document.body.classList.contains("sd") ? sdClose() : sdOpen().catch(fail)) }, ic("image"), h("span", {}, "SD"));
+    $.comfy = h("button", { class: "stab comfy", hidden: true, "aria-label": "Dusk Comfy", title: "Dusk Comfy (로컬 ComfyUI)", onclick: () => comfyTab().catch(fail) }, ic("brush"), h("span", {}, "Comfy"));
+    $.tabs = h("div", { class: "stabs" }, $.drop, $.comfy); document.body.append($.tabs); }
+  $.tabs.hidden = S.home || !["bot", "module", "persona"].includes(S.kind);
+  if (globalThis.duskComfy && !(Date.now() - ($.comfyAt ?? 0) < 15000)) { $.comfyAt = Date.now(); comfyStatus().then((st) => { $.comfy.hidden = !st.installed; $.comfy.classList.toggle("on", !!st.running); }).catch(() => {}); } }
+// Comfy 탭: 켜져 있으면 화면을 열고, 꺼져 있으면 켠 뒤 준비되면 연다(처음엔 오래 걸림)
+async function comfyTab() { if ($.comfy.classList.contains("busy")) return toast("Dusk Comfy를 켜는 중이에요. 준비되면 화면이 열려요.");
+  const st = await comfyStatus(); $.comfy.hidden = !st.installed; if (!st.installed) return toast("Dusk Comfy가 설치돼 있지 않아요. 설정 › 로컬 그림에서 설치해 주세요.");
+  if (st.running) { $.comfy.classList.add("on"); return openComfyUi(); }
+  $.comfy.classList.add("busy"); toast("Dusk Comfy를 켜는 중이에요. 준비되면 화면이 열려요.");
+  try { await globalThis.duskComfy.start(); for (let t = 0; t < 120; t++) { await new Promise((r) => setTimeout(r, 2500)); const s2 = await comfyStatus(); if (s2.running) { $.comfy.classList.add("on"); return openComfyUi(); } }
+    toast("아직 준비 중이에요. 설정 › 로컬 그림의 로그를 확인해 주세요."); } finally { $.comfy.classList.remove("busy"); } }
 let sdApp = null;
 const sdWidth = (w) => { const v = Math.max(420, Math.min(innerWidth - 160, w ?? (+localStorage.getItem("dusk.sdw") || Math.round(innerWidth * 0.75)))); document.body.style.setProperty("--sdw", v + "px"); return v; };
 function sdGrip() { let g = document.querySelector(".sdgrip"); if (g) return; g = h("div", { class: "sdgrip", title: "끌어서 크기 조절", "aria-hidden": "true" }); document.body.append(g);

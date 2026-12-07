@@ -235,9 +235,17 @@ pre.luav{max-height:60vh;overflow:auto;font-size:11.5px;white-space:pre;backgrou
 .bpack{font-size:10.5px;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,#9b6cf0 18%,transparent);color:#7b4fd0;white-space:nowrap}
 
 /* ---- SD 스튜디오 서랍 ---- */
-.drop{position:fixed;right:-14px;top:50%;transform:translateY(-50%);z-index:30;width:46px;height:74px;border-radius:40px 0 0 40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 14px 0 4px;color:#fff;background:linear-gradient(160deg,#8b5cf6cc,#f08a5dbb);backdrop-filter:blur(8px);box-shadow:0 6px 24px #6b3fd855;opacity:.55;transition:right .25s,opacity .2s,transform .25s}
-.drop:hover{opacity:.95;right:-6px}.drop span{font-size:10px;font-weight:800;letter-spacing:.04em}.drop svg{width:18px;height:18px}.drop.busy{opacity:.95;animation:pulse 1s infinite}
-body.drawer .drop{right:var(--sdw,75vw);opacity:.9;border-radius:40px 0 0 40px}body.drawer .drop svg{transform:scaleX(-1)}
+/* 오른쪽 가장자리 탭 (SD 스튜디오 · Dusk Comfy) */
+.stabs{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;transition:right .25s}
+.stabs[hidden]{display:none}
+.stab{position:relative;width:40px;padding:10px 0 9px;border:1px solid var(--ln);border-right:0;border-radius:12px 0 0 12px;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--mu);background:color-mix(in srgb,var(--pane) 88%,transparent);backdrop-filter:blur(10px);box-shadow:-2px 4px 14px #0000000f;cursor:pointer;transform:translateX(4px);transition:transform .2s,color .15s,border-color .15s,background .15s}
+.stab[hidden]{display:none}
+.stab svg{width:18px;height:18px}.stab span{font-size:10px;font-weight:700;letter-spacing:.03em;writing-mode:vertical-rl;text-orientation:mixed}
+.stab::before{content:'';position:absolute;left:-1px;top:10px;bottom:10px;width:3px;border-radius:3px;background:linear-gradient(var(--dusk2),var(--dusk1));opacity:0;transition:opacity .15s}
+.stab:hover,.stab:focus-visible{transform:none;color:var(--tx);border-color:color-mix(in srgb,var(--ac) 45%,var(--ln))}.stab:hover::before,.stab:focus-visible::before{opacity:1}
+.stab.comfy.on::after{content:'';position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:#1f9d7a}
+.stab.busy{color:var(--ac)}.stab.busy::before{opacity:1;animation:pulse 1s infinite}
+body.drawer .stabs{right:var(--sdw,75vw)}body.drawer .stab.sd{transform:none;color:var(--tx);border-color:color-mix(in srgb,var(--ac) 45%,var(--ln))}body.drawer .stab.sd::before{opacity:1}body.drawer .stab.comfy{display:none}
 body.drawer .rb-root{left:auto;width:var(--sdw,75vw);padding:0;background:transparent;justify-content:stretch;align-items:stretch;animation:drawerIn .28s cubic-bezier(.2,.8,.2,1)}
 body.drawer .rb-root .rb-win{width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;border-radius:18px 0 0 18px!important;box-shadow:-20px 0 60px #0003}
 @keyframes drawerIn{from{transform:translateX(100%)}to{transform:none}}

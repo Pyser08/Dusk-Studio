@@ -14,7 +14,7 @@ import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, get
 import { PACKS } from "./packs.js";
 import { WORLDS, wnodeName, canAttach, templateOf } from "./worlds.js";
 import { stripRegion } from "./region.js";
-import { stripFields, migrateFields } from "./wfields.js";
+import { stripFields, migrateFields, fieldsBlock, hasFields, specsOf, titleOf } from "./wfields.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
 export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]) && !String(trig[0].effect[0].code ?? "").startsWith("-- DUSK-BLOCKS");
@@ -30,42 +30,52 @@ export function ensureRule(e) {
 // 인물에 붙은 노드(da_attach = 인물 rid): 인물이 켜지면 같이 켜지게 인물 규칙에 자동 연쇄(auto: "attach")를 단다. 지도에는 선 대신 인물 옆에 붙여 보여 준다
 // da_attach에 인물 이름이 적혀 있으면(AI가 쓴 것) 그 인물의 rid로 바꾼다. 붙은 노드는 인물과 같은 그룹에 둔다(옆에 붙여 보이게)
 const plainNm = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim();
-// 붙은 노드 = 그 인물의 속성: ① 인물이 켜졌을 때만 켜진다(조건 'with 인물', auto) ② 소속 그룹이 따로 뽑지 않는다(소속 확률 0)
-// ③ AI가 보는 본문 맨 위에 [인물의 속성] 머리줄(dusk-attr 블록). 떼면 원래 조건·소속 확률·본문으로 돌아간다
-const ATTR_RE = /\{\{\/\/ dusk-attr\}\}[\s\S]*?\{\{\/\/ \/dusk-attr\}\}\n?/g;
-export const stripAttr = (t) => String(t ?? "").replace(ATTR_RE, "");
-const attrHead = (t) => (String(t ?? "").match(ATTR_RE) ?? [""])[0];
-const attrBlock = (name) => `{{// dusk-attr}}\n[${name}의 속성]\n{{// /dusk-attr}}\n`;
+// 붙은 노드 = 그 인물의 속성. AI가 따로 된 로어북으로 헷갈리지 않게 내용을 인물 로어북 안에 합친다:
+//  ① 인물 본문 끝에 dusk-attrs 블록([인물의 속성] + 붙은 노드들의 글)을 앱이 만들어 둔다 (편집 칸에는 안 보임, 저장할 때마다 다시 맞춤)
+//  ② 붙은 노드 자신은 따로 안 들어간다(조건을 늘 거짓인 auto 조건으로, 원래 조건은 da_attach_cond). 소속 그룹도 따로 안 뽑는다(소속 확률 0)
+//  떼면 원래 조건·소속 확률로 돌아가고 인물 블록에서 빠진다
+const AUTO_RE = /\{\{\/\/ (dusk-attrs?)\}\}[\s\S]*?\{\{\/\/ \/\1\}\}\n?/g;
+export const stripAttr = (t) => String(t ?? "").replace(AUTO_RE, "").replace(/\n{3,}$/, "\n\n");
+const attrsTail = (t) => (String(t ?? "").match(/\{\{\/\/ dusk-attrs\}\}[\s\S]*?\{\{\/\/ \/dusk-attrs\}\}/) ?? [""])[0];
+const NEVER = { t: "turn", min: 1, max: 0, auto: "attach" }; // 늘 거짓: 붙은 노드는 인물 글 안에서만 들어간다
+const isCmt = (l) => /^\{\{\/\/[^}]*\}\}$/.test(l.trim());
+const rawBody = (e) => (ruleOf(e) ? bodyOf(e.content) : String(e.content ?? ""));
+export function attrText(e) { const noC = (x) => x.split("\n").filter((l) => !isCmt(l)).join("\n").trim();
+  let t = stripAttr(rawBody(e)); if (hasFields(e)) { const own = noC(stripFields(t)), fb = noC(fieldsBlock(titleOf(e), plainNm(e), specsOf(e), e.extentions?.da_wfields)); t = [fb, own].filter(Boolean).join("\n"); } else t = noC(t); if (!t) return "";
+  return t.startsWith("[") ? t : `[${wnodeName(e) ?? (e.extentions?.da_kind === "place" ? "장소" : "설정")} — ${plainNm(e) || "이름 없음"}]\n${t}`; }
+const attrsBlock = (name, list) => { const parts = list.map(attrText).filter(Boolean); return parts.length ? `{{// dusk-attrs}}\n[${name}의 속성 — 아래는 모두 ${name}에게 딸린 설정이다]\n${parts.join("\n\n")}\n{{// /dusk-attrs}}` : ""; };
+function setBody(e, body) { const r = ruleOf(e); const c = r ? nativeContent(body, r, ridOf(e)) : body; if (c !== e.content) { e.content = c; return 1; } return 0; }
 function affUp(lore, e, fn) { const seen = new Set(); let fid = parentOf(e);
   while (fid && !seen.has(fid)) { seen.add(fid); const F = (lore ?? []).find((x) => folderIdOf(x) === fid); if (!F) break; const a = F.extentions?.da_folder?.aff; if (a) fn(a, fid); fid = parentOf(F); } }
+const affById = (lore, fid) => (lore ?? []).find((y) => folderIdOf(y) === fid)?.extentions?.da_folder?.aff;
 function unAttr(lore, e) { const x = e.extentions, me = x?.da_rid; let n = 0; if (!x) return 0;
   if (x.da_attach_cond) { const r = x.da_rule; if (r) { r.cond = x.da_attach_cond.cond ?? []; r.mode = x.da_attach_cond.mode ?? "all"; } delete x.da_attach_cond; n++; }
   else if (x.da_rule?.cond?.some((c) => c.auto === "attach")) { x.da_rule.cond = x.da_rule.cond.filter((c) => c.auto !== "attach"); n++; }
-  if (x.da_attach_aff) { for (const fid of x.da_attach_aff) { const a = (lore ?? []).find((y) => folderIdOf(y) === fid)?.extentions?.da_folder?.aff; if (a?.prob?.[me] === 0) delete a.prob[me]; } delete x.da_attach_aff; n++; }
-  if (ruleOf(e) && attrHead(bodyOf(e.content))) { e.content = nativeContent(stripAttr(bodyOf(e.content)), ruleOf(e), me); n++; }
+  if (x.da_attach_aff) { for (const fid of x.da_attach_aff) { const a = affById(lore, fid); if (a?.prob?.[me] === 0) delete a.prob[me]; } delete x.da_attach_aff; n++; }
+  if (/\{\{\/\/ dusk-attr\}\}/.test(rawBody(e))) n += setBody(e, stripAttr(rawBody(e)).replace(/^\n+/, ""));
   return n; }
-function asAttr(lore, e, p, pr) { const x = e.extentions, me = x.da_rid, r = x.da_rule; let n = 0;
-  if (!x.da_attach_cond) { x.da_attach_cond = { cond: r.cond ?? [], mode: r.mode ?? "all" }; r.cond = [{ t: "with", rid: pr, auto: "attach" }]; r.mode = "all"; n++; }
-  else { const w = (r.cond ??= []).find((c) => c.auto === "attach"); if (!w) { r.cond.unshift({ t: "with", rid: pr, auto: "attach" }); n++; } else if (w.rid !== pr) { w.rid = pr; n++; } if (r.mode !== "all") { r.mode = "all"; n++; } }
+function asAttr(lore, e) { const x = e.extentions, me = x.da_rid, r = x.da_rule; let n = 0;
+  if (!x.da_attach_cond) { x.da_attach_cond = { cond: (r.cond ?? []).filter((c) => !c.auto), mode: r.mode ?? "all" }; n++; }
+  if (JSON.stringify(r.cond) !== JSON.stringify([NEVER]) || r.mode !== "all") { r.cond = [{ ...NEVER }]; r.mode = "all"; n++; }
   const got = []; affUp(lore, e, (a, fid) => { got.push(fid); a.prob ??= {}; if (a.prob[me] !== 0) { a.prob[me] = 0; n++; } });
-  for (const fid of x.da_attach_aff ?? []) if (!got.includes(fid)) { const a = (lore ?? []).find((y) => folderIdOf(y) === fid)?.extentions?.da_folder?.aff; if (a?.prob?.[me] === 0) { delete a.prob[me]; n++; } }
+  for (const fid of x.da_attach_aff ?? []) if (!got.includes(fid)) { const a = affById(lore, fid); if (a?.prob?.[me] === 0) { delete a.prob[me]; n++; } }
   x.da_attach_aff = got; if (!got.length) delete x.da_attach_aff;
-  const body = bodyOf(e.content), nb = attrBlock(plainNm(p) || "인물") + stripAttr(body).replace(/^\n+/, "");
-  if (nb.trim() !== body.trim()) { e.content = nativeContent(nb, r, me); n++; }
+  if (/\{\{\/\/ dusk-attr\}\}/.test(rawBody(e))) n += setBody(e, stripAttr(rawBody(e)).replace(/^\n+/, "")); // 예전 머리줄 걷기
   return n; }
 export function syncAttach(lore) {
   let n = 0; const byRid = new Map(); for (const e of lore ?? []) { const r = e?.extentions?.da_rid; if (r) byRid.set(r, e); }
-  const want = new Map(); // 인물 rid → [붙은 rid]
+  const want = new Map(); // 인물 rid → [붙은 항목]
   for (const e of lore ?? []) { let pr = e?.extentions?.da_attach; if (!pr) continue;
     if (!byRid.has(pr)) { const byName = (lore ?? []).find((x) => x !== e && x.extentions?.da_kind === "person" && !folderIdOf(x) && (plainNm(x) === String(pr).trim() || String(x.key ?? "").split(",").map((q) => q.trim()).includes(String(pr).trim()))); if (byName) { pr = e.extentions.da_attach = ensureRule(byName); byRid.set(pr, byName); n++; } }
     const p = byRid.get(pr); if (!p || p === e || p.extentions?.da_kind !== "person" || folderIdOf(e)) { delete e.extentions.da_attach; n++; continue; }
     if ((parentOf(e) || null) !== (parentOf(p) || null)) { const pp = parentOf(p); delete e.extentions.da_parent; e.folder = ""; if (pp) { e.extentions.da_parent = pp; const F = (lore ?? []).find((x) => folderIdOf(x) === pp); if (F?.mode === "folder" && F.key && !F.extentions?.da_folder?.id) e.folder = F.key; } n++; }
-    const me = ensureRule(e); n += asAttr(lore, e, p, pr); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(me); }
-  for (const e of lore ?? []) if (e?.extentions && !e.extentions.da_attach && (e.extentions.da_attach_cond || e.extentions.da_attach_aff || e.extentions.da_rule?.cond?.some((c) => c.auto === "attach") || (ruleOf(e) && attrHead(bodyOf(e.content))))) n += unAttr(lore, e);
-  for (const e of lore ?? []) { const rid = e?.extentions?.da_rid, r = e?.extentions?.da_rule, w = want.get(rid) ?? [];
-    if (!w.length && !(r?.chain ?? []).some((c) => c.auto === "attach")) continue; if (w.length) ensureRule(e); const rr = e.extentions.da_rule;
-    const cur = (rr.chain ?? []).filter((c) => c.auto === "attach").map((c) => c.rid).sort().join(","), nx = [...w].sort().join(","); if (cur === nx) continue;
-    rr.chain = [...(rr.chain ?? []).filter((c) => c.auto !== "attach"), ...w.map((rid2) => ({ rid: rid2, prob: 100, auto: "attach" }))]; if (!rr.chain.length) delete rr.chain; n++; }
+    ensureRule(e); n += asAttr(lore, e); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(e); }
+  for (const e of lore ?? []) if (e?.extentions && !e.extentions.da_attach && (e.extentions.da_attach_cond || e.extentions.da_attach_aff || e.extentions.da_rule?.cond?.some((c) => c.auto === "attach") || /\{\{\/\/ dusk-attr\}\}/.test(rawBody(e)))) n += unAttr(lore, e);
+  for (const p of lore ?? []) { if (!p || folderIdOf(p)) continue; const rid = p.extentions?.da_rid, list = (rid && want.get(rid)) || [], rr = p.extentions?.da_rule;
+    if (rr?.chain?.some((c) => c.auto === "attach")) { rr.chain = rr.chain.filter((c) => c.auto !== "attach"); if (!rr.chain.length) delete rr.chain; n++; } // 예전 방식(자동 연쇄) 걷기
+    const blk = list.length ? attrsBlock(plainNm(p) || "인물", list) : "", cur = attrsTail(rawBody(p));
+    if (blk === cur) continue; if (blk && !ruleOf(p)) ensureRule(p);
+    const own = stripAttr(rawBody(p)).replace(/\s+$/, ""); n += setBody(p, blk ? (own ? own + "\n\n" + blk : blk) : own); }
   return n;
 }
 // AI가 본문에 남기는 표시를 앱 기능으로 바꾸고 지운다 (CBS 주석이라 리스에서는 원래 안 보임):
@@ -86,8 +96,8 @@ export function worldRef(t) { t = String(t ?? "").trim(); if (templateOf(t)) ret
 // 편집 칸에서는 본문만 보여 주고, 고치면 다시 감싼다. '언제나 활성화'는 규칙의 조건을 비우는 것(빈 조건 = 매 턴 켜짐)
 export function ruledView(e) {
   return {
-    get content() { return ruleOf(e) ? stripAttr(bodyOf(e.content)) : e.extentions?.da_off === true ? unOff(e.content) : e.content ?? ""; },
-    set content(v) { const r = ruleOf(e); e.content = r ? nativeContent(attrHead(bodyOf(e.content)) + stripAttr(v), r, ridOf(e)) : v; if (e.enabled === false) syncOff([e]); },
+    get content() { return stripAttr(ruleOf(e) ? bodyOf(e.content) : e.extentions?.da_off === true ? unOff(e.content) : e.content ?? ""); },
+    set content(v) { const r = ruleOf(e), tail = attrsTail(r ? bodyOf(e.content) : e.content), own = stripAttr(v), nv = tail ? (own.trim() ? own.replace(/\s+$/, "") + "\n\n" + tail : tail) : own; e.content = r ? nativeContent(nv, r, ridOf(e)) : nv; if (e.enabled === false) syncOff([e]); },
     get alwaysActive() { const r = ruleOf(e); return r ? !(r.cond ?? []).some((c) => c.t === "keys") : !!e.alwaysActive; },
     set alwaysActive(v) { e.alwaysActive = !!v; const r = e.extentions?.da_rule; if (!r) return; const rest = (r.cond ?? []).filter((c) => c.t !== "keys"); r.cond = v ? rest : [{ t: "keys" }, ...rest]; }
   };

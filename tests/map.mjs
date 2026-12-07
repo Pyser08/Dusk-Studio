@@ -332,7 +332,7 @@ test("지역 정보: 고른 값·칸이 지역 설명 끝 자동 글로, 사람�
   assert.ok(g.gdesc && /규모: 나라/.test(g.desc) && !g.desc.includes("{{"), g.desc);
 });
 
-test("인물에 붙은 노드: 인물이 켜지면 같이 켜지고, 지도에는 연쇄 선 없이 붙은 표시만", async () => {
+test("인물에 붙은 노드: 내용이 인물 로어북에 합쳐지고, 지도에는 선 없이 붙은 표시만", async () => {
   const { newNode } = await import("../src/ui/mapedit.js");
   const { newWorldNode, canAttach } = await import("../src/ui/worlds.js");
   const { syncRules } = await import("../src/ui/map.js");
@@ -342,39 +342,43 @@ test("인물에 붙은 노드: 인물이 켜지면 같이 켜지고, 지도에�
   const pi = newNode(o, k, "person", { name: "유나" }); L[pi].key = "유나";
   const { i: ai } = newWorldNode(o, k, "power.ability", { name: "염동력" }); L[ai].key = "염동력";
   L[ai].extentions.da_attach = L[pi].extentions.da_rid; syncRules(o, k);
-  assert.deepEqual(L[pi].extentions.da_rule.chain, [{ rid: L[ai].extentions.da_rid, prob: 100, auto: "attach" }]);
+  assert.ok(!(L[pi].extentions.da_rule.chain ?? []).length, "자동 연쇄 없음(합쳐서 들어감)");
   const M = mapModel(o, k); assert.equal(M.edges.filter((e) => e.kind === "chain").length, 0); assert.equal(M.nodes.find((n) => n.i === ai).attach, L[pi].extentions.da_rid);
   const r = evaluate({ items: collectManaged(L), messages: [{ role: "user", data: "유나야 안녕" }], turn: 1, rng: () => 0.5 });
-  assert.ok(r.fired.map((x) => x.rid ?? x).includes(L[ai].extentions.da_rid), "인물이 켜지면 붙은 능력도");
-  delete L[ai].extentions.da_attach; syncRules(o, k); assert.ok(!(L[pi].extentions.da_rule.chain ?? []).length, "떼면 자동 연쇄도 빠짐");
+  assert.ok(!r.fired.map((x) => x.rid ?? x).includes(L[ai].extentions.da_rid), "붙은 능력은 따로 안 켜짐");
+  delete L[ai].extentions.da_attach; syncRules(o, k); assert.doesNotMatch(L[pi].content, /dusk-attrs/, "떼면 인물 글에서 빠짐");
 });
 
-test("붙은 노드는 인물의 속성: 인물이 켜질 때만, 소속이 따로 안 뽑고, 글 맨 위에 [인물의 속성], 떼면 원래대로", async () => {
+test("붙은 노드는 인물의 속성: 인물 로어북 한 항목에 합쳐 들어가고, 따로는 안 들어가고, 떼면 원래대로", async () => {
   const { newNode, newGroup } = await import("../src/ui/mapedit.js");
   const { syncRules } = await import("../src/ui/map.js");
+  const { newWorldNode } = await import("../src/ui/worlds.js");
   const { collectManaged, evaluate } = await import("../vendor/atelier/src/engine/lorerules.js");
   const o = { globalLore: [], triggerscript: [] }, L = o.globalLore;
   const g = newGroup(o, k, "aff", { name: "엘프 마을" }); const gi = L.findIndex((x) => x.extentions?.da_folder?.id === g); L[gi].key = "마을";
-  const pi = newNode(o, k, "person", { name: "유나", parent: g }); L[pi].key = "유나";
-  const ri = newNode(o, k, "setting", { name: "엘프", parent: g }); L[ri].key = "엘프"; ruledView(L[ri]).content = "숲에 사는 종족.";
+  const pi = newNode(o, k, "person", { name: "유나", parent: g }); L[pi].key = "유나"; ruledView(L[pi]).content = "숲지기 소녀.";
+  const ri = newNode(o, k, "setting", { name: "숲의 맹세", parent: g }); L[ri].key = "맹세"; ruledView(L[ri]).content = "숲을 지키겠다고 맹세했다.";
+  const { i: wi } = newWorldNode(o, k, "fantasy.race", { name: "엘프", parent: g }); L[wi].key = "엘프"; L[wi].extentions.da_wfields = { "종족 이름": "엘프", "수명": "700년" };
   syncRules(o, k); const aff = L[gi].extentions.da_folder.aff; aff.def = 100;
   const fired = (t) => evaluate({ items: collectManaged(L), messages: [{ role: "user", data: t }], turn: 1, rng: () => 0.5 }).fired.map((x) => x.rid ?? x);
   const rr = L[ri].extentions.da_rid, prid = L[pi].extentions.da_rid;
-  assert.ok(fired("엘프 이야기").includes(rr), "붙이기 전엔 혼자 켜짐");
-  L[ri].extentions.da_attach = prid; syncRules(o, k);
-  assert.deepEqual(L[ri].extentions.da_rule.cond, [{ t: "with", rid: prid, auto: "attach" }]);
-  assert.ok(!fired("엘프 이야기").includes(rr), "속성은 자기 키워드로 혼자 안 켜짐");
-  assert.ok(!fired("마을에 갔다").includes(rr) || fired("마을에 갔다").includes(prid), "소속이 속성만 따로 뽑지 않음");
-  assert.equal(aff.prob[rr], 0);
-  assert.ok(fired("유나야").includes(rr), "인물이 켜지면 속성도");
-  assert.match(L[ri].content, /\[유나의 속성\]/); assert.equal(ruledView(L[ri]).content.trim(), "숲에 사는 종족.", "편집 칸엔 머리줄 안 보임");
-  ruledView(L[ri]).content = "숲과 강에 사는 종족."; assert.match(L[ri].content, /\[유나의 속성\][\s\S]*숲과 강/, "고쳐도 머리줄 유지");
-  assert.equal(mapModel(o, k).edges.filter((e) => e.kind === "with").length, 0, "자동 조건은 선 안 그림");
-  L[pi].comment = "유나리"; syncRules(o, k); assert.match(L[ri].content, /\[유나리의 속성\]/, "인물 이름 바뀌면 따라감");
-  delete L[ri].extentions.da_attach; syncRules(o, k);
+  assert.ok(fired("맹세 이야기").includes(rr), "붙이기 전엔 혼자 켜짐");
+  L[ri].extentions.da_attach = prid; L[wi].extentions.da_attach = "유나"; syncRules(o, k);
+  const pc = ruleOf(L[pi]) ? L[pi].content : ""; 
+  assert.match(pc, /\[유나의 속성[^\]]*\]/); assert.match(pc, /숲을 지키겠다고 맹세했다/); assert.match(pc, /\[설정 — 숲의 맹세\]/);
+  assert.ok(/수명: 700년/.test(pc) || /엘프/.test(pc), "세계관 노드 칸 값도 합쳐짐");
+  assert.doesNotMatch(pc.match(/dusk-attrs[\s\S]*\/dusk-attrs/)[0].replace(/^dusk-attrs|\/dusk-attrs$/g, ""), /\{\{\/\/ dusk-fields/, "안쪽에 CBS 주석 블록 안 남김");
+  assert.equal(ruledView(L[pi]).content.trim(), "숲지기 소녀.", "인물 편집 칸엔 합친 덩어리 안 보임");
+  ruledView(L[pi]).content = "숲지기 소녀. 활을 잘 쏜다."; assert.match(L[pi].content, /활을 잘 쏜다[\s\S]*\[유나의 속성/, "인물 글을 고쳐도 덩어리 유지");
+  for (const t of ["맹세 이야기", "마을에 갔다", "유나야", "엘프"]) { const f = fired(t); assert.ok(!f.includes(rr) && !f.includes(L[wi].extentions.da_rid), t + ": 붙은 노드는 따로 안 들어감"); }
+  assert.ok(fired("유나야").includes(prid)); assert.equal(aff.prob[rr], 0);
+  ruledView(L[ri]).content = "숲과 강을 지키겠다고 맹세했다."; syncRules(o, k); assert.match(L[pi].content, /숲과 강을/, "붙은 노드를 고치면 인물 글도 따라감");
+  L[pi].comment = "유나리"; syncRules(o, k); assert.match(L[pi].content, /\[유나리의 속성/);
+  assert.equal(mapModel(o, k).edges.filter((e) => e.kind !== "member" && e.kind !== "place").filter((e) => e.from === L[pi].extentions.da_rid || e.to === "l:" + ri).length, 0);
+  delete L[ri].extentions.da_attach; delete L[wi].extentions.da_attach; syncRules(o, k);
   assert.ok(L[ri].extentions.da_rule.cond.some((c) => c.t === "keys") && !L[ri].extentions.da_rule.cond.some((c) => c.auto));
-  assert.equal(aff.prob[rr], undefined); assert.doesNotMatch(L[ri].content, /dusk-attr/); assert.ok(!L[ri].extentions.da_attach_cond);
-  assert.ok(fired("엘프 이야기").includes(rr), "떼면 다시 혼자 켜짐");
+  assert.equal(aff.prob[rr], undefined); assert.doesNotMatch(L[pi].content, /dusk-attrs/); assert.ok(!L[ri].extentions.da_attach_cond);
+  assert.ok(fired("맹세 이야기").includes(rr), "떼면 다시 혼자 켜짐");
 });
 
 test("세계관 노드 칸: 새 노드는 칸으로, 예전 본문은 칸으로 옮기고, 적은 칸만 붙음", async () => {
@@ -421,7 +425,7 @@ test("AI 표시: {{// dusk:world=…}}는 세계관 노드(칸 값 읽기), {{//
   assert.equal(e.extentions.da_wnode, "fantasy.race"); assert.equal(e.extentions.da_attach, L[pi].extentions.da_rid); assert.equal(e.extentions.da_parent, g, "인물과 같은 그룹으로");
   assert.deepEqual(e.extentions.da_wfields, { "종족 이름": "엘프", "체격": 25, "수명": "700", "사는 곳": ["숲", "산"] });
   assert.ok(!/dusk:/.test(e.content)); assert.match(ruledView(e).content, /^숲의 종족\./); assert.match(ruledView(e).content, /수명: 700년/);
-  assert.ok(L[pi].extentions.da_rule.chain.some((c) => c.auto === "attach"));
+  assert.match(L[pi].content, /dusk-attrs/, "인물 글에 합쳐짐");
 });
 
 test("AI 안내: 앱 고유 기능 조각은 늘, 세계관 틀 목록은 관련 요청에", async () => {

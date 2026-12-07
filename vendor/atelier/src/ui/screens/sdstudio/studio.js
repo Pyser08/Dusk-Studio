@@ -594,7 +594,10 @@ export async function openAssetStudio(ctx, target, sd) {
         h("div", { style: "display:flex;flex-direction:column;gap:8px" }, h("span", { class: "rb-muted", style: "white-space:normal;font-size:12px" }, "슬롯마다 켜진 조각 하나씩 골라 조합해요. 예약 1장 = 조합 전부. 최종 = 상위 + 외형 + 이 조합 + 하위."), slotsEl, h("span", { class: "rb-label" }, "미리보기(첫 조합)"), preview,
           h("label", { class: "rb-label", for: "sds-sneg" }, "이 씬 네거티브(선택)"),
           h("input", { class: "sds-in", id: "sds-sneg", value: sc.neg ?? "", placeholder: "이 씬에서만 피할 것 — 예: open mouth, tears", title: "전체 네거티브 뒤에 덧붙어요. 이 씬을 그릴 때와 이 씬 그림을 변형·인페인트할 때 써요.", onChange: (e) => { S.set(P.updateScene(proj, c.id, sc.id, { neg: e.target.value.trim() })); } }))));
-    return [editor, sec("이미지", imgs.length, imgs.length ? h("span", { class: "rb-muted", style: "font-size:12px" }, "누르면 크게 · 체크로 고르기") : null),
+    // 대표만 남기기(Dusk Comfy의 '대표 말고 지우기'): ★ 즐겨찾기와 씬 대표로 정한 그림만 두고 나머지는 목록에서 뺀다
+    const keep = new Set(imgs.filter((im) => im.fav || im.path === sc.cover).map((im) => im.path)), extra = imgs.filter((im) => !keep.has(im.path)).map((im) => im.path);
+    const keepBtn = keep.size && extra.length ? btn(`★·대표만 남기기 (${extra.length}장 빼기)`, { size: "sm", kind: "ghost", icon: "trash", id: "sds-keepfav", title: "즐겨찾기(★)와 씬 대표 그림만 남기고 나머지는 이 목록에서 빼요. 리스 에셋 저장소 파일과 이미 넣은 에셋은 그대로예요.", onClick: () => removePaths(c.id, sc.id, extra) }) : null;
+    return [editor, sec("이미지", imgs.length, imgs.length ? h("span", { class: "rb-muted", style: "font-size:12px" }, "누르면 크게 · 체크로 고르기") : null, keepBtn),
       imgs.length ? grid(...imgs.map((im, i) => imageCard(list[i], im, list, i))) : empty("아직 그림이 없어요", "예약하고 위의 ‘생성’을 누르거나 ‘지금 1장’을 눌러요.")];
   }
   function galleryView(c) {

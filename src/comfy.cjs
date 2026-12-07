@@ -20,9 +20,23 @@ const hasGit = () => run("git", ["--version"]).then(() => true, () => false);
 async function health() {
   try { const r = await net.fetch(BASE + "/api/dusk/health", { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; }
 }
+// 예전 판(비밀번호 있는 것)이 뒤에 남아 있는지: 이 판은 /api/frontend-auth/status가 state "disabled"를 준다
+async function stale() {
+  try { const r = await net.fetch(BASE + "/api/frontend-auth/status", { cache: "no-store" }); if (r.status === 404) return false; const j = await r.json(); return j?.state !== "disabled"; } catch { return false; }
+}
+// 이 포트(Dusk Comfy 전용)를 잡고 있는 프로세스를 끈다 — 앱 밖에서 켜졌거나 예전에 앱이 남겨 둔 것
+async function killPort() {
+  const pids = await new Promise((res) => {
+    if (process.platform === "win32") execFile("powershell", ["-NoProfile", "-Command", `(Get-NetTCPConnection -LocalPort ${PORT} -State Listen -ErrorAction SilentlyContinue).OwningProcess`], (e, out) => res(String(out || "").split(/\s+/).filter(Boolean)));
+    else execFile("lsof", ["-ti", `tcp:${PORT}`, "-sTCP:LISTEN"], (e, out) => res(String(out || "").split(/\s+/).filter(Boolean)));
+  });
+  for (const pid of new Set(pids)) { try { if (process.platform === "win32") execFile("taskkill", ["/pid", pid, "/T", "/F"]); else process.kill(Number(pid), "SIGTERM"); } catch {} }
+  for (let i = 0; i < 20 && (await health()); i++) await new Promise((r) => setTimeout(r, 500));
+  return pids.length;
+}
 async function status() {
   const d = dir(), installed = fs.existsSync(path.join(d, "src", "server.py"));
-  return { dir: d, installed, dev: d === devDir(), git: await hasGit(), running: !!(await health()), starting: !!(child && child.exitCode === null), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
+  return { dir: d, installed, dev: d === devDir(), git: await hasGit(), running: !!(await health()) && !(await stale()), starting: !!(child && child.exitCode === null), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
 }
 let child = null;
 async function install(log) {
@@ -39,7 +53,7 @@ async function start() {
   const d = dir();
   if (!fs.existsSync(path.join(d, "src", "server.py"))) throw new Error("먼저 설치해 주세요.");
   if (child && child.exitCode === null) return { already: true };
-  if (await health()) return { already: true };
+  if (await health()) { if (!(await stale())) return { already: true }; await killPort(); }
   fs.mkdirSync(path.dirname(logFile()), { recursive: true });
   const out = fs.openSync(logFile(), "a");
   // 원본 실행 스크립트가 uv·Python 3.12·패키지·모델 준비를 맡는다(처음엔 오래 걸림). 브라우저는 열지 않는다(NO_BROWSER)

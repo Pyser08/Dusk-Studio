@@ -4,7 +4,7 @@ const { _electron } = createRequire("/opt/npm-tools/node_modules/")("playwright"
 const root = path.resolve(import.meta.dirname, ".."), dd = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-upd-")), bin = createRequire(import.meta.url)("electron");
 let bad = 0; const ok = (n, c, x = "") => { if (!c) bad++; console.log((c ? "✔ " : "✘ ") + n + (c ? "" : " → " + x)); };
 const build = JSON.parse(fs.readFileSync(path.join(root, "out/build.json"), "utf8"));
-let latest = { sha: "ffff", date: "2999-01-01T00:00:00Z", tag: "ℵ-2", assets: {} }, hits = 0;
+let latest = { sha: "ffff", date: "2999-01-01T00:00:00Z", tag: "ו‎-1", assets: {} }, hits = 0;
 const srv = http.createServer((q, s) => { hits++; if (q.url === "/latest.json") { s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify(latest)); } else { s.writeHead(404); s.end(); } });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 const app = await _electron.launch({ executablePath: bin, args: [root], env: { ...process.env, DUSK_DATA: dd, DUSK_COMFY_NO_AUTOSTART: "1", DUSK_NO_TOUR: "1", DUSK_UPDATE_URL: `http://127.0.0.1:${srv.address().port}/` } });
@@ -16,7 +16,7 @@ try {
   await p.getByRole("button", { name: "빈 봇", exact: true }).click();
   await menuCheck();
   const dlg = p.locator("dialog[open]"); await dlg.waitFor();
-  ok("새 빌드면 물어봄", (await dlg.innerText()).includes("새 버전이 있어요") && (await dlg.innerText()).includes("ℵ-2"), await dlg.innerText());
+  ok("새 빌드면 물어봄", (await dlg.innerText()).includes("새 버전이 있어요") && (await dlg.innerText()).includes("ו‎-1"), await dlg.innerText());
   await dlg.getByRole("button", { name: "업데이트" }).click();
   ok("개발판은 설치 안 함", await p.locator(".toast", { hasText: "개발판에서는" }).waitFor().then(() => true, () => false));
   latest = { ...latest, sha: build.sha }; await menuCheck();

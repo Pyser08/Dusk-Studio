@@ -1,4 +1,6 @@
-# Dusk Studio ℵ-1 (베타)
+# Dusk Studio ו‎-1 (바브-1, 베타)
+
+> 판 이름은 히브리 글자로 붙여요: 지난 판 ℵ-1(알레프) → ו‎-1(바브). 파일 이름에는 `vav-1`을 써요.
 
 > 예전 이름 Dusk Atelier Desktop. 베타에서는 모듈·페르소나·플러그인 만들기를 꺼 뒀어요(`DUSK_ALL=1`로 켜면 보임). 라이선스 AGPL-3.0(`LICENSE`, 함께 든 코드는 `NOTICE.md`). 로컬 그림 만들기(Dusk Comfy, soya님 Comfy공방 개조판)가 앱 안에 들어 있어요.
 
@@ -13,8 +15,8 @@
 
 ## 설치판 (윈도우·맥·리눅스)
 릴리스에서 내려받아요. 서명하지 않은 베타라 처음 열 때 운영체제가 막을 수 있어요.
-- **맥**: `Dusk-Studio-aleph-1-mac-arm64.dmg`(애플 실리콘) 또는 `-x64.dmg`(인텔). ‘손상되었거나 열 수 없음’이 뜨면 터미널에서 `xattr -cr "/Applications/Dusk Studio.app"` 후 다시 열어요.
-- **윈도우**: `Dusk-Studio-aleph-1-win-x64.exe`(설치) 또는 `.zip`(압축만 풀어 실행). SmartScreen이 뜨면 ‘추가 정보 → 실행’.
+- **맥**: `Dusk-Studio-vav-1-mac-arm64.dmg`(애플 실리콘) 또는 `-x64.dmg`(인텔). ‘손상되었거나 열 수 없음’이 뜨면 터미널에서 `xattr -cr "/Applications/Dusk Studio.app"` 후 다시 열어요.
+- **윈도우**: `Dusk-Studio-vav-1-win-x64.exe`(설치) 또는 `.zip`(압축만 풀어 실행). SmartScreen이 뜨면 ‘추가 정보 → 실행’.
 - **리눅스**: `.AppImage`에 실행 권한을 주고(`chmod +x`) 실행, 또는 `.tar.gz`를 풀어 `dusk-studio` 실행.
 
 설치판 만들기: `npm run dist:mac` / `dist:win` / `dist:linux` (맥에서 셋 다 만들 수 있어요, 결과는 `dist/`). 태그를 올리면 GitHub Actions가 운영체제마다 만들고 켜서 확인한 뒤 릴리스 초안에 붙여요(`.github/workflows/release.yml`).

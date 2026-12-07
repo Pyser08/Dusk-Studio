@@ -2,7 +2,7 @@
   "name": "dusk-atelier-desktop",
   "license": "AGPL-3.0-only",
   "version": "0.0.1",
-  "studioVersion": "ℵ-1",
+  "studioVersion": "ו‎-1",
   "private": true,
   "type": "module",
   "main": "src/main.cjs",
@@ -27,7 +27,7 @@
   "build": {
     "appId": "io.github.pyser08.duskstudio",
     "productName": "Dusk Studio",
-    "artifactName": "Dusk-Studio-aleph-1-${os}-${arch}.${ext}",
+    "artifactName": "Dusk-Studio-vav-1-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist"
     },

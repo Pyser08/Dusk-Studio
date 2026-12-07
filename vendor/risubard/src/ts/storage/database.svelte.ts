@@ -1669,6 +1669,9 @@ export interface LoreBuilderPromptPreset {
 }
 
 export interface Database{
+    duskGeminiBase64?: boolean
+    duskRisu64Enabled?: boolean
+    duskRisu64Mode?: 'base64' | 'hex' | 'jamo' | 'insert'
     characterVault?: import('../characterVault').CharacterVaultState
     characters: character[],
     apiType: string

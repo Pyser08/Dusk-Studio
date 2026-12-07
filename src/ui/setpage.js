@@ -20,7 +20,7 @@ export function applyRefs() {
 export function openSettings(env, tab = "conn") {
   document.querySelector(".setpage")?.remove();
   const a = env.secrets.api, st = { tab, models: a.models };
-  const save = () => { env.applyApi(); env.saveSecrets().then((ok) => { if (!ok) toast("이 컴퓨터에선 암호화 저장을 쓸 수 없어 앱을 닫으면 키가 사라져요.", { bad: true }); }); };
+  const save = () => { env.applyApi(); env.saveSecrets().then((ok) => { if (!ok) toast("이 컴퓨터에선 암호화 저장을 쓸 수 없어 앱을 닫으면 키가 사라져요.", { bad: true }); }); globalThis.duskComfy?.setLlmBase64?.(!!a.geminiBase64).catch(() => {}); };
   const body = h("div", { class: "sp-body" }), nav = h("nav", { class: "sp-nav" });
   const close = () => { page.remove(); removeEventListener("keydown", esc); env.draw(); };
   const esc = (e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) close(); };
@@ -77,6 +77,12 @@ export function openSettings(env, tab = "conn") {
       };
       return [pickRow("main", "메인 모델", "봇 만들기·고치기, 시험 대화에 써요."),
         pickRow("sub", "보조 모델", "수정안 설명(무엇을·왜) 같은 가벼운 일에 써요. 비워 두면 메인 모델을 써요."),
+        card("Gemini/Vertex Base64 전송", h("p", { class: "mu small" }, "켜면 Gemini·Vertex로 보내는 앱의 LLM 요청 텍스트를 Base64로 감싸 전달하고 응답을 복원해요."),
+          h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!a.geminiBase64, onchange: (e) => { a.geminiBase64 = e.target.checked; save(); } }), "모든 Gemini/Vertex 요청에 적용")),
+        card("Risu64 프롬프트 변환", h("p", { class: "mu small" }, "첨부한 Risu64의 텍스트 변환 방식을 앱의 메인·보조 LLM 요청에 적용하고, 응답의 변환 태그를 원문으로 복원해요."),
+          h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!a.risu64Enabled, onchange: (e) => { a.risu64Enabled = e.target.checked; save(); } }), "모든 앱 LLM 요청에 적용"),
+          h("div", { class: "row tight" }, fld("변환 방식", h("select", { value: a.risu64Mode || "base64", onchange: (e) => { a.risu64Mode = e.target.value; save(); } }, [["base64", "Base64"], ["hex", "HEX"], ["jamo", "한글 자모"], ["insert", "제로폭 문자 삽입"]].map(([v, t]) => h("option", { value: v, selected: (a.risu64Mode || "base64") === v }, t))))),
+          h("small", { class: "mu" }, "현재는 전체 텍스트 변환을 지원해요. Risu64의 캐릭터별 대상 단어 필터·프리셋 관리 기능은 이 앱에 별도 구조가 없어 포함하지 않았어요.")),
         card("길이", h("div", { class: "row" }, fld("최대 컨텍스트", inp(a, "maxContext", { type: "number" })), fld("최대 응답", inp(a, "maxResponse", { type: "number" }))))];
     },
     refs: () => {

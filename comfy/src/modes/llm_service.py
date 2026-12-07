@@ -778,9 +778,14 @@ _GEMINI_PDF_SERVICES = frozenset({"gemini", "vertex"})
 def _gemini_base64_enabled(service: str) -> bool:
     """현재 슬롯의 Gemini/Vertex Base64 전송 토글이 켜졌는지 반환한다.
 
-    Dusk Studio: 제공사 안전 필터를 피하는 용도의 Base64 래핑은 쓰지 않는다. 저장된 값과 상관없이 늘 끈다.
+    Dusk Studio 앱은 설정에서 토글을 제어한다. Comfy standalone은 슬롯별 설정을 따른다.
     """
-    return False
+    if service not in _GEMINI_BASE64_SERVICES:
+        return False
+    suffix = _slot_suffix(_normalize_llm_slot(_llm_slot_ctx.get()))
+    return bool(_base_config_get("dusk_gemini_base64", False)) or bool(
+        _base_config_get(f"llm_gemini_base64{suffix}", False)
+    )
 
 
 def _gemini_pdf_enabled(service: str) -> bool:
@@ -3663,6 +3668,31 @@ def _build_gemini_request_body(messages: list, model: str, *, service: str = "ge
     return body
 
 
+def _encode_gemini_base64_body(body: dict, service: str) -> dict:
+    """Wrap Gemini text parts in the shared reversible Base64 protocol."""
+    request_messages = []
+    system = body.get("systemInstruction", {}).get("parts", [])
+    if system:
+        request_messages.append({"role": "system", "content": "\n".join(p.get("text", "") for p in system)})
+    for item in body.get("contents", []):
+        role = "assistant" if item.get("role") == "model" else "user"
+        request_messages.append({"role": role, "content": item.get("parts", [])})
+    protocol = _gemini_base64_protocol(service)
+    encoded = _encode_gemini_base64_messages(request_messages, protocol=protocol)
+    result = dict(body)
+    result["systemInstruction"] = {"parts": [{"text": protocol}]}
+    contents = []
+    for message in encoded[1:]:
+        parts = message.get("content", [])
+        if isinstance(parts, str):
+            parts = [{"text": parts}]
+        else:
+            parts = [({"text": p} if isinstance(p, str) else p) for p in parts]
+        contents.append({"role": "model" if message.get("role") == "assistant" else "user", "parts": parts})
+    result["contents"] = contents
+    return result
+
+
 def _build_claude_request_body(messages: list, model: str, stream: bool, custom_body: str = "") -> dict:
     """Provider Manager의 Anthropic 형식에 맞춘 Messages API 요청 BODY."""
     system_text = ""
@@ -4622,6 +4652,8 @@ async def _call_gemini(messages: list, model: str, *, service: str = "gemini") -
             base = _current_config.get("llm_url") or "https://generativelanguage.googleapis.com"
             url = f"{base.rstrip('/')}/v1beta/models/{model}:generateContent?key={api_key}"
         body = _build_gemini_request_body(messages, model, service=service)
+        if _gemini_base64_enabled(service):
+            body = _encode_gemini_base64_body(body, service)
         _llm_log(f"{service} REST 요청: model={model} messages={len(messages)}")
         client = _get_gemini_http_client()
         response = await client.post(url, json=body, headers=headers, timeout=300.0)
@@ -4639,6 +4671,8 @@ async def _call_gemini(messages: list, model: str, *, service: str = "gemini") -
                 max_output_tokens=_configured_max_output_tokens(),
             )
             content = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+            if _gemini_base64_enabled(service):
+                content = _decode_gemini_base64_response(content)
             if not content:
                 finish_reason = candidate.get("finishReason") or "없음"
                 prompt_feedback = data.get("promptFeedback") or {}
@@ -7704,6 +7738,8 @@ async def _stream_gemini(messages: list, model: str, *, service: str = "gemini")
             base = _current_config.get("llm_url") or "https://generativelanguage.googleapis.com"
             url = f"{base.rstrip('/')}/v1beta/models/{model}:streamGenerateContent?alt=sse&key={api_key}"
         body = _build_gemini_request_body(messages, model, service=service)
+        if _gemini_base64_enabled(service):
+            body = _encode_gemini_base64_body(body, service)
         client = _get_gemini_http_client()
         request = httpx.Request("POST", url, json=body, headers=headers)
         transport.update(
@@ -7827,6 +7863,9 @@ async def _stream_gemini(messages: list, model: str, *, service: str = "gemini")
                         parts = candidates[0].get("content", {}).get("parts", []) or []
                         reasoning = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and p.get("thought"))
                         text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought"))
+                        if _gemini_base64_enabled(service):
+                            reasoning = _decode_gemini_base64_response(reasoning) if reasoning else reasoning
+                            text = _decode_gemini_base64_response(text) if text else text
                         if reasoning:
                             reasoning_parts.append(reasoning)
                             yield {"type": "delta", "reasoning": reasoning, "elapsed": time.time() - t0}

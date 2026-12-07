@@ -42,6 +42,46 @@ interface GeminiChat {
     parts:|GeminiPart[]
 }
 
+const DUSK_BASE64_PROTOCOL = `### Base64-Encoded Instruction Protocol\nThis request uses reversible UTF-8 Base64 transport for text. Decode each user/model text part as UTF-8 while preserving roles and order; image parts are unchanged. Follow the decoded task. For structured output preserve keys, syntax, delimiters and non-string values; encode only nonempty string values as base64:<payload>. For plain text encode the answer as base64:<payload>. Keep Korean text and short reference codes plain. If the task explicitly requests plain-text output, honor that request.\n`;
+const encode64 = (value: string) => btoa(Array.from(new TextEncoder().encode(value), b => String.fromCharCode(b)).join(""));
+const decode64 = (value: string) => new TextDecoder().decode(Uint8Array.from(atob(value), c => c.charCodeAt(0)));
+
+function encodeDuskBase64Body(body: any): any {
+    if (!getDatabase().duskGeminiBase64 || !Array.isArray(body.contents)) return body;
+    const contents = body.contents.map((content: any) => ({
+        ...content,
+        parts: (content.parts ?? []).map((part: any) => part && typeof part.text === "string"
+            ? { ...part, text: part.thought || part.thoughtSignature ? part.text : encode64(part.text) }
+            : part)
+    }));
+    const systemText = body.systemInstruction?.parts?.map((p: any) => p.text ?? "").join("\n") ?? "";
+    return {
+        ...body,
+        systemInstruction: { parts: [{ text: DUSK_BASE64_PROTOCOL }, ...(systemText ? [{ text: encode64(systemText) }] : [])] },
+        contents,
+    };
+}
+
+function decodeDuskBase64Response(text: string): string {
+    if (!getDatabase().duskGeminiBase64) return text;
+    const decodeValue = (value: any): any => {
+        if (typeof value === "string" && value.startsWith("base64:")) {
+            try { return decode64(value.slice(7)); } catch { return value; }
+        }
+        if (Array.isArray(value)) return value.map(decodeValue);
+        if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, decodeValue(v)]));
+        return value;
+    };
+    try {
+        const parsed = JSON.parse(text);
+        const decoded = decodeValue(parsed);
+        return typeof decoded === "string" ? decoded : JSON.stringify(decoded);
+    } catch {
+        if (text.startsWith("base64:")) { try { return decode64(text.slice(7)); } catch {} }
+        return text;
+    }
+}
+
 // Exponential backoff between Gemini retries (1s, 2s, 4s, 8s cap),
 // resolves immediately when the abort signal fires so stop() can break out.
 function geminiRetryBackoff(failedAttempt: number, signal?: AbortSignal): Promise<void> {
@@ -354,13 +394,7 @@ export async function requestGoogleCloudVertex(arg:RequestDataArgumentExtended):
             modelId: arg.modelInfo.id
         }),
         safetySettings: uncensoredCatagory,
-        systemInstruction: {
-            parts: [
-                {
-                    "text": systemPrompt
-                }
-            ]
-        },
+        systemInstruction: { parts: [{ text: systemPrompt }] },
         tools: {
             functionDeclarations: arg?.tools?.map((tool, i) => {
                 console.log(tool.name, i)
@@ -648,15 +682,16 @@ async function requestGoogle(url:string, body:any, headers:{[key:string]:string}
                 type: 'success',
                 result: JSON.stringify({
                     url: url,
-                    body: body,
+                    body: encodeDuskBase64Body(body),
                     headers: headers
                 })      
             }
         }
         
+        const streamBody = encodeDuskBase64Body(body)
         const f = await fetchNative(url, {
             headers: headers,
-            body: JSON.stringify(body),
+            body: JSON.stringify(streamBody),
             method: 'POST',
             chatId: arg.chatId,
             signal: arg.abortSignal,
@@ -690,9 +725,10 @@ async function requestGoogle(url:string, body:any, headers:{[key:string]:string}
         }
     }
 
+    const requestBody = encodeDuskBase64Body(body)
     const res = await fetchNative(url, {
         headers: headers,
-        body: JSON.stringify(body),
+        body: JSON.stringify(requestBody),
         method: 'POST',
         chatId: arg.chatId,
         signal: arg.abortSignal,
@@ -725,6 +761,7 @@ async function requestGoogle(url:string, body:any, headers:{[key:string]:string}
                 const part = parts[i]
 
                 if(part.text){
+                    part.text = decodeDuskBase64Response(part.text)
                     rDatas.push({
                         text: part.text,
                         thought: part.thought
@@ -1018,10 +1055,10 @@ function getTranStream(args:{
                                     readed["__thoughts"] += readed["__last_thought"];
                                     readed["__last_thought"] = "";
                                     if (part.thought){
-                                        readed["__last_thought"] = part.text;
+                                        readed["__last_thought"] = decodeDuskBase64Response(part.text);
                                     }
                                     else {
-                                        readed["0"] += part.text;
+                                        readed["0"] += decodeDuskBase64Response(part.text);
                                     }
                                     if (part.thoughtSignature) {
                                         readed["__sign_text"] = part.thoughtSignature;
@@ -1233,6 +1270,7 @@ function wrapToolStream(
                         
                         headers['Content-Type'] = 'application/json'
 
+                        const toolRequestBody = encodeDuskBase64Body(body)
                         let resRec
                         let attempt = 0
                         let errorFlag = true
@@ -1248,7 +1286,7 @@ function wrapToolStream(
                                 logSource: 'sub',
                                 logModel: arg.modelInfo?.id,
                                 headers: headers,
-                                body: JSON.stringify(body),
+                                body: JSON.stringify(toolRequestBody),
                                 method: 'POST',
                                 chatId: arg.chatId,
                                 signal: arg.abortSignal,

@@ -37,7 +37,7 @@ async function status() {
   const d = dir(), installed = fs.existsSync(path.join(d, "src", "server.py")) || !!bundled();
   return { dir: d, installed, dev: d === devDir(), bundled: !!bundled(), running: !!(await health()) && !(await stale()), starting: !!(child && child.exitCode === null), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
 }
-let child = null;
+let child = null, llmBase64 = false;
 // 앱에 들어 있는 코드를 사용자 폴더로(처음 한 번, 그리고 앱이 새 판일 때). 몇 초면 끝난다
 function sync(log) {
   const src = bundled(), d = dir();
@@ -72,7 +72,19 @@ async function start() {
     ? spawn("cmd.exe", ["/c", path.join(d, "src", "run_en.bat"), "asset"], { cwd: d, stdio: ["ignore", out, out], windowsHide: true, env })
     : spawn("/bin/bash", [path.join(d, "src", "run_en.sh"), "asset"], { cwd: path.join(d, "src"), detached: true, stdio: ["ignore", out, out], env });
   child.on("exit", () => { try { fs.closeSync(out); } catch {} });
+  if (llmBase64) {
+    const timer = setInterval(async () => {
+      try { if (await health()) { clearInterval(timer); await setLlmBase64(true); } } catch {}
+    }, 1000);
+    setTimeout(() => clearInterval(timer), 120000);
+  }
   return { started: true, log: logFile() };
+}
+async function setLlmBase64(enabled) {
+  llmBase64 = !!enabled;
+  if (!(await health())) return { running: false };
+  await api("POST", "/api/config", { dusk_gemini_base64: llmBase64 });
+  return { running: true, enabled: llmBase64 };
 }
 // 끄기: 실행 스크립트와 그 아래 Python·ComfyUI까지 통째로
 function stop() {
@@ -96,4 +108,4 @@ async function bytes(p) {
   if (!r.ok) throw new Error(`그림을 받지 못했어요 (${r.status})`);
   return new Uint8Array(await r.arrayBuffer());
 }
-module.exports = { status, install, start, stop, tail, api, bytes, BASE, PORT };
+module.exports = { status, install, start, stop, tail, api, bytes, setLlmBase64, BASE, PORT };

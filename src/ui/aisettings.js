@@ -28,9 +28,9 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export function normalizeAi(a = {}) {
   if (!a.conns) {
     const old = a.url ? [{ id: uid(), kind: "custom", name: "기존 연결", format: a.format === "google" ? "gemini" : a.format || "openai", baseUrl: a.url, key: a.key ?? "", fullUrl: true }] : [];
-    a = { conns: old, main: { conn: old[0]?.id ?? "", model: a.model ?? "" }, sub: { conn: "", model: "" }, maxContext: a.maxContext, maxResponse: a.maxResponse };
+    a = { conns: old, main: { conn: old[0]?.id ?? "", model: a.model ?? "" }, sub: { conn: "", model: "" }, maxContext: a.maxContext, maxResponse: a.maxResponse, geminiBase64: !!a.geminiBase64, risu64Enabled: !!a.risu64Enabled, risu64Mode: a.risu64Mode ?? "base64" };
   }
-  a.conns ??= []; a.main ??= { conn: "", model: "" }; a.sub ??= { conn: "", model: "" }; a.models ??= {};
+  a.conns ??= []; a.main ??= { conn: "", model: "" }; a.sub ??= { conn: "", model: "" }; a.models ??= {}; a.geminiBase64 ??= false; a.risu64Enabled ??= false; a.risu64Mode ??= "base64";
   return a;
 }
 export const newConn = (kind) => { if (CLI[kind]) return { id: uid(), kind, name: CLI[kind].label, format: "openai", baseUrl: "", key: "" }; const k = kindOf(kind); if (kind === "vertex") return { id: uid(), kind, name: k.label, format: "openai", baseUrl: "", key: "", region: "global" }; return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };

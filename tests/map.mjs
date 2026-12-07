@@ -354,10 +354,26 @@ test("세계관 노드 칸: 새 노드는 칸으로, 예전 본문은 칸으로 
   const { fieldsOf, migrateFields, withFields, stripFields } = await import("../src/ui/wfields.js");
   const o = { globalLore: [], triggerscript: [] }, L = o.globalLore;
   const { i } = newWorldNode(o, k, "modern.job", { name: "바리스타" }), e = L[i];
-  assert.deepEqual(fieldsOf(e), ["직업 이름", "하루 일과", "벌이", "이 직업 사람들의 말투·버릇"]); assert.equal(ruledView(e).content, ""); assert.deepEqual(e.extentions.da_wfields, {});
+  assert.deepEqual(fieldsOf(e), ["직업 이름", "하루 일과", "근무 시간", "벌이", "위험도", "이 직업 사람들의 말투·버릇"]); assert.equal(ruledView(e).content, ""); assert.deepEqual(e.extentions.da_wfields, {});
   e.extentions.da_wfields["하루 일과"] = "새벽 6시 오픈"; ruledView(e).content = withFields("단골이 많다.", "직업", "바리스타", fieldsOf(e), e.extentions.da_wfields);
   assert.match(ruledView(e).content, /\[직업 — 바리스타\]\n하루 일과: 새벽 6시 오픈/); assert.ok(!/벌이/.test(ruledView(e).content)); assert.equal(stripFields(ruledView(e).content), "단골이 많다.");
   const old = { comment: "엘프", content: "", extentions: { da_wnode: "fantasy.race" } }, view = { content: "숲에 사는 종족.\n\n종족 이름: 엘프\n외형: 뾰족한 귀\n은빛 머리\n수명:\n성향·문화:" };
   assert.ok(migrateFields(old, view, "엘프")); assert.deepEqual(old.extentions.da_wfields, { "종족 이름": "엘프", "외형": "뾰족한 귀\n은빛 머리" });
   assert.equal(stripFields(view.content), "숲에 사는 종족."); assert.ok(!migrateFields(old, view, "엘프"), "한 번만");
+});
+
+test("세계관 노드 칸 종류: 고르기·여러 개·막대·별·등급·숫자·태그 → AI 글, 무작위는 범위 안", async () => {
+  const { parseSpec, valueText, fieldsBlock, randomValue, specsOf } = await import("../src/ui/wfields.js");
+  const { WORLDS } = await import("../src/ui/worlds.js");
+  const sp = parseSpec("벌이|bar:빠듯함,넉넉함:"); assert.deepEqual([sp.label, sp.type, sp.args], ["벌이", "bar", ["빠듯함", "넉넉함"]]);
+  assert.deepEqual(parseSpec("직업 이름~바리스타/형사:").ex, ["바리스타", "형사"]);
+  assert.equal(valueText(sp, 90), "아주 넉넉함 (빠듯함~넉넉함 중 90)"); assert.equal(valueText(sp, 50), "중간 (빠듯함~넉넉함 중 50)");
+  assert.equal(valueText(parseSpec("위험도|stars"), 3), "★★★☆☆ (5단계 중 3)");
+  assert.equal(valueText(parseSpec("등급|tier:F,E,D,C,B,A,S"), "B"), "B (F→S 중)");
+  assert.equal(valueText(parseSpec("수명|num:년"), "700"), "700년"); assert.equal(valueText(parseSpec("계열|multi:불,물"), ["불", "물"]), "불, 물");
+  const specs = [parseSpec("성향|multi:평화로움,호전적"), parseSpec("체격|bar:작음,큼"), parseSpec("메모")];
+  assert.equal(fieldsBlock("종족", "엘프", specs, { 성향: ["평화로움"], 체격: 20 }), "{{// dusk-fields}}\n[종족 — 엘프]\n성향: 평화로움\n체격: 작음 쪽 (작음~큼 중 20)\n{{// /dusk-fields}}");
+  for (let n = 0; n < 30; n++) { const t = parseSpec("등급|tier:F,E,S"); assert.ok(["F", "E", "S"].includes(randomValue(t))); const b = randomValue(sp); assert.ok(b >= 0 && b <= 100); const m = randomValue(specs[0]); assert.ok(m.length >= 1 && m.every((x) => specs[0].args.includes(x))); }
+  const bad = []; for (const w of WORLDS) for (const t of w.nodes) for (const s of specsOf({ extentions: { da_wnode: w.id + "." + t.id } })) { if (!["text", "pick", "multi", "bar", "stars", "tier", "num", "tags"].includes(s.type)) bad.push(w.id + "." + t.id + ":" + s.label); if (["pick", "multi", "tier"].includes(s.type) && s.args.length < 2) bad.push("args " + s.label); if (s.type === "bar" && s.args.length !== 2) bad.push("bar " + s.label); }
+  assert.deepEqual(bad, []);
 });

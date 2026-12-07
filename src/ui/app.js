@@ -4,7 +4,7 @@ import { partMessages, readPart } from "./partedit.js";
 import { isPerson, promptView, personPanel } from "./personpanel.js";
 import { regionPanel, regionPromptView, regionName } from "./regionpanel.js";
 import { regionBlock } from "./region.js";
-import { hasFields, migrateFields, fieldsPanel, fieldsPromptView, fieldsBlock, fieldsOf, titleOf } from "./wfields.js";
+import { hasFields, migrateFields, fieldsPanel, fieldsPromptView, fieldsBlock, specsOf, titleOf } from "./wfields.js";
 import { personBlock, withBlock, stripBlock } from "./person.js";
 import { setPersonRender } from "../../vendor/atelier/src/dev/aibuild/duskdesign.js";
 import { sendToSd } from "./sdlink.js";
@@ -335,7 +335,7 @@ const togglePv = () => { S.pv = !S.pv; drawPv(); };
 // 세계관 노드 칸: 칸 카드 + 자동으로 붙는 글 미리보기 + 직접 쓰는 글. view = 사람이 쓴 글이 보이는 쪽(인물·지역은 그쪽 자동 글을 뺀 것)
 function fieldsUI(x, view, label = "직접 쓰는 내용 (칸에 안 맞는 것)") { const nm = () => String(x.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim();
   if (migrateFields(x, view, nm())) dirty();
-  const live = h("pre", { class: "autoblk", "aria-label": "칸에서 붙는 글" }), paint = () => { live.textContent = fieldsBlock(titleOf(x), nm(), fieldsOf(x), x.extentions?.da_wfields) || "(아직 적은 칸이 없어 붙는 글이 없어요)"; }; paint();
+  const live = h("pre", { class: "autoblk", "aria-label": "칸에서 붙는 글" }), paint = () => { live.textContent = fieldsBlock(titleOf(x), nm(), specsOf(x), x.extentions?.da_wfields) || "(아직 적은 칸이 없어 붙는 글이 없어요)"; }; paint();
   const fv = fieldsPromptView(x, view, nm);
   return [fieldsPanel(x, view, dirty, { nameOf: nm, onChange: paint }), h("div", { class: "pblk" }, bigPrompt(f(label, fv, "content", { area: 1, rows: 4 }), fv, "content"), h("div", { class: "autoprev" }, h("small", { class: "mu" }, "↓ 프롬프트 끝에 자동으로 붙는 글 — 위 칸을 고치면 바로 바뀌어요"), live))]; }
 function sheetBody(o, p) { const k = K(), q = p.t; if (q.startsWith("sd")) return sdSheet(p, sdEnv()); if (q === "block" || q === "btoggle") return blockSheet(blkEnv(null), p);

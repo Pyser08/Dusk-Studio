@@ -348,3 +348,17 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 /* 인물에 붙은 노드: 인물 오른쪽에 딱 붙어 보이게 */
 .map .nd.docked{border-top-left-radius:4px;border-bottom-left-radius:4px;box-shadow:-3px 0 0 0 var(--nc,#b45309)}
 .map .nd.dockin{outline:2px dashed #b45309;outline-offset:3px}
+/* 세계관 노드 칸 */
+.wfields .wf-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wfields .wf-h b{margin-right:2px}
+.wf-prog{width:70px;height:6px;border-radius:4px;background:var(--soft);overflow:hidden;display:inline-block}.wf-prog i{display:block;height:100%;background:var(--ac);transition:width .2s}
+.wf-size{flex:1}
+.wf-row{padding:7px 0;border-top:1px solid var(--soft)}.wf-row:first-of-type{border-top:0}
+.wf-l{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;margin-bottom:4px}.wf-l>span:first-child{flex:1}
+.wf-tools button{opacity:.45;padding:0 4px;border-radius:5px}.wf-row:hover .wf-tools button,.wf-tools button:focus{opacity:1}.wf-tools button:hover{background:var(--soft)}
+.wf-in input:not([type=range]),.wf-in textarea{width:100%}
+.wf-chips{margin-top:0;max-height:none}.wf-chips.tier button.lit{background:color-mix(in srgb,var(--ac) 35%,var(--soft))}
+.wf-stars{display:flex;gap:2px}.wf-stars button{font-size:19px;line-height:1;color:var(--mu);padding:0 2px}.wf-stars button.on{color:#f2b233}
+.wf-bar .wf-ends{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.wf-word{font-weight:600}.wf-range{width:100%;accent-color:var(--ac)}.wf-range.unset{opacity:.35}
+.wf-num{display:flex;align-items:center;gap:6px}.wf-num input{max-width:120px}
+.wf-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.wf-tag{background:var(--soft);border-radius:7px;padding:1px 4px 1px 8px;font-size:12.5px}.wf-tag button{margin-left:2px;opacity:.6}.wf-tags input{flex:1;min-width:100px}
+.wf-ex{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}.wf-ex button{font-size:11.5px;border:1px dashed var(--ln);border-radius:7px;padding:0 7px;color:var(--mu)}.wf-ex button:hover{border-color:var(--ac);color:var(--tx)}

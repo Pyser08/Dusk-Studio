@@ -394,3 +394,5 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .seg0{--sg:#f59e0b}.seg1{--sg:#10b981}.seg2{--sg:#6366f1}.seg3{--sg:#ec4899}.seg4{--sg:#06b6d4}.seg5{--sg:#84cc16}
 mark.seg0,mark.seg1,mark.seg2,mark.seg3,mark.seg4,mark.seg5{background:color-mix(in srgb,var(--sg) 22%,transparent);box-shadow:inset 2px 0 0 var(--sg)}
 .chip.seg0,.chip.seg1,.chip.seg2,.chip.seg3,.chip.seg4,.chip.seg5{box-shadow:inset 3px 0 0 var(--sg)}
+/* 설정 모순 검사 */
+dialog.lcheck{width:min(640px,92vw)}.lc-list{display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow:auto;margin:10px 0}.lc-i{border:1px solid var(--ln);border-radius:11px;padding:10px 12px}.lc-i.err{border-color:color-mix(in srgb,var(--wa) 55%,var(--ln))}.lc-i p{margin:6px 0 0;font-size:13.5px;white-space:pre-wrap}.lc-t{display:flex;gap:8px;align-items:baseline}.lc-b{font-size:11.5px;padding:1px 7px;border-radius:99px;background:var(--soft);flex:none}.lc-i.err .lc-b{background:var(--wa);color:#fff}.lc-i .chips{margin-top:8px}

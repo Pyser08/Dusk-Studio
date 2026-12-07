@@ -64,16 +64,7 @@ export function makeApi(changed) {
     showContainer: noop, hideContainer: noop, getRootDocument: async () => null, checkCharOrder: async () => E().checkCharOrder(), addRisuReplacer: noop, removeRisuReplacer: noop, addRisuScriptHandler: noop, removeRisuScriptHandler: noop, requestPluginPermission: async () => false,
   };
 }
-// SDStudio는 원래 화면 그대로: Dusk 화면 틀을 하나 만들어 그 안에서 전체 화면으로 연다
-let sd = null;
-export async function openStudio(api, target) {
-  if (!sd) {
-    const [{ createApp }, { createSdStudio }, { openAssetStudio }] = await Promise.all([import("../../vendor/atelier/src/ui/app.js"), import("../../vendor/atelier/src/data/sdstudio.js"), import("../../vendor/atelier/src/ui/screens/sdstudio.js")]);
-    const ui = JSON.parse((await api.pluginStorage.getItem("rbm:ui:v1")) || "{}");
-    await api.pluginStorage.setItem("rbm:ui:v1", JSON.stringify({ ...ui, onboardDone: true, onboardVer: 99, promptIntroDone: true, tourDone: true, tourVer: 99 })); await api.pluginStorage.setItem("rbm:seenVersion:v1", "9.9.9");
-    const app = createApp(api, { legacy: { open() {}, busy: false, startWithFiles() {} }, version: __VERSION__, onPersonaChanged() {} });
-    sd = { app, studio: createSdStudio(api), open: openAssetStudio };
-  }
-  await sd.app.open(); await sd.open(sd.app.ctx, target, sd.studio);
-  return sd.app;
-}
+// SDStudio: 플러그인 화면 전체 없이 에셋 제작 화면만 연다(sdhost.js). 앱이 한가할 때 미리 불러 둔다
+const loadSd = () => import("./sdhost.js");
+export const preloadStudio = () => { const go = () => loadSd().catch(() => {}); (globalThis.requestIdleCallback ?? setTimeout)(go, { timeout: 4000 }); };
+export async function openStudio(api, target) { const { openSdOnly } = await loadSd(); return openSdOnly(api, target); }

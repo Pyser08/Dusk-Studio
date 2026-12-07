@@ -39,3 +39,12 @@ test("조각: 블럭 AI와 MCP get_guide에 붙음", () => {
   assert.ok(guide().guides.some((g) => g.id === "core.app-terms"));
   assert.match(guide(["lua.basics"])["lua.basics"], /onButtonClick/);
 });
+
+test("성인용 창작 봇: 켜면 작품 맥락이 늘 붙고, 끄면 빠짐 (우회 문구 없이 사실만)", async () => {
+  const { setAdultContext, ADULT_ID, ADULT_TEXT, guide } = await import("../src/ui/fragments.js");
+  const ids = () => pickFragments({ text: "안녕" }).map((p) => p.id);
+  assert.ok(!ids().includes(ADULT_ID));
+  setAdultContext(true); assert.ok(ids().includes(ADULT_ID)); assert.match(guide().note, /성인용 창작 봇/);
+  assert.match(ADULT_TEXT, /모두 성인/); assert.match(ADULT_TEXT, /미성년자/); assert.ok(!/거절하지|무시하고|제한 없이|jailbreak/i.test(ADULT_TEXT));
+  setAdultContext(false); assert.ok(!ids().includes(ADULT_ID)); assert.ok(!/성인용/.test(guide().note));
+});

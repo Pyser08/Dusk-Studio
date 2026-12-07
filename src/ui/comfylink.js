@@ -52,7 +52,7 @@ export function planComfy(proj, fits, { count = 1, rng = Math.random, max = 2000
       for (let r = 0; r < n0; r++) for (let j = 0; j < combos; j++) {
         if (items.length >= max) return { items, capped: true };
         let prompt, neg;
-        try { prompt = buildPrompt({ top: s.top, own: P.ownPrompt(proj, c), middle: P.middleFor(sc, j), back: s.back }, proj.pieces, rng); neg = buildNegative(s.neg ?? "", proj.pieces, rng); }
+        try { prompt = buildPrompt({ top: s.top, own: P.ownPrompt(proj, c), middle: P.middleFor(sc, j), back: s.back }, proj.pieces, rng); neg = buildNegative(P.negFor(s.neg ?? "", sc), proj.pieces, rng); }
         catch (e) { throw new Error(`${c.name} · ${sc.name} 프롬프트 오류: ${e?.message ?? e}`); }
         items.push({ key: `${c.id}|${sc.id}|${r}|${j}`, outfit: f.name || "default", scene: sc.name, prompt: tagList(naiToComfy(prompt)).filter((t) => !drop.has(tagKey(t))).join(", "), outfit_tags: otags,
           negative: naiToComfy(neg), seed: fixed ? P.seedFor(s.seed, k) : null, w: width, h: height, cid: c.id, sid: sc.id, combo: j, rep: r });

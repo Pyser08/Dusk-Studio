@@ -31,3 +31,14 @@ test("SD 규칙으로 그릴 목록: 복장마다 그 캐릭터 씬, 조합 전�
   assert.equal(random.items[0].seed, null);
   assert.equal(planComfy(proj, [{ cid: "a", name: "school" }], { max: 1 }).capped, true);
 });
+test("씬 네거티브: 전체 네거티브 뒤에 붙고, 저장·템플릿을 거쳐도 남음", async () => {
+  assert.equal(P.negFor("lowres", { neg: "tears" }), "lowres, tears");
+  assert.equal(P.negFor("", { neg: "tears" }), "tears");
+  assert.equal(P.negFor("lowres", {}), "lowres");
+  const proj = P.normalizeProject({ ...P.emptyProject(), chars: [{ id: "a", name: "A", prompt: "", scenes: [{ id: "s", name: "cry", slots: [[{ prompt: "crying", on: true }]], neg: "smile" }] }] });
+  assert.equal(P.sceneOf(proj, "a", "s").neg, "smile");
+  const { items } = planComfy({ ...proj, settings: { ...proj.settings, neg: "lowres" } }, [{ cid: "a", name: "" }], { rng: () => 0 });
+  assert.equal(items[0].negative, "lowres, smile");
+  const { templateFromChar } = await import("../vendor/atelier/src/engine/sdstudio/template.js");
+  assert.equal(templateFromChar(P.charOf(proj, "a"), "t", []).scenes[0].neg, "smile");
+});

@@ -10,7 +10,7 @@ var normSlots = (slots) => (Array.isArray(slots) ? slots : []).filter(Array.isAr
 var normPieces = (libs) => (Array.isArray(libs) ? libs : []).filter((l) => l && typeof l.name === "string" && l.name).map((l) => ({ name: str(l.name, 40).replace(/[.<>,]/g, ""), pieces: (Array.isArray(l.pieces) ? l.pieces : []).filter((p) => p && typeof p.name === "string" && p.name).map((p) => ({ name: str(p.name, 40).replace(/[.<>,]/g, ""), prompt: str(p.prompt), multi: !!p.multi })) }));
 
 export function templateFromChar(c, name, pieces = []) {
-  return { v: 1, name: str(name, 80).trim() || `${c.name} 씬`, scenes: c.scenes.map((s) => ({ name: s.name, slots: normSlots(s.slots), size: s.size || "" })), pieces: normPieces(pieces) };
+  return { v: 1, name: str(name, 80).trim() || `${c.name} 씬`, scenes: c.scenes.map((s) => ({ name: s.name, slots: normSlots(s.slots), size: s.size || "", ...(s.neg ? { neg: s.neg } : {}) })), pieces: normPieces(pieces) };
 }
 export var templateFile = (t) => JSON.stringify({ format: "dusk-sdstudio-template", v: 1, name: t.name, scenes: t.scenes, pieces: t.pieces ?? [] }, null, 1);
 
@@ -21,7 +21,7 @@ function sdSize(s) {
 }
 export function parseTemplateFile(j) {
   if (j?.format === "dusk-sdstudio-template") {
-    return { v: 1, name: str(j.name, 80) || "가져온 템플릿", scenes: (Array.isArray(j.scenes) ? j.scenes : []).filter((s) => s && s.name).map((s) => ({ name: str(s.name, 80), slots: normSlots(s.slots), size: typeof s.size === "string" ? s.size : "" })), pieces: normPieces(j.pieces) };
+    return { v: 1, name: str(j.name, 80) || "가져온 템플릿", scenes: (Array.isArray(j.scenes) ? j.scenes : []).filter((s) => s && s.name).map((s) => ({ name: str(s.name, 80), slots: normSlots(s.slots), size: typeof s.size === "string" ? s.size : "", ...(typeof s.neg === "string" && s.neg ? { neg: str(s.neg, 2000) } : {}) })), pieces: normPieces(j.pieces) };
   }
   const session = j?.type === "sdstudio-scene-template" ? j.session : j?.scenes && typeof j.scenes === "object" ? j : null;
   if (!session || typeof session.scenes !== "object") throw new Error("SDStudio 씬 템플릿이나 Dusk 템플릿 파일이 아니에요");
@@ -46,7 +46,7 @@ export function mergePieces(have, add) {
 // mode: "merge" | "replace". 처음 상태 캐릭터는 늘 replace. → { project, stats }
 export function applyTemplate(p, cids, tpl, mode = "merge", mkId = newId) {
   const stats = { chars: 0, added: 0, kept: 0, removed: 0, updated: 0 };
-  const fresh = (s) => ({ id: mkId(), name: s.name, slots: normSlots(s.slots), size: s.size || "", reserve: 0, cover: "", memo: "", images: [] });
+  const fresh = (s) => ({ id: mkId(), name: s.name, slots: normSlots(s.slots), size: s.size || "", reserve: 0, cover: "", memo: "", neg: s.neg || "", images: [] });
   let next = { ...p, pieces: mergePieces(p.pieces, tpl.pieces) };
   for (const cid of cids) {
     const c = P.charOf(next, cid);
@@ -63,7 +63,7 @@ export function applyTemplate(p, cids, tpl, mode = "merge", mkId = newId) {
       stats.removed += c.scenes.filter((s) => !want.has(s.name.toLowerCase())).length;
       scenes = tpl.scenes.map((s) => {
         const old = byName.get(s.name.toLowerCase());
-        if (old) { stats.updated++; return { ...old, slots: normSlots(s.slots), size: s.size || "" }; }
+        if (old) { stats.updated++; return { ...old, slots: normSlots(s.slots), size: s.size || "", ...(s.neg ? { neg: s.neg } : {}) }; }
         stats.added++; return fresh(s);
       });
     }

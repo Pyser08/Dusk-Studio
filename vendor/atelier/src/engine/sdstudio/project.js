@@ -25,8 +25,10 @@ function normScene(sc) {
   if (!sc || typeof sc.id !== "string" || !sc.id) return null;
   const slots = (Array.isArray(sc.slots) ? sc.slots : []).filter(Array.isArray).map((s) => s.filter((x) => x && typeof x === "object").map((x) => ({ prompt: str(x.prompt), on: x.on !== false })));
   const images = (Array.isArray(sc.images) ? sc.images : []).map(normImage).filter(Boolean).slice(0, MAX_IMAGES);
-  return { id: sc.id, name: str(sc.name, 80) || "씬", slots, size: typeof sc.size === "string" ? sc.size : "", reserve: Math.max(0, Math.min(99, Math.round(num(sc.reserve, 0)))), cover: typeof sc.cover === "string" ? sc.cover : "", memo: str(sc.memo, 2000), images };
+  return { id: sc.id, name: str(sc.name, 80) || "씬", slots, size: typeof sc.size === "string" ? sc.size : "", reserve: Math.max(0, Math.min(99, Math.round(num(sc.reserve, 0)))), cover: typeof sc.cover === "string" ? sc.cover : "", memo: str(sc.memo, 2000), neg: str(sc.neg, 2000), images };
 }
+// 씬 네거티브: 전체 네거티브 뒤에 이 씬에서만 피할 것을 덧붙인다(Dusk Comfy의 그림별 부정 프롬프트를 NAI 방식으로)
+export function negFor(neg, sc) { const a = String(neg ?? "").trim(), b = String(sc?.neg ?? "").trim(); return a && b ? `${a}, ${b}` : a || b; }
 export function normalizeProject(x) {
   const e = emptyProject();
   if (!x || typeof x !== "object") return e;

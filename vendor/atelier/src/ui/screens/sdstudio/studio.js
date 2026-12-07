@@ -591,7 +591,9 @@ export async function openAssetStudio(ctx, target, sd) {
       h("div", { class: "sds-row", style: "flex-wrap:wrap" }, nameIn, sizeSel, stepper, countPill,
         btn("지금 1장", { size: "sm", kind: "primary", icon: "sparkle", id: "sds-gen-one", disabled: q.running || !n, onClick: () => { S.set(P.setReserve(proj, c.id, sc.id, sc.reserve + 1)); runQueue(); } })),
       h("details", { open: st.slotsOpen, onToggle: (e) => { st.slotsOpen = e.target.open; } }, h("summary", { style: "cursor:pointer;font-weight:800;font-size:13px;margin-bottom:8px" }, "씬 프롬프트 조합"),
-        h("div", { style: "display:flex;flex-direction:column;gap:8px" }, h("span", { class: "rb-muted", style: "white-space:normal;font-size:12px" }, "슬롯마다 켜진 조각 하나씩 골라 조합해요. 예약 1장 = 조합 전부. 최종 = 상위 + 외형 + 이 조합 + 하위."), slotsEl, h("span", { class: "rb-label" }, "미리보기(첫 조합)"), preview)));
+        h("div", { style: "display:flex;flex-direction:column;gap:8px" }, h("span", { class: "rb-muted", style: "white-space:normal;font-size:12px" }, "슬롯마다 켜진 조각 하나씩 골라 조합해요. 예약 1장 = 조합 전부. 최종 = 상위 + 외형 + 이 조합 + 하위."), slotsEl, h("span", { class: "rb-label" }, "미리보기(첫 조합)"), preview,
+          h("label", { class: "rb-label", for: "sds-sneg" }, "이 씬 네거티브(선택)"),
+          h("input", { class: "sds-in", id: "sds-sneg", value: sc.neg ?? "", placeholder: "이 씬에서만 피할 것 — 예: open mouth, tears", title: "전체 네거티브 뒤에 덧붙어요. 이 씬을 그릴 때와 이 씬 그림을 변형·인페인트할 때 써요.", onChange: (e) => { S.set(P.updateScene(proj, c.id, sc.id, { neg: e.target.value.trim() })); } }))));
     return [editor, sec("이미지", imgs.length, imgs.length ? h("span", { class: "rb-muted", style: "font-size:12px" }, "누르면 크게 · 체크로 고르기") : null),
       imgs.length ? grid(...imgs.map((im, i) => imageCard(list[i], im, list, i))) : empty("아직 그림이 없어요", "예약하고 위의 ‘생성’을 누르거나 ‘지금 1장’을 눌러요.")];
   }
@@ -1297,7 +1299,7 @@ export async function openAssetStudio(ctx, target, sd) {
     const c = P.charOf(proj, job.cid), sc = P.sceneOf(proj, job.cid, job.sid), s = proj.settings;
     if (!c || !sc) return null;
     let prompt, uc;
-    try { prompt = buildPrompt({ top: s.top, own: P.ownPrompt(proj, c), middle: P.middleFor(sc, job.combo), back: s.back }, proj.pieces); uc = buildNegative(s.neg, proj.pieces); }
+    try { prompt = buildPrompt({ top: s.top, own: P.ownPrompt(proj, c), middle: P.middleFor(sc, job.combo), back: s.back }, proj.pieces); uc = buildNegative(P.negFor(s.neg, sc), proj.pieces); }
     catch (e) { const er = new Error(`${c.name} · ${sc.name} 프롬프트 오류: ${e?.message ?? e}`); er.fatal = true; er.at = { cid: c.id, sid: sc.id }; throw er; }   // 다시 해도 같으니 바로 멈춤
     const { width, height } = P.sizeFor(s.size, sc);
     const body = buildGenerateBody({ prompt, uc, width, height, seed: P.seedFor(s.seed, k), settings: s.sampling,
@@ -1443,7 +1445,7 @@ export async function openAssetStudio(ctx, target, sd) {
       let data, prompt = im.prompt;
       if (kind === "img2img" || kind === "infill") {
         prompt = opts.prompt?.trim() || im.prompt || buildPrompt({ top: s.top, own: P.ownPrompt(proj, c), middle: P.middleFor(sc, 0), back: s.back }, proj.pieces);
-        const body = buildGenerateBody({ prompt, uc: buildNegative(s.neg, proj.pieces), width: sz.width, height: sz.height, settings: s.sampling, action: kind, image: b64,
+        const body = buildGenerateBody({ prompt, uc: buildNegative(P.negFor(s.neg, sc), proj.pieces), width: sz.width, height: sz.height, settings: s.sampling, action: kind, image: b64,
           mask: kind === "infill" ? toB64(opts.mask) : undefined, strength: opts.strength, noise: opts.noise ?? 0, addOriginal: opts.keep ?? true, chars: s.chars.filter((x) => x.on), vibes: await vibesFor(s.sampling.model), refs: kind === "img2img" ? await refsFor(s.sampling.model) : [] });
         data = await sd.image(body, { label: `sdstudio:${kind}` });
       } else if (kind === "upscale") data = await sd.upscale(buildUpscaleBody(b64), { label: "sdstudio:upscale" });

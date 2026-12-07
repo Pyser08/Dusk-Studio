@@ -227,6 +227,7 @@ export function createDialogs(S) {
       if (!combinationCount(sc.slots)) { out.push(["warn", `${c.name} › ${sc.name}: 켜진 조각이 없는 슬롯이 있어 그릴 수 없어요.`]); continue; }
       try { const pmt = buildPrompt({ top: s.top, own: P.ownPrompt(pr, c), middle: P.middleFor(sc, 0), back: s.back }, pr.pieces); if (!toPARR(pmt).length) out.push(["warn", `${c.name} › ${sc.name}: 프롬프트가 비었어요.`]); }
       catch (e) { out.push(["err", `${c.name} › ${sc.name}: ${e.message}`]); }
+      if (sc.neg) try { buildNegative(sc.neg, pr.pieces); } catch (e) { out.push(["err", `${c.name} › ${sc.name} 씬 네거티브: ${e.message}`]); }
     }
     try { buildNegative(s.neg, pr.pieces); } catch (e) { out.push(["err", `네거티브: ${e.message}`]); }
     const big = pr.chars.flatMap((c) => c.scenes.map((sc) => [c, sc, P.sizeFor(s.size, sc)])).filter(([, , z]) => !isFreeSize(z.width, z.height, s.sampling.steps));

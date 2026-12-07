@@ -34,3 +34,9 @@
 - 라이선스: 원작자 허락으로 AGPL-3.0 (2026-12-07). 조건: 원본 커밋 26abeb5(2026-12-04)까지만(`UPSTREAM.commit`이 바로 그 커밋), 암호화된 워크플로 팩은 필요한 것만 풀어서, AGPL에서 쓸 수 없는 에셋은 빼기.
 - 뺀 에셋: 한국어 단부르 태그 CSV(CC BY-SA 4.0)와 고지, Noto Sans KR 폰트. 자동완성 CSV는 사용자가 `data/auto_complete/`에 직접 넣는다. 말풍선 폰트는 시스템 폰트로 대체된다.
 - 뺀 것: `Comfy공방.exe`, `build_exe.bat`, `repair_git_update.bat`(git 업데이트는 앱 업데이트가 대신함), 고운 폰트와 그 고지(수정·재배포 조건이 맞지 않음, `modes/font_assets.py`의 기본 폰트 목록에서도 제거).
+
+## 워크플로 팩 평문으로, Base64 래핑 끔 (2026-12-07)
+- 원작자 허락 조건대로 암호화 팩 `comfy_installer/resources/workflows.soyawfp`을 빼고, 필요한 워크플로 23개만 평문으로 `comfy_installer/resources/workflows/`에 넣었다(`pack.json`에 배포판 v6의 바인딩·SHA-256·항목 목록). 빠진 것: 삽화 워크플로 5개(삽화 ANIMA V4, 삽화 ANIMA+ILXL V4, 삽화 DUAL VAE, 삽화 MOSS 4·8STEP). `install_manifest.json`의 워크플로 목록에서도 같이 뺐다.
+- 폴더 팩은 `crypto.extract_plain_workflow_pack`이 키 없이 SHA-256을 확인하며 복원한다(`extract_workflow_pack`에 폴더를 주면 이쪽으로 감). 설치(`service.start_basic_install`), 업데이트(`panel_updates`), 동기화 확인(`workflow_library.workflow_pack_needs_sync`)이 이 폴더를 쓴다. 암호화 팩(.soyawfp)을 올려 쓰는 원래 기능은 그대로다.
+- 설정 화면의 "02 · 암호키" 칸과 "암호키 미입력" 설치 막힘을 없앴다(`settings_ui/src/pages.tsx`, `InstallControls.tsx`, `settings_server.py`).
+- Gemini/Vertex Base64 래핑(제공사 안전 필터를 피하려는 송수신 방식)은 쓰지 않는다: `modes/llm_service.py`의 `_gemini_base64_enabled`가 늘 False를 돌려주고, 대시보드·설정 화면의 해당 토글을 숨겼다(`frontend/static/app.css`, `settings_ui/src/LlmPage.tsx`). 나머지 코드는 그대로 둠. 그림·파일 전송에 쓰는 base64는 건드리지 않았다.

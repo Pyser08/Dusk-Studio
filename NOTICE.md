@@ -15,8 +15,10 @@ soya님의 Comfy공방 개조판(Dusk Comfy)을 앱 안에 함께 넣었기 때�
 | Danbooru Tag RAG 코드 | `comfy/src/modes/danbooru_rag` | MIT | 원본 고지 그대로 |
 | 리스 소스에서 뽑은 API 설명 | `vendor/atelier/src/dev/aibuild/fragments/dict.gen.js` | RisuAI GPL-3.0 | `tools/fragment-dict.mjs`로 생성 |
 
+## Comfy공방 허락 조건
+- **Comfy공방 AGPL 허락 조건 (soya님, 2026-12-07)**: ① 원본 커밋 26abeb5(2026-12-04)까지만 ② 암호화된 워크플로 팩(`workflows.soyawfp`)은 AGPL과 맞지 않으니 필요한 것만 풀어서 가져갈 것 ③ 단부르 태그·폰트처럼 AGPL에서 쓸 수 없는 에셋은 빼기. 세 조건 모두 맞춤: 단부르 태그 CSV·Noto·고운 폰트 뺌, 암호화 팩 대신 필요한 워크플로 23개만 평문으로(`comfy/src/comfy_installer/resources/workflows/`).
+
 ## 확인이 필요한 것 (공개 전에)
-- **Comfy공방 AGPL 허락 조건 (soya님, 2026-12-07)**: ① 원본 커밋 26abeb5(2026-12-04)까지만 ② 암호화된 워크플로 팩(`workflows.soyawfp`)은 AGPL과 맞지 않으니 필요한 것만 풀어서 가져갈 것 ③ 단부르 태그·폰트처럼 AGPL에서 쓸 수 없는 에셋은 빼기. ①·③은 맞춤(단부르 태그 CSV·Noto·고운 폰트 뺌). ②가 끝나기 전에는 main에 합치지 않는다.
 - Yumi Provider Manager에서 가져온 일부 코드(`vendor/atelier/src/engine/provider/` 등): 원작자 허락은 Dusk Atelier 라이선스 기준이었음 → GPL 배포도 괜찮은지 확인.
 - `vendor/atelier/src/tide`: 출처·라이선스 확인.
 - 그 밖에 Dusk Atelier NOTICE.md에 적힌 외부 코드 중 앱 번들에 들어가는 것.

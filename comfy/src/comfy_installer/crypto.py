@@ -302,10 +302,15 @@ def extract_workflow_pack(
     target_dir: str | os.PathLike[str],
     passphrase: str,
 ) -> ExtractedWorkflowPack:
-    """암호화 팩을 검증하고 지정 폴더에 원자적으로 복원한다."""
+    """암호화 팩을 검증하고 지정 폴더에 원자적으로 복원한다.
+
+    Dusk Studio: pack_path가 폴더면 평문 팩(pack.json + 워크플로 JSON)으로 보고 키 없이 복원한다.
+    """
 
     source = Path(pack_path).resolve()
     target = Path(target_dir).resolve()
+    if source.is_dir():
+        return extract_plain_workflow_pack(source, target)
     try:
         if not source.is_file():
             raise WorkflowPackError(f"워크플로우 팩 파일이 없습니다: {source}")
@@ -616,3 +621,72 @@ def extract_workflow_pack(
         print(f"[COMFY_INSTALL][PACK] 워크플로우 팩 복원 실패: {exc}")
         traceback.print_exc()
         raise WorkflowPackError(f"워크플로우 팩 복원 실패: {exc}") from exc
+
+
+PLAIN_PACK_FILENAME = "pack.json"
+PLAIN_PACK_FORMAT = "dusk-plain-workflow-pack"
+
+
+def extract_plain_workflow_pack(
+    source_dir: str | os.PathLike[str],
+    target_dir: str | os.PathLike[str],
+) -> ExtractedWorkflowPack:
+    """Dusk Studio 평문 팩(폴더)을 검증해 지정 폴더에 복원한다. 키가 필요 없다."""
+
+    source = Path(source_dir).resolve()
+    target = Path(target_dir).resolve()
+    try:
+        meta = json.loads((source / PLAIN_PACK_FILENAME).read_text(encoding="utf-8"))
+        if not isinstance(meta, dict) or meta.get("format") != PLAIN_PACK_FORMAT:
+            raise WorkflowPackError("지원하지 않는 평문 워크플로우 팩입니다.")
+        release_version = str(meta.get("release_version") or "")
+        bindings = meta.get("workflow_bindings")
+        hashes = meta.get("workflow_hashes")
+        items = meta.get("workflow_items")
+        if not release_version or not isinstance(bindings, dict) or not isinstance(hashes, dict) or not isinstance(items, list):
+            raise WorkflowPackError("평문 워크플로우 팩 정보가 손상되었습니다.")
+        target.mkdir(parents=True, exist_ok=True)
+        for archive_name, digest in hashes.items():
+            name = Path(_validate_archive_name(archive_name)).name
+            payload = (source / name).read_bytes()
+            if _sha256_bytes(payload) != digest:
+                raise WorkflowPackError(f"평문 워크플로우 SHA-256 검증 실패: {name}")
+            destination = target / name
+            if destination.exists():
+                if destination.is_file() and destination.read_bytes() == payload:
+                    continue
+                raise WorkflowPackError(
+                    "기존 워크플로우 JSON이 팩 내용과 달라 덮어쓰지 않습니다. "
+                    f"수동 백업/이동 후 다시 시도하세요: {destination}"
+                )
+            part_path = destination.with_name(f"{destination.name}.part")
+            part_path.write_bytes(payload)
+            os.replace(part_path, destination)
+        digest_all = workflow_pack_sha256(source)
+        return ExtractedWorkflowPack(
+            target_dir=target,
+            workflow_bindings={key: str(target / Path(name).name) for key, name in bindings.items()},
+            workflow_hashes={str(target / Path(name).name): digest for name, digest in hashes.items()},
+            pack_sha256=digest_all,
+            release_version=release_version,
+            workflow_items=tuple(dict(item) for item in items),
+        )
+    except WorkflowPackError:
+        raise
+    except Exception as exc:
+        print(f"[COMFY_INSTALL][PACK] 평문 워크플로우 팩 복원 실패: {exc}")
+        traceback.print_exc()
+        raise WorkflowPackError(f"평문 워크플로우 팩 복원 실패: {exc}") from exc
+
+
+def workflow_pack_sha256(pack_path: str | os.PathLike[str]) -> str:
+    """팩 지문: 암호화 팩은 파일 SHA-256, 평문 팩(폴더)은 pack.json 내용으로 만든 SHA-256."""
+    source = Path(pack_path)
+    if source.is_dir():
+        meta = json.loads((source / PLAIN_PACK_FILENAME).read_text(encoding="utf-8"))
+        return hashlib.sha256(_canonical_json({
+            "bindings": meta.get("workflow_bindings"),
+            "hashes": meta.get("workflow_hashes"),
+            "release": meta.get("release_version"),
+        })).hexdigest()
+    return _sha256_file(source)

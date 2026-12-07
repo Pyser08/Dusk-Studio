@@ -516,7 +516,7 @@ def workflow_pack_needs_sync(
 ) -> bool:
     """Return True when the unpacked pack or read-only managed workflows are out of sync."""
     bundled = Path(pack_path)
-    if not bundled.is_file():
+    if not bundled.exists():
         return False
     project_manifest = manifest or load_install_manifest()
     release = project_manifest.latest_workflow_release
@@ -535,8 +535,8 @@ def workflow_pack_needs_sync(
     if state.get("release_version") != release:
         return True
     try:
-        expected_pack_sha256 = _sha256_bytes(bundled.read_bytes())
-    except OSError:
+        expected_pack_sha256 = workflow_pack_sha256(bundled)
+    except (OSError, ValueError):
         return False
     if state.get("pack_sha256") != expected_pack_sha256:
         return True

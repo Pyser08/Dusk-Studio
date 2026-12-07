@@ -17,8 +17,6 @@ import {
 } from "./components";
 import {
   CIVITAI_PROVIDER_ID,
-  WORKFLOW_KEY_ID,
-  workflowKeyEntry,
   initialDraft,
 } from "./data";
 import { InstallControls } from "./InstallControls";
@@ -103,17 +101,12 @@ export function InstallPage(props: CredentialProps & { isSaved: boolean; saveSta
           />
         </div>
       </Panel>
-      <Panel className="credential-panel" title={<span className="credential-heading">02 · 암호키 <SharedCredentialLink /></span>}>
-        <div className="panel-body form-stack">
-          <SetupCredentialFields {...props} credentialId={WORKFLOW_KEY_ID} />
-        </div>
-      </Panel>
       <InstallControls
         isSaved={props.isSaved}
         saveState={props.saveState}
         revision={props.revision}
         hasCivitaiKey={!!props.apiKeys[CIVITAI_PROVIDER_ID]?.trim()}
-        hasWorkflowKey={!!props.apiKeys[WORKFLOW_KEY_ID]?.trim()}
+        hasWorkflowKey
       />
       <PatchInstall />
     </div>
@@ -126,7 +119,7 @@ export function OtherApiPage({
   apiKeys,
   setApiKeys,
 }: CredentialProps) {
-  const providers = [...initialDraft.otherProviders, workflowKeyEntry];
+  const providers = [...initialDraft.otherProviders]; // Dusk Studio: 암호키 칸 없음
   const [selected, setSelected] = useState(providers[0].id);
   const provider = providers.find((p) => p.id === selected) ?? providers[0];
   return (

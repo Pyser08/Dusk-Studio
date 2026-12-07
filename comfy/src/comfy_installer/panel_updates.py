@@ -108,6 +108,10 @@ class WorkshopUpdates:
         return {"path": str(self.backup_root), "bytes": _tree_logical_file_bytes(self.backup_root) if self.backup_root.is_dir() else 0}
 
     def _bundled_workflow_pack_path(self) -> Path:
+        # Dusk Studio: 원작자 허락으로 필요한 워크플로만 평문으로 넣은 팩(폴더). 키가 필요 없다.
+        plain = Path(__file__).resolve().parent / "resources" / "workflows"
+        if (plain / "pack.json").is_file():
+            return plain
         candidate = self.service.manifest.source_path.parent / "workflows.soyawfp"
         if candidate.is_file():
             return candidate

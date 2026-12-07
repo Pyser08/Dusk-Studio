@@ -776,10 +776,11 @@ _GEMINI_PDF_SERVICES = frozenset({"gemini", "vertex"})
 
 
 def _gemini_base64_enabled(service: str) -> bool:
-    """현재 슬롯의 Gemini/Vertex Base64 전송 토글이 켜졌는지 반환한다."""
-    return service in _GEMINI_BASE64_SERVICES and bool(
-        _current_config.get("llm_gemini_base64", False)
-    )
+    """현재 슬롯의 Gemini/Vertex Base64 전송 토글이 켜졌는지 반환한다.
+
+    Dusk Studio: 제공사 안전 필터를 피하는 용도의 Base64 래핑은 쓰지 않는다. 저장된 값과 상관없이 늘 끈다.
+    """
+    return False
 
 
 def _gemini_pdf_enabled(service: str) -> bool:

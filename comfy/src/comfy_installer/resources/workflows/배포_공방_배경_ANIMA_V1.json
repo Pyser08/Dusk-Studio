@@ -1,0 +1,1924 @@
+{
+  "id": "bg-asset-anima-v1",
+  "revision": 0,
+  "last_node_id": 18,
+  "last_link_id": 42,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+        40,
+        260
+      ],
+      "size": [
+        600,
+        460
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "값",
+          "name": "value",
+          "type": "STRING",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "문자열",
+          "name": "STRING",
+          "type": "STRING",
+          "slot_index": 0,
+          "links": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            41
+          ]
+        }
+      ],
+      "title": "긍정프롬프트",
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+        "{\n  \"schema\": \"soya.illustration.v2\",\n  \"fields\": {\n    \"ANIMA_QUALITY\": \"masterpiece, best quality\",\n    \"ANIMA_ARTIST\": \"\",\n    \"CHAR_LIST\": [\n      \"asset_mode\"\n    ],\n    \"LORA_ACTIVATE\": false,\n    \"LORA_DATA\": {\n      \"list\": []\n    },\n    \"STYLE_LORA_ACTIVATE\": false,\n    \"STYLE_LORA_DATA\": {\n      \"list\": []\n    },\n    \"HRF_ACTIVATE\": false,\n    \"ANIMA_HRF_ACTIVATE\": false,\n    \"HRF_SIZE\": 2.0,\n    \"HRF_RESTORE_SIZE\": true,\n    \"IMG_W\": 1280,\n    \"IMG_H\": 720,\n    \"SEED\": 0,\n    \"NEGATIVE_ANIMA\": \"worst quality, low quality, score_1, score_2, score_3, 1girl, 1boy, person, people, watermark, text\",\n    \"ANIMA_CONTENT\": \"scenery, no humans, anime background, school rooftop, bright sunlight\",\n    \"MULTI_CHAR\": {\n      \"enable\": false\n    },\n    \"SNAPREF\": {\n      \"enabled\": false,\n      \"references\": []\n    },\n    \"BG_I2I\": {\n      \"enabled\": false,\n      \"denoise\": 0.6\n    },\n    \"ANIMA_FIRST_SAMPLER\": {\n      \"steps\": 25,\n      \"cfg\": 4,\n      \"sampler_name\": \"dpmpp_sde_gpu\",\n      \"scheduler\": \"linear_quadratic\",\n      \"sampler_mode\": \"SpectrumKSamplerModGuidance\",\n      \"spd_scale\": 0.5,\n      \"spd_sigma\": 0.7,\n      \"sage_attention\": true\n    },\n    \"ANIMA_HIRESFIX\": {\n      \"steps\": 12,\n      \"cfg\": 5,\n      \"sampler_name\": \"dpmpp_2m_sde\",\n      \"scheduler\": \"linear_quadratic\",\n      \"denoise\": 0.2\n    },\n    \"ANIMA_DIFFUSION_MODEL\": \"Anima-2.9B-preview-v1.safetensors\",\n    \"STYLE_REF\": {\n      \"enabled\": false,\n      \"strength\": 1.0,\n      \"fidelity\": 1.0,\n      \"megapixels\": 1.0,\n      \"images\": []\n    }\n  },\n  \"workflow\": {\n    \"clip\": \"qwen_3_06b_base.safetensors\",\n    \"clip_device\": \"gpu\",\n    \"sequential_offload\": false\n  }\n}"
+      ],
+      "widgets_values_named": {
+        "value": "{\n  \"schema\": \"soya.illustration.v2\",\n  \"fields\": {\n    \"ANIMA_QUALITY\": \"masterpiece, best quality\",\n    \"ANIMA_ARTIST\": \"\",\n    \"CHAR_LIST\": [\n      \"asset_mode\"\n    ],\n    \"FACE_CROP_TOP\": 2.5,\n    \"FACE_CROP_BOTTOM\": 1.0,\n    \"LORA_ACTIVATE\": false,\n    \"LORA_DATA\": {\n      \"list\": []\n    },\n    \"FACE_LORA_ACTIVATE\": false,\n    \"FACE_LORA_DATA\": {\n      \"list\": []\n    },\n    \"CHAR_FACE_TAG_INFORM\": {\n      \"list\": []\n    },\n    \"STYLE_LORA_ACTIVATE\": false,\n    \"STYLE_LORA_DATA\": {\n      \"list\": []\n    },\n    \"HRF_ACTIVATE\": false,\n    \"ANIMA_HRF_ACTIVATE\": false,\n    \"HRF_SIZE\": 2.0,\n    \"HRF_RESTORE_SIZE\": true,\n    \"IMG_W\": 700,\n    \"IMG_H\": 1024,\n    \"ANIMA_FD_ACTIVATE\": false,\n    \"ANIMA_HD_ACTIVATE\": false,\n    \"ANIMA_ED_ACTIVATE\": false,\n    \"FD_ACTIVATE\": false,\n    \"HD_ACTIVATE\": false,\n    \"ED_ACTIVATE\": false,\n    \"SEED\": 0,\n    \"NEGATIVE_ANIMA\": \"worst quality, low quality, score_1, score_2, score_3, 6 fingers, 6 toes, ai-generated, bad eyes, bad pupils, bad iris, bad hands, bad fingers, watermark, patreon logo, , 3d, realistic, backlighting, simple background, hair ornament, ribbon\",\n    \"NEGATIVE_SDXL\": \"\",\n    \"ANIMA_CONTENT\": \"1girl, standing, simple background\",\n    \"MULTI_CHAR\": {\n      \"enable\": false\n    },\n    \"SNAPREF\": {\n      \"enabled\": false,\n      \"references\": []\n    },\n    \"SDXL_QUALITY\": \"masterpiece, best quality\",\n    \"SDXL_ARTIST\": \"\",\n    \"SDXL_CONTENT\": \"masterpiece, best quality, 1girl, standing, simple background\",\n    \"ANIMA_HAND_DETAILER\": {\n      \"steps\": 16,\n      \"cfg\": 5,\n      \"sampler_name\": \"er_sde\",\n      \"scheduler\": \"simple\",\n      \"denoise\": 0.15\n    },\n    \"ANIMA_HIRESFIX\": {\n      \"steps\": 16,\n      \"cfg\": 5,\n      \"sampler_name\": \"er_sde\",\n      \"scheduler\": \"simple\",\n      \"denoise\": 0.1\n    },\n    \"ANIMA_EYE_DETAILER\": {\n      \"steps\": 16,\n      \"cfg\": 5,\n      \"sampler_name\": \"er_sde\",\n      \"scheduler\": \"simple\",\n      \"denoise\": 0.25\n    },\n    \"ANIMA_FACE_DETAILER\": {\n      \"steps\": 16,\n      \"cfg\": 5,\n      \"sampler_name\": \"er_sde\",\n      \"scheduler\": \"simple\",\n      \"denoise\": 0.25\n    },\n    \"ANIMA_FIRST_SAMPLER\": {\n      \"steps\": 26,\n      \"cfg\": 5,\n      \"sampler_name\": \"er_sde\",\n      \"scheduler\": \"simple\"\n    },\n    \"ANIMA_DIFFUSION_MODEL\": \"Anima-2.9B-preview-v1.safetensors\"\n  },\n  \"assets\": {}\n}"
+      }
+    },
+    {
+      "id": 2,
+      "type": "SoyaUNETLoaderV2_e3225a2c_mdsoya",
+      "pos": [
+        420,
+        60
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 47,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 1
+        },
+        {
+          "localized_name": "weight_dtype",
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "model_key",
+          "name": "model_key",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "model_key"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": [
+            17
+          ]
+        }
+      ],
+      "title": "Load Diffusion Model",
+      "properties": {
+        "Node name for S&R": "SoyaUNETLoaderV2_e3225a2c_mdsoya"
+      },
+      "widgets_values": [
+        "default",
+        "ANIMA_DIFFUSION_MODEL"
+      ],
+      "widgets_values_named": {
+        "weight_dtype": "default",
+        "model_key": "ANIMA_DIFFUSION_MODEL"
+      }
+    },
+    {
+      "id": 3,
+      "type": "SoyaCLIPLoaderV2_d5ebdd28_mdsoya",
+      "pos": [
+        420,
+        220
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 46,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 2
+        },
+        {
+          "localized_name": "clip_name",
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "type",
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "device",
+          "name": "device",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CLIP",
+          "name": "CLIP",
+          "type": "CLIP",
+          "slot_index": 0,
+          "links": [
+            19
+          ]
+        }
+      ],
+      "title": "Load CLIP",
+      "properties": {
+        "Node name for S&R": "SoyaCLIPLoaderV2_d5ebdd28_mdsoya"
+      },
+      "widgets_values": [
+        "qwen_3_06b_base.safetensors",
+        "stable_diffusion",
+        "cpu"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen_3_06b_base.safetensors",
+        "type": "stable_diffusion",
+        "device": "cpu"
+      }
+    },
+    {
+      "id": 4,
+      "type": "SoyaVAELoaderV2_720d5240_mdsoya",
+      "pos": [
+        420,
+        400
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 45,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 3
+        },
+        {
+          "localized_name": "vae_name",
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VAE",
+          "name": "VAE",
+          "type": "VAE",
+          "slot_index": 0,
+          "links": [
+            28,
+            30,
+            37
+          ]
+        }
+      ],
+      "title": "Load VAE",
+      "properties": {
+        "Node name for S&R": "SoyaVAELoaderV2_720d5240_mdsoya"
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "qwen_image_vae.safetensors"
+      }
+    },
+    {
+      "id": 5,
+      "type": "SoyaPathchSageAttentionKJV2_572fa407_mdsoya",
+      "pos": [
+        760,
+        60
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 59,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 17
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 4
+        },
+        {
+          "localized_name": "sage_attention",
+          "name": "sage_attention",
+          "type": "COMBO",
+          "widget": {
+            "name": "sage_attention"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "allow_compile",
+          "name": "allow_compile",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "allow_compile"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": [
+            18
+          ]
+        }
+      ],
+      "title": "Patch Sage Attention KJ",
+      "properties": {
+        "Node name for S&R": "SoyaPathchSageAttentionKJV2_572fa407_mdsoya"
+      },
+      "widgets_values": [
+        "auto",
+        true
+      ],
+      "widgets_values_named": {
+        "sage_attention": "auto",
+        "allow_compile": true
+      }
+    },
+    {
+      "id": 6,
+      "type": "SoyaBatchLoraLoaderV2_bcc18880_mdsoya",
+      "pos": [
+        1100,
+        100
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 65,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 18
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 19
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 5
+        },
+        {
+          "localized_name": "apply_clip",
+          "name": "apply_clip",
+          "type": "STRING",
+          "widget": {
+            "name": "apply_clip"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "base_filter",
+          "name": "base_filter",
+          "type": "STRING",
+          "widget": {
+            "name": "base_filter"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": [
+            20
+          ]
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "slot_index": 1,
+          "links": [
+            21,
+            22,
+            26,
+            38
+          ]
+        },
+        {
+          "localized_name": "info",
+          "name": "info",
+          "type": "STRING",
+          "slot_index": 2,
+          "links": []
+        }
+      ],
+      "title": "Style / Common LoRA",
+      "properties": {
+        "Node name for S&R": "SoyaBatchLoraLoaderV2_bcc18880_mdsoya"
+      },
+      "widgets_values": [
+        "false",
+        "anima"
+      ],
+      "widgets_values_named": {
+        "apply_clip": "false",
+        "base_filter": "anima"
+      }
+    },
+    {
+      "id": 7,
+      "type": "SoyaDCWModelPatchV2_670f1cec_mdsoya",
+      "pos": [
+        1460,
+        40
+      ],
+      "size": [
+        340,
+        270
+      ],
+      "flags": {},
+      "order": 48,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 20
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 6
+        },
+        {
+          "localized_name": "lambda_l",
+          "name": "lambda_l",
+          "type": "FLOAT",
+          "widget": {
+            "name": "lambda_l"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "lambda_h",
+          "name": "lambda_h",
+          "type": "FLOAT",
+          "widget": {
+            "name": "lambda_h"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "dcw_enabled",
+          "name": "dcw_enabled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "dcw_enabled"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "alpha_l",
+          "name": "alpha_l",
+          "type": "FLOAT",
+          "widget": {
+            "name": "alpha_l"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "alpha_h",
+          "name": "alpha_h",
+          "type": "FLOAT",
+          "widget": {
+            "name": "alpha_h"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cwm_enabled",
+          "name": "cwm_enabled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "cwm_enabled"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "smc_preset",
+          "name": "smc_preset",
+          "type": "COMBO",
+          "widget": {
+            "name": "smc_preset"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "smc_lambda",
+          "name": "smc_lambda",
+          "type": "FLOAT",
+          "widget": {
+            "name": "smc_lambda"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "smc_k",
+          "name": "smc_k",
+          "type": "FLOAT",
+          "widget": {
+            "name": "smc_k"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": [
+            23,
+            32
+          ]
+        }
+      ],
+      "title": "DCW + CWM + SMC (1st)",
+      "properties": {
+        "Node name for S&R": "SoyaDCWModelPatchV2_670f1cec_mdsoya"
+      },
+      "widgets_values": [
+        -0.16,
+        0.013,
+        true,
+        0.02,
+        0.09,
+        true,
+        "Off",
+        6,
+        0.1
+      ],
+      "widgets_values_named": {
+        "lambda_l": -0.16,
+        "lambda_h": 0.013,
+        "dcw_enabled": true,
+        "alpha_l": 0.02,
+        "alpha_h": 0.09,
+        "cwm_enabled": true,
+        "smc_preset": "Off",
+        "smc_lambda": 6,
+        "smc_k": 0.1
+      }
+    },
+    {
+      "id": 8,
+      "type": "SoyaCLIPTextEncodeV2_e6ee2907_mdsoya",
+      "pos": [
+        1460,
+        340
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 50,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 21
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 7
+        },
+        {
+          "localized_name": "json_key",
+          "name": "json_key",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "json_key"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "조건",
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "slot_index": 0,
+          "links": [
+            24,
+            35
+          ]
+        }
+      ],
+      "title": "CLIP Text Encode (Positive)",
+      "properties": {
+        "Node name for S&R": "SoyaCLIPTextEncodeV2_e6ee2907_mdsoya"
+      },
+      "widgets_values": [
+        "ANIMA_QUALITY, ANIMA_CONTENT"
+      ],
+      "widgets_values_named": {
+        "json_key": "ANIMA_QUALITY, ANIMA_CONTENT"
+      }
+    },
+    {
+      "id": 9,
+      "type": "SoyaCLIPTextEncodeV2_3a273a5a_mdsoya",
+      "pos": [
+        1460,
+        500
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 51,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 22
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 8
+        },
+        {
+          "localized_name": "json_key",
+          "name": "json_key",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "json_key"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "조건",
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "slot_index": 0,
+          "links": [
+            25,
+            36
+          ]
+        }
+      ],
+      "title": "CLIP Text Encode (Negative)",
+      "properties": {
+        "Node name for S&R": "SoyaCLIPTextEncodeV2_3a273a5a_mdsoya"
+      },
+      "widgets_values": [
+        "NEGATIVE_ANIMA"
+      ],
+      "widgets_values_named": {
+        "json_key": "NEGATIVE_ANIMA"
+      }
+    },
+    {
+      "id": 10,
+      "type": "SoyaEmptyLatentImageV2_83154e25_mdsoya",
+      "pos": [
+        1460,
+        660
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 36,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 9
+        },
+        {
+          "localized_name": "batch_size",
+          "name": "batch_size",
+          "type": "INT",
+          "widget": {
+            "name": "batch_size"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "잠재 데이터",
+          "name": "LATENT",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": [
+            27
+          ]
+        }
+      ],
+      "title": "Empty Latent Image",
+      "properties": {
+        "Node name for S&R": "SoyaEmptyLatentImageV2_83154e25_mdsoya"
+      },
+      "widgets_values": [
+        1
+      ],
+      "widgets_values_named": {
+        "batch_size": 1
+      }
+    },
+    {
+      "id": 11,
+      "type": "SoyaFirstSamplerV2_mdsoya",
+      "pos": [
+        1860,
+        120
+      ],
+      "size": [
+        340,
+        486
+      ],
+      "flags": {},
+      "order": 60,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 42
+        },
+        {
+          "localized_name": "positive",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 24
+        },
+        {
+          "localized_name": "negative",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 25
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 26
+        },
+        {
+          "localized_name": "latent_image",
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 27
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 10
+        },
+        {
+          "localized_name": "spectrum_options",
+          "name": "spectrum_options",
+          "shape": 7,
+          "type": "SOYA_SPECTRUM_MOD_GUIDANCE_OPTIONS",
+          "link": null
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": 28
+        },
+        {
+          "localized_name": "denoise",
+          "name": "denoise",
+          "type": "FLOAT",
+          "widget": {
+            "name": "denoise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "split_mode",
+          "name": "split_mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "split_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "spd_scale",
+          "name": "spd_scale",
+          "type": "FLOAT",
+          "widget": {
+            "name": "spd_scale"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "spd_sigma",
+          "name": "spd_sigma",
+          "type": "FLOAT",
+          "widget": {
+            "name": "spd_sigma"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "adaptive_smc_alpha",
+          "name": "adaptive_smc_alpha",
+          "type": "FLOAT",
+          "widget": {
+            "name": "adaptive_smc_alpha"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampler_mode",
+          "name": "sampler_mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "snapref_enabled",
+          "name": "snapref_enabled",
+          "shape": 7,
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "snapref_enabled"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "snapref_model",
+          "name": "snapref_model",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "snapref_model"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "snapref_mode",
+          "name": "snapref_mode",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "snapref_mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "snapref_megapixels",
+          "name": "snapref_megapixels",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "snapref_megapixels"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "snapref_strength",
+          "name": "snapref_strength",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "snapref_strength"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampling_key",
+          "name": "sampling_key",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "sampling_key"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "snapref_fidelity",
+          "name": "snapref_fidelity",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {
+            "name": "snapref_fidelity"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "output",
+          "name": "output",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": [
+            29
+          ]
+        },
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "slot_index": 1,
+          "links": []
+        },
+        {
+          "localized_name": "face_positions",
+          "name": "face_positions",
+          "type": "STRING",
+          "slot_index": 2,
+          "links": []
+        }
+      ],
+      "title": "1st Sampler (T2I / BG_I2I)",
+      "properties": {
+        "Node name for S&R": "SoyaFirstSamplerV2_mdsoya"
+      },
+      "widgets_values": [
+        1,
+        "single",
+        0.5,
+        0.7,
+        0.1,
+        "KSampler",
+        false,
+        "snapref_v2a_pre2.safetensors",
+        "char",
+        1,
+        0,
+        "ANIMA_FIRST_SAMPLER",
+        1
+      ],
+      "widgets_values_named": {
+        "denoise": 1,
+        "split_mode": "single",
+        "spd_scale": 0.5,
+        "spd_sigma": 0.7,
+        "adaptive_smc_alpha": 0.1,
+        "sampler_mode": "KSampler",
+        "snapref_enabled": false,
+        "snapref_model": "snapref_v2a_pre2.safetensors",
+        "snapref_mode": "char",
+        "snapref_megapixels": 1,
+        "snapref_strength": 0,
+        "sampling_key": "ANIMA_FIRST_SAMPLER",
+        "snapref_fidelity": 1
+      }
+    },
+    {
+      "id": 12,
+      "type": "SoyaVAEDecodeV2_78f9754f_mdsoya",
+      "pos": [
+        2280,
+        120
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 66,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "samples",
+          "name": "samples",
+          "type": "LATENT",
+          "link": 29
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 30
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "이미지",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            31
+          ]
+        }
+      ],
+      "title": "VAE Decode",
+      "properties": {
+        "Node name for S&R": "SoyaVAEDecodeV2_78f9754f_mdsoya"
+      }
+    },
+    {
+      "id": 13,
+      "type": "SoyaScaleByV2_666934f3_mdsoya",
+      "pos": [
+        2560,
+        120
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 70,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 31
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 12
+        },
+        {
+          "localized_name": "upscale_method",
+          "name": "upscale_method",
+          "type": "STRING",
+          "widget": {
+            "name": "upscale_method"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            33
+          ]
+        }
+      ],
+      "title": "Scale By (Soya)",
+      "properties": {
+        "Node name for S&R": "SoyaScaleByV2_666934f3_mdsoya"
+      },
+      "widgets_values": [
+        "lanczos"
+      ],
+      "widgets_values_named": {
+        "upscale_method": "lanczos"
+      }
+    },
+    {
+      "id": 14,
+      "type": "SoyaDCWModelPatchV2_670f1cec_mdsoya",
+      "pos": [
+        2280,
+        340
+      ],
+      "size": [
+        340,
+        270
+      ],
+      "flags": {},
+      "order": 49,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 32
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 13
+        },
+        {
+          "localized_name": "lambda_l",
+          "name": "lambda_l",
+          "type": "FLOAT",
+          "widget": {
+            "name": "lambda_l"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "lambda_h",
+          "name": "lambda_h",
+          "type": "FLOAT",
+          "widget": {
+            "name": "lambda_h"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "dcw_enabled",
+          "name": "dcw_enabled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "dcw_enabled"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "alpha_l",
+          "name": "alpha_l",
+          "type": "FLOAT",
+          "widget": {
+            "name": "alpha_l"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "alpha_h",
+          "name": "alpha_h",
+          "type": "FLOAT",
+          "widget": {
+            "name": "alpha_h"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cwm_enabled",
+          "name": "cwm_enabled",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "cwm_enabled"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "smc_preset",
+          "name": "smc_preset",
+          "type": "COMBO",
+          "widget": {
+            "name": "smc_preset"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "smc_lambda",
+          "name": "smc_lambda",
+          "type": "FLOAT",
+          "widget": {
+            "name": "smc_lambda"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "smc_k",
+          "name": "smc_k",
+          "type": "FLOAT",
+          "widget": {
+            "name": "smc_k"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": [
+            34
+          ]
+        }
+      ],
+      "title": "DCW + CWM + SMC (HiresFix)",
+      "properties": {
+        "Node name for S&R": "SoyaDCWModelPatchV2_670f1cec_mdsoya"
+      },
+      "widgets_values": [
+        0.015,
+        0.008,
+        true,
+        0.01,
+        0.05,
+        true,
+        "Off",
+        6,
+        0.1
+      ],
+      "widgets_values_named": {
+        "lambda_l": 0.015,
+        "lambda_h": 0.008,
+        "dcw_enabled": true,
+        "alpha_l": 0.01,
+        "alpha_h": 0.05,
+        "cwm_enabled": true,
+        "smc_preset": "Off",
+        "smc_lambda": 6,
+        "smc_k": 0.1
+      }
+    },
+    {
+      "id": 15,
+      "type": "SoyaHiresfixToggleV2_1b3a7a6c_mdsoya",
+      "pos": [
+        2860,
+        120
+      ],
+      "size": [
+        340,
+        226
+      ],
+      "flags": {},
+      "order": 72,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 33
+        },
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 34
+        },
+        {
+          "localized_name": "positive",
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 35
+        },
+        {
+          "localized_name": "negative",
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 36
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 37
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 14
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 38
+        },
+        {
+          "localized_name": "tiled_vae",
+          "name": "tiled_vae",
+          "type": "STRING",
+          "widget": {
+            "name": "tiled_vae"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "tile_size",
+          "name": "tile_size",
+          "type": "INT",
+          "widget": {
+            "name": "tile_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampling_key",
+          "name": "sampling_key",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {
+            "name": "sampling_key"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            39
+          ]
+        }
+      ],
+      "title": "Hiresfix Toggle (Soya)",
+      "properties": {
+        "Node name for S&R": "SoyaHiresfixToggleV2_1b3a7a6c_mdsoya"
+      },
+      "widgets_values": [
+        "false",
+        512,
+        "ANIMA_HIRESFIX"
+      ],
+      "widgets_values_named": {
+        "tiled_vae": "false",
+        "tile_size": 512,
+        "sampling_key": "ANIMA_HIRESFIX"
+      }
+    },
+    {
+      "id": 16,
+      "type": "SoyaResizeToggleV2_1cc5161d_mdsoya",
+      "pos": [
+        3240,
+        120
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 83,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 39
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 15
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            40
+          ]
+        }
+      ],
+      "title": "Resize Toggle (Soya)",
+      "properties": {
+        "Node name for S&R": "SoyaResizeToggleV2_1cc5161d_mdsoya"
+      }
+    },
+    {
+      "id": 17,
+      "type": "SoyaPreviewImageV2_6fa7f4df_mdsoya",
+      "pos": [
+        3560,
+        120
+      ],
+      "size": [
+        340,
+        220
+      ],
+      "flags": {},
+      "order": 85,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 40
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "type": "STRING",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "title": "Preview Image",
+      "properties": {
+        "Node name for S&R": "SoyaPreviewImageV2_6fa7f4df_mdsoya"
+      }
+    },
+    {
+      "id": 18,
+      "type": "SoyaAnimaLLLiteApply_mdsoya",
+      "pos": [
+        1660,
+        -240
+      ],
+      "size": [
+        360,
+        250
+      ],
+      "flags": {},
+      "order": 49,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 23
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "mask",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "localized_name": "prompt_json",
+          "name": "prompt_json",
+          "shape": 7,
+          "type": "STRING",
+          "link": 41
+        },
+        {
+          "localized_name": "lllite_name",
+          "name": "lllite_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "lllite_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "strength",
+          "name": "strength",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "start_percent",
+          "name": "start_percent",
+          "type": "FLOAT",
+          "widget": {
+            "name": "start_percent"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "end_percent",
+          "name": "end_percent",
+          "type": "FLOAT",
+          "widget": {
+            "name": "end_percent"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preserve_wrapper",
+          "name": "preserve_wrapper",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "preserve_wrapper"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "모델",
+          "name": "MODEL",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": [
+            42
+          ]
+        }
+      ],
+      "title": "ANIMA LLLite BG_I2I (any-test v2)",
+      "properties": {
+        "Node name for S&R": "SoyaAnimaLLLiteApply_mdsoya"
+      },
+      "widgets_values": [
+        "anima-lllite-any-test-like-v2.safetensors",
+        1.0,
+        0.0,
+        1.0,
+        true
+      ],
+      "widgets_values_named": {
+        "lllite_name": "anima-lllite-any-test-like-v2.safetensors",
+        "strength": 1.0,
+        "start_percent": 0.0,
+        "end_percent": 1.0,
+        "preserve_wrapper": true
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      1,
+      0,
+      3,
+      0,
+      "STRING"
+    ],
+    [
+      3,
+      1,
+      0,
+      4,
+      0,
+      "STRING"
+    ],
+    [
+      4,
+      1,
+      0,
+      5,
+      1,
+      "STRING"
+    ],
+    [
+      5,
+      1,
+      0,
+      6,
+      2,
+      "STRING"
+    ],
+    [
+      6,
+      1,
+      0,
+      7,
+      1,
+      "STRING"
+    ],
+    [
+      7,
+      1,
+      0,
+      8,
+      1,
+      "STRING"
+    ],
+    [
+      8,
+      1,
+      0,
+      9,
+      1,
+      "STRING"
+    ],
+    [
+      9,
+      1,
+      0,
+      10,
+      0,
+      "STRING"
+    ],
+    [
+      10,
+      1,
+      0,
+      11,
+      5,
+      "STRING"
+    ],
+    [
+      11,
+      1,
+      0,
+      12,
+      2,
+      "STRING"
+    ],
+    [
+      12,
+      1,
+      0,
+      13,
+      1,
+      "STRING"
+    ],
+    [
+      13,
+      1,
+      0,
+      14,
+      1,
+      "STRING"
+    ],
+    [
+      14,
+      1,
+      0,
+      15,
+      5,
+      "STRING"
+    ],
+    [
+      15,
+      1,
+      0,
+      16,
+      1,
+      "STRING"
+    ],
+    [
+      16,
+      1,
+      0,
+      17,
+      1,
+      "STRING"
+    ],
+    [
+      17,
+      2,
+      0,
+      5,
+      0,
+      "MODEL"
+    ],
+    [
+      18,
+      5,
+      0,
+      6,
+      0,
+      "MODEL"
+    ],
+    [
+      19,
+      3,
+      0,
+      6,
+      1,
+      "CLIP"
+    ],
+    [
+      20,
+      6,
+      0,
+      7,
+      0,
+      "MODEL"
+    ],
+    [
+      21,
+      6,
+      1,
+      8,
+      0,
+      "CLIP"
+    ],
+    [
+      22,
+      6,
+      1,
+      9,
+      0,
+      "CLIP"
+    ],
+    [
+      23,
+      7,
+      0,
+      18,
+      0,
+      "MODEL"
+    ],
+    [
+      24,
+      8,
+      0,
+      11,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      25,
+      9,
+      0,
+      11,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      26,
+      6,
+      1,
+      11,
+      3,
+      "CLIP"
+    ],
+    [
+      27,
+      10,
+      0,
+      11,
+      4,
+      "LATENT"
+    ],
+    [
+      28,
+      4,
+      0,
+      11,
+      7,
+      "VAE"
+    ],
+    [
+      29,
+      11,
+      0,
+      12,
+      0,
+      "LATENT"
+    ],
+    [
+      30,
+      4,
+      0,
+      12,
+      1,
+      "VAE"
+    ],
+    [
+      31,
+      12,
+      0,
+      13,
+      0,
+      "IMAGE"
+    ],
+    [
+      32,
+      7,
+      0,
+      14,
+      0,
+      "MODEL"
+    ],
+    [
+      33,
+      13,
+      0,
+      15,
+      0,
+      "IMAGE"
+    ],
+    [
+      34,
+      14,
+      0,
+      15,
+      1,
+      "MODEL"
+    ],
+    [
+      35,
+      8,
+      0,
+      15,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      36,
+      9,
+      0,
+      15,
+      3,
+      "CONDITIONING"
+    ],
+    [
+      37,
+      4,
+      0,
+      15,
+      4,
+      "VAE"
+    ],
+    [
+      38,
+      6,
+      1,
+      15,
+      6,
+      "CLIP"
+    ],
+    [
+      39,
+      15,
+      0,
+      16,
+      0,
+      "IMAGE"
+    ],
+    [
+      40,
+      16,
+      0,
+      17,
+      0,
+      "IMAGE"
+    ],
+    [
+      41,
+      1,
+      0,
+      18,
+      3,
+      "STRING"
+    ],
+    [
+      42,
+      18,
+      0,
+      11,
+      0,
+      "MODEL"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "frontendVersion": "1.39.19"
+  },
+  "version": 0.4
+}

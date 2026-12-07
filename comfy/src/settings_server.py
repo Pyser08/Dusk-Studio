@@ -737,18 +737,16 @@ def create_app(dist_dir: Path = DIST_DIR, project_root: Path = SOURCE_DIR, *, in
                         if not settings_value or request.headers.get("If-Match") != revision:
                             return web.json_response({"error": "설정을 저장하고 다시 불러온 뒤 설치하세요."}, status=409, headers=headers)
                         keys = settings_value["apiKeys"]
-                        if not keys.get("workflow-key", "").strip():
-                            return web.json_response({"error": "암호키를 입력하세요."}, status=400, headers=headers)
                         result = await asyncio.to_thread(
                             installer.start_basic_install,
-                            workflow_key=keys["workflow-key"],
+                            workflow_key=keys.get("workflow-key", ""),
                             civitai_key=keys.get("other-civitai", ""),
                             install_mode=value["install_mode"],
                             replace_existing=value.get("replace_existing", False),
                         )
             return web.json_response(result, headers=headers)
         except WorkflowPackError:
-            return web.json_response({"error": "워크플로우 팩을 복호화할 수 없습니다. 암호키와 팩 파일을 확인하세요."}, status=400, headers=headers)
+            return web.json_response({"error": "워크플로우 팩을 풀 수 없습니다. 팩 파일을 확인하세요."}, status=400, headers=headers)
         except (InstallerServiceError, WorkflowLibraryError, ValueError) as exc:
             return web.json_response({"error": str(exc)}, status=409, headers=headers)
         except OSError:

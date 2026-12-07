@@ -964,23 +964,6 @@
       },
       {
         "bindings": [
-          "comfy_workflow_source_path",
-          "illustration_workflow_source_paths.v3_anima"
-        ],
-        "id": "comfy_workflow_source_path",
-        "model_ids": [
-          "anima-text-encoder",
-          "anima-vae",
-          "clip-vit-l14",
-          "eye-segmentation-v2",
-          "eyebrow-segmentation",
-          "face-yolov8m",
-          "hand-yolov8s",
-          "snapref-v2s-pre1"
-        ]
-      },
-      {
-        "bindings": [
           "debug_workflow_source_path"
         ],
         "id": "debug_workflow_source_path",
@@ -994,22 +977,6 @@
         "model_ids": [
           "anime-sharp-v4-upscaler",
           "face-yolov8m"
-        ]
-      },
-      {
-        "bindings": [
-          "illustration_workflow_source_paths.v3"
-        ],
-        "id": "illustration_workflow_source_paths.v3",
-        "model_ids": [
-          "anima-text-encoder",
-          "anima-vae",
-          "clip-vit-l14",
-          "eye-segmentation-v2",
-          "eyebrow-segmentation",
-          "face-yolov8m",
-          "hand-yolov8s",
-          "snapref-v2s-pre1"
         ]
       },
       {
@@ -1093,58 +1060,6 @@
           "face-yolov8m",
           "hand-yolov8s",
           "snapref-v2s-pre1"
-        ]
-      },
-      {
-        "id": "workflow_pack_extra_paths.illustration_dual_vae",
-        "name": "배포_공방_삽화_DUAL_VAE_V1.json",
-        "archive_name": "workflows/배포_공방_삽화_DUAL_VAE_V1.json",
-        "bindings": [
-          "workflow_pack_extra_paths.illustration_dual_vae"
-        ],
-        "model_ids": [
-          "anima-rgba-vae",
-          "anima-text-encoder",
-          "anima-vae",
-          "eye-segmentation-v2",
-          "eyebrow-segmentation",
-          "face-yolov8m",
-          "hand-yolov8s",
-          "snapref-v2s-pre1"
-        ]
-      },
-      {
-        "id": "workflow_pack_extra_paths.illustration_moss_8step",
-        "name": "배포_공방_삽화_MOSS_8STEP_V1.json",
-        "archive_name": "workflows/배포_공방_삽화_MOSS_8STEP_V1.json",
-        "bindings": [
-          "workflow_pack_extra_paths.illustration_moss_8step"
-        ],
-        "model_ids": [
-          "flux2-vae-small",
-          "isnetis-anime-seg",
-          "moss-i2i-swap-text-v4",
-          "moss-image-sft-8step-dmd-int8",
-          "moss-image-sft-int8",
-          "qwen35-9b-w4a8",
-          "snapref-moss-v1-pre1"
-        ]
-      },
-      {
-        "id": "workflow_pack_extra_paths.illustration_moss_4step",
-        "name": "배포_공방_삽화_MOSS_4STEP_V1.json",
-        "archive_name": "workflows/배포_공방_삽화_MOSS_4STEP_V1.json",
-        "bindings": [
-          "workflow_pack_extra_paths.illustration_moss_4step"
-        ],
-        "model_ids": [
-          "flux2-vae-small",
-          "isnetis-anime-seg",
-          "moss-4step-akhaliq-v2",
-          "moss-i2i-swap-text-v4",
-          "moss-image-sft-int8",
-          "qwen35-9b-w4a8",
-          "snapref-moss-v1-pre1"
         ]
       },
       {
@@ -1325,9 +1240,6 @@
       "workflow_pack_extra_paths.lora_training_moss_v2",
       "workflow_pack_extra_paths.style_lora_training_moss_v2",
       "workflow_pack_extra_paths.anima_rgba_asset",
-      "workflow_pack_extra_paths.illustration_dual_vae",
-      "workflow_pack_extra_paths.illustration_moss_8step",
-      "workflow_pack_extra_paths.illustration_moss_4step",
       "moss_asset_workflow_source_path",
       "workflow_pack_extra_paths.asset_moss_8step",
       "workflow_pack_extra_paths.asset_moss_4step",
@@ -1348,12 +1260,9 @@
       "anima_asset_workflow_source_path",
       "anima_inpainting_workflow_source_path",
       "anima_only_asset_workflow_source_path",
-      "comfy_workflow_source_path",
       "debug_workflow_source_path",
       "face_extract_workflow_source_path",
       "gemma4_workflow_source_path",
-      "illustration_workflow_source_paths.v3",
-      "illustration_workflow_source_paths.v3_anima",
       "lora_training_workflow_source_paths.anima",
       "lora_training_workflow_source_paths.sdxl",
       "style_lora_training_workflow_source_paths.anima",

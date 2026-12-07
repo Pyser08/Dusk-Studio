@@ -310,7 +310,6 @@ export function LlmPage({ draft, setDraft, apiKeys, setApiKeys, isSaved, revisio
             <div>
               {toggle("stream", "스트리밍", "응답을 실시간으로 받아 LLM로그창에 표시합니다.")}
               {toggle("vision_compress", "비전 이미지 압축", "이미지를 WebP로 압축해 전송합니다.")}
-              {gemini && toggle("gemini_base64", "Gemini/Vertex Base64 송수신", "텍스트를 Base64로 전송하고 응답을 복호화합니다.")}
               {gemini && <div className="setting-row llm-token-saving" role="group" aria-label="토큰 절약">
                 <div><strong>토큰 절약</strong><p>대화 내용을 선택한 형식으로 변환해 전송합니다.</p></div>
                 <div className="llm-token-saving-controls">

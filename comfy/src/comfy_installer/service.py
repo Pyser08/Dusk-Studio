@@ -934,7 +934,7 @@ class ComfyInstallerService:
                 raise InstallerServiceError(
                     "설치 또는 업데이트 중에는 워크플로우 팩을 풀 수 없습니다."
                 )
-        if not workflow_key:
+        if not workflow_key and not Path(workflow_pack).is_dir():
             raise InstallerServiceError("워크플로우 팩 키가 비어 있습니다.")
         self.manifest = load_install_manifest(self.manifest.source_path)
         result = unpack_to_library(
@@ -1733,7 +1733,7 @@ class ComfyInstallerService:
                 raise InstallerServiceError("기존 comfy 폴더 삭제를 확인한 뒤 설치하세요.")
             self._require_comfy_not_in_use()
             result = self.unpack_workflow_pack(
-                workflow_pack=Path(__file__).parent / "resources" / "workflows.soyawfp",
+                workflow_pack=Path(__file__).parent / "resources" / "workflows",
                 workflow_key=workflow_key,
             )
             release = str(result["unpacked"]["release_version"])

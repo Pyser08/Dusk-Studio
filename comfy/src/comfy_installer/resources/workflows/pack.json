@@ -1,0 +1,406 @@
+{
+  "format": "dusk-plain-workflow-pack",
+  "version": 1,
+  "release_version": "v6",
+  "source": "soya Comfy공방 workflows.soyawfp (release v6) — 원작자 허락으로 필요한 것만 평문으로 (2026-12-07)",
+  "workflow_bindings": {
+    "anima_asset_workflow_source_path": "workflows/배포_공방_에셋_ANIMA+ILXL_V4.json",
+    "anima_inpainting_workflow_source_path": "workflows/배포_공방_인페인트_ANIMA_V2_0.json",
+    "anima_only_asset_workflow_source_path": "workflows/배포_공방_에셋_ANIMA_V4.json",
+    "bg_anima_only_asset_workflow_source_path": "workflows/배포_공방_배경_ANIMA_V1.json",
+    "bg_moss_asset_workflow_source_path": "workflows/배포_공방_배경_MOSS_8STEP_V1.json",
+    "debug_workflow_source_path": "workflows/배포_공방_디버깅_V1_0.json",
+    "face_extract_workflow_source_path": "workflows/배포_공방_얼굴추출_V1_0.json",
+    "gemma4_workflow_source_path": "workflows/배포_공방_Gemma4_이미지분석_V1_0.json",
+    "lora_training_workflow_source_paths.anima": "workflows/배포_공방_LoRA학습_캐릭터_ANIMA_V2_0.json",
+    "lora_training_workflow_source_paths.moss": "workflows/배포_공방_LoRA학습_캐릭터_MOSS_V2_0.json",
+    "lora_training_workflow_source_paths.sdxl": "workflows/배포_공방_LoRA학습_캐릭터_ILXL_V1_1.json",
+    "moss_asset_workflow_source_path": "workflows/배포_공방_에셋_MOSS_8STEP_V1.json",
+    "style_lora_training_workflow_source_paths.anima": "workflows/배포_공방_LoRA학습_스타일_ANIMA_V2_0.json",
+    "style_lora_training_workflow_source_paths.moss": "workflows/배포_공방_LoRA학습_스타일_MOSS_V2_0.json",
+    "style_lora_training_workflow_source_paths.sdxl": "workflows/배포_공방_LoRA학습_스타일_ILXL_V1_1.json",
+    "tag_analysis_workflow_source_path": "workflows/배포_공방_범용태그분석_ANIMA_V1_0.json",
+    "utility_workflow_source_path": "workflows/배포_공방_삽화유틸리티_V2_0.json",
+    "workflow_pack_extra_paths.anima_rgba_asset": "workflows/배포_공방_ANIMA_V4_투명배경.json",
+    "workflow_pack_extra_paths.asset_moss_4step": "workflows/배포_공방_에셋_MOSS_4STEP_V1.json",
+    "workflow_pack_extra_paths.asset_moss_4step_rgba": "workflows/배포_공방_에셋_MOSS_4STEP_투명배경_V1.json",
+    "workflow_pack_extra_paths.asset_moss_50step": "workflows/배포_공방_에셋_MOSS_50STEP_V1.json",
+    "workflow_pack_extra_paths.asset_moss_8step": "workflows/배포_공방_에셋_MOSS_8STEP_V1.json",
+    "workflow_pack_extra_paths.bg_asset_moss_4step": "workflows/배포_공방_배경_MOSS_4STEP_V1.json",
+    "workflow_pack_extra_paths.bg_asset_moss_8step": "workflows/배포_공방_배경_MOSS_8STEP_V1.json",
+    "workflow_pack_extra_paths.lora_training_anima_v2": "workflows/배포_공방_LoRA학습_캐릭터_ANIMA_V2_0.json",
+    "workflow_pack_extra_paths.lora_training_anima_v2_1": "workflows/배포_공방_LoRA학습_캐릭터_ANIMA_V2_1.json",
+    "workflow_pack_extra_paths.lora_training_moss_v2": "workflows/배포_공방_LoRA학습_캐릭터_MOSS_V2_0.json",
+    "workflow_pack_extra_paths.style_lora_training_anima_v2": "workflows/배포_공방_LoRA학습_스타일_ANIMA_V2_0.json",
+    "workflow_pack_extra_paths.style_lora_training_moss_v2": "workflows/배포_공방_LoRA학습_스타일_MOSS_V2_0.json"
+  },
+  "workflow_hashes": {
+    "workflows/배포_공방_ANIMA_V4_투명배경.json": "e85ba2a1757727e24597a3538e5635a3893c9e2f51cbbf3f007a6a01e53964a5",
+    "workflows/배포_공방_Gemma4_이미지분석_V1_0.json": "107f3b4b5928003918f9e23008d976d683ec3887750bef2b170f910fdc000793",
+    "workflows/배포_공방_LoRA학습_스타일_ANIMA_V2_0.json": "46c19bd8cfa2abd687ff8701845e135a09bc3de61a75996d667604ad901f4eee",
+    "workflows/배포_공방_LoRA학습_스타일_ILXL_V1_1.json": "d960fb415ac1754f29b57ffe4ae5d7466ac6b09d4b09e25abdcc91405d5093e1",
+    "workflows/배포_공방_LoRA학습_스타일_MOSS_V2_0.json": "cf37e632d0b6454035f46c40a6c790c84c2482405c0e7971934d6623cfc082c4",
+    "workflows/배포_공방_LoRA학습_캐릭터_ANIMA_V2_0.json": "007251e80f8ea8a61e34b4c0b0b2bfd23e4c7b8a722573c2e2597913ab313eae",
+    "workflows/배포_공방_LoRA학습_캐릭터_ANIMA_V2_1.json": "9375391b95c437aa88bb03cb88bd1bb5d746564d5eaf5ab9fbb93193a2593b8c",
+    "workflows/배포_공방_LoRA학습_캐릭터_ILXL_V1_1.json": "d78652e883403e3b5453a7719250a9b5d89d1b7e083baa261be3e2d88431a65a",
+    "workflows/배포_공방_LoRA학습_캐릭터_MOSS_V2_0.json": "a38a64dd3c77bddbaf55788a17868546e90c4a3059b942a13105750c531a188f",
+    "workflows/배포_공방_디버깅_V1_0.json": "173471c6b53ce1c0d9037bb7b9eb526eed4feb9f48b1e1dd37fd6fd98902ac01",
+    "workflows/배포_공방_배경_ANIMA_V1.json": "78934b7182baf301cc2d51beaa45c01e6e18f4da1ad62a0e54bb6e12bc477b7a",
+    "workflows/배포_공방_배경_MOSS_4STEP_V1.json": "3946ab4742c4f22d17be82ed07dc756ab3b066bae14dd342ee2875fb1e7cbabf",
+    "workflows/배포_공방_배경_MOSS_8STEP_V1.json": "3fd1cf49ff8d2ae1f158e108d9ce3edbafc0faf7685ef9e5d821a3fd90f9fda7",
+    "workflows/배포_공방_범용태그분석_ANIMA_V1_0.json": "73dfb98b19f80a3753eb7746fa3d5966186d8623f1114f62a85d629cb71853fb",
+    "workflows/배포_공방_삽화유틸리티_V2_0.json": "0418613be520eec058310e25e89a2ab37f409acc5d15f1cab6798298a0870194",
+    "workflows/배포_공방_얼굴추출_V1_0.json": "2296489a231c42543352b655f427bc1e3634f06fa9a3f875e50ba80271807347",
+    "workflows/배포_공방_에셋_ANIMA+ILXL_V4.json": "34291cdea8834fd7b42b99e0df4cbd5903f5ac05f350e4af8fa98749977f70e2",
+    "workflows/배포_공방_에셋_ANIMA_V4.json": "d2984a1e38d82fed9e254aa7aa2c7092a19107bc4cf88f48ad619a3cf35830be",
+    "workflows/배포_공방_에셋_MOSS_4STEP_V1.json": "9e2d73b1bf3a849d2307447466723031a76ddda256470997f138cc3a8a489f7a",
+    "workflows/배포_공방_에셋_MOSS_4STEP_투명배경_V1.json": "3e3a0262e86a8b500b945091db51f8c754610f79c10fa9308af1aea502de1d93",
+    "workflows/배포_공방_에셋_MOSS_50STEP_V1.json": "3203b129eff6062d98504de3685e0226f421f88ee798c1ab321ca369177f50b1",
+    "workflows/배포_공방_에셋_MOSS_8STEP_V1.json": "18b211f42f9975ab895e29424c59cc50701365a3df1bff0127a93441c5d5e90a",
+    "workflows/배포_공방_인페인트_ANIMA_V2_0.json": "ddae1ed26784bd47bb2422a60e70eff4a0be64ba3a3b91aba856cac3e284c84c"
+  },
+  "workflow_items": [
+    {
+      "id": "anima_asset_workflow_source_path",
+      "name": "배포_공방_에셋_ANIMA+ILXL_V4.json",
+      "archive_name": "workflows/배포_공방_에셋_ANIMA+ILXL_V4.json",
+      "bindings": [
+        "anima_asset_workflow_source_path"
+      ],
+      "model_ids": [
+        "anima-text-encoder",
+        "anima-vae",
+        "eye-segmentation-v2",
+        "eyebrow-segmentation",
+        "face-yolov8m",
+        "hand-yolov8s",
+        "snapref-v2a-pre2"
+      ]
+    },
+    {
+      "id": "anima_inpainting_workflow_source_path",
+      "name": "배포_공방_인페인트_ANIMA_V2_0.json",
+      "archive_name": "workflows/배포_공방_인페인트_ANIMA_V2_0.json",
+      "bindings": [
+        "anima_inpainting_workflow_source_path"
+      ],
+      "model_ids": [
+        "anima-base-v1",
+        "anima-lllite-inpainting-v2",
+        "anima-text-encoder",
+        "anima-vae"
+      ]
+    },
+    {
+      "id": "anima_only_asset_workflow_source_path",
+      "name": "배포_공방_에셋_ANIMA_V4.json",
+      "archive_name": "workflows/배포_공방_에셋_ANIMA_V4.json",
+      "bindings": [
+        "anima_only_asset_workflow_source_path"
+      ],
+      "model_ids": [
+        "anima-text-encoder",
+        "anima-vae",
+        "eye-segmentation-v2",
+        "eyebrow-segmentation",
+        "face-yolov8m",
+        "hand-yolov8s",
+        "snapref-v2a-pre2"
+      ]
+    },
+    {
+      "id": "bg_anima_only_asset_workflow_source_path",
+      "name": "배포_공방_배경_ANIMA_V1.json",
+      "archive_name": "workflows/배포_공방_배경_ANIMA_V1.json",
+      "bindings": [
+        "bg_anima_only_asset_workflow_source_path"
+      ],
+      "model_ids": [
+        "anima-lllite-any-test-like-v2",
+        "anima-text-encoder",
+        "anima-vae",
+        "snapref-v2a-pre2"
+      ]
+    },
+    {
+      "id": "debug_workflow_source_path",
+      "name": "배포_공방_디버깅_V1_0.json",
+      "archive_name": "workflows/배포_공방_디버깅_V1_0.json",
+      "bindings": [
+        "debug_workflow_source_path"
+      ],
+      "model_ids": []
+    },
+    {
+      "id": "face_extract_workflow_source_path",
+      "name": "배포_공방_얼굴추출_V1_0.json",
+      "archive_name": "workflows/배포_공방_얼굴추출_V1_0.json",
+      "bindings": [
+        "face_extract_workflow_source_path"
+      ],
+      "model_ids": [
+        "anime-sharp-v4-upscaler",
+        "face-yolov8m"
+      ]
+    },
+    {
+      "id": "gemma4_workflow_source_path",
+      "name": "배포_공방_Gemma4_이미지분석_V1_0.json",
+      "archive_name": "workflows/배포_공방_Gemma4_이미지분석_V1_0.json",
+      "bindings": [
+        "gemma4_workflow_source_path"
+      ],
+      "model_ids": [
+        "gemma4-12b-mmproj-bf16",
+        "gemma4-12b-mtp",
+        "gemma4-12b-uncensored-q4-k-m"
+      ]
+    },
+    {
+      "id": "lora_training_workflow_source_paths.sdxl",
+      "name": "배포_공방_LoRA학습_캐릭터_ILXL_V1_1.json",
+      "archive_name": "workflows/배포_공방_LoRA학습_캐릭터_ILXL_V1_1.json",
+      "bindings": [
+        "lora_training_workflow_source_paths.sdxl"
+      ],
+      "model_ids": [
+        "anime-sharp-v4-upscaler",
+        "illustrious-xl-v1",
+        "illustrious-xl-v1-vae",
+        "rin-flanime-v3"
+      ]
+    },
+    {
+      "id": "style_lora_training_workflow_source_paths.sdxl",
+      "name": "배포_공방_LoRA학습_스타일_ILXL_V1_1.json",
+      "archive_name": "workflows/배포_공방_LoRA학습_스타일_ILXL_V1_1.json",
+      "bindings": [
+        "style_lora_training_workflow_source_paths.sdxl"
+      ],
+      "model_ids": [
+        "illustrious-xl-v1",
+        "illustrious-xl-v1-vae",
+        "rin-flanime-v3"
+      ]
+    },
+    {
+      "id": "tag_analysis_workflow_source_path",
+      "name": "배포_공방_범용태그분석_ANIMA_V1_0.json",
+      "archive_name": "workflows/배포_공방_범용태그분석_ANIMA_V1_0.json",
+      "bindings": [
+        "tag_analysis_workflow_source_path"
+      ],
+      "model_ids": [
+        "anima-tagger-backbone-config-json",
+        "anima-tagger-backbone-model-safetensors",
+        "anima-tagger-backbone-preprocessor-config-json",
+        "anima-tagger-backbone-tagger-pipeline-py",
+        "anima-tagger-checkpoint-config-json",
+        "anima-tagger-checkpoint-groups-yaml",
+        "anima-tagger-checkpoint-rules-yaml",
+        "anima-tagger-checkpoint-sidecar-json",
+        "anima-tagger-checkpoint-sidecar-safetensors",
+        "anima-tagger-checkpoint-thresholds-safetensors",
+        "anima-tagger-checkpoint-vocab-json"
+      ]
+    },
+    {
+      "id": "utility_workflow_source_path",
+      "name": "배포_공방_삽화유틸리티_V2_0.json",
+      "archive_name": "workflows/배포_공방_삽화유틸리티_V2_0.json",
+      "bindings": [
+        "utility_workflow_source_path"
+      ],
+      "model_ids": [
+        "anime-sharp-v4-upscaler",
+        "face-yolov8m"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.anima_rgba_asset",
+      "name": "배포_공방_ANIMA_V4_투명배경.json",
+      "archive_name": "workflows/배포_공방_ANIMA_V4_투명배경.json",
+      "bindings": [
+        "workflow_pack_extra_paths.anima_rgba_asset"
+      ],
+      "model_ids": [
+        "anima-rgba-vae",
+        "anima-text-encoder",
+        "anima-vae",
+        "eye-segmentation-v2",
+        "eyebrow-segmentation",
+        "face-yolov8m",
+        "hand-yolov8s",
+        "snapref-v2a-pre2"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.asset_moss_4step",
+      "name": "배포_공방_에셋_MOSS_4STEP_V1.json",
+      "archive_name": "workflows/배포_공방_에셋_MOSS_4STEP_V1.json",
+      "bindings": [
+        "workflow_pack_extra_paths.asset_moss_4step"
+      ],
+      "model_ids": [
+        "flux2-vae-small",
+        "isnetis-anime-seg",
+        "moss-4step-akhaliq-v2",
+        "moss-image-sft-int8",
+        "qwen35-9b-w4a8",
+        "snapref-moss-v1-pre1"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.asset_moss_4step_rgba",
+      "name": "배포_공방_에셋_MOSS_4STEP_투명배경_V1.json",
+      "archive_name": "workflows/배포_공방_에셋_MOSS_4STEP_투명배경_V1.json",
+      "bindings": [
+        "workflow_pack_extra_paths.asset_moss_4step_rgba"
+      ],
+      "model_ids": [
+        "isnetis-anime-seg",
+        "moss-4step-akhaliq-v2",
+        "moss-image-sft-int8",
+        "moss-rgba-dit-lora",
+        "moss-rgba-vae",
+        "qwen35-9b-w4a8",
+        "snapref-moss-v1-pre1"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.asset_moss_50step",
+      "name": "배포_공방_에셋_MOSS_50STEP_V1.json",
+      "archive_name": "workflows/배포_공방_에셋_MOSS_50STEP_V1.json",
+      "bindings": [
+        "workflow_pack_extra_paths.asset_moss_50step"
+      ],
+      "model_ids": [
+        "flux2-vae-small",
+        "isnetis-anime-seg",
+        "moss-image-sft-int8",
+        "qwen35-9b-w4a8",
+        "snapref-moss-v1-pre1"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.asset_moss_8step",
+      "name": "배포_공방_에셋_MOSS_8STEP_V1.json",
+      "archive_name": "workflows/배포_공방_에셋_MOSS_8STEP_V1.json",
+      "bindings": [
+        "moss_asset_workflow_source_path",
+        "workflow_pack_extra_paths.asset_moss_8step"
+      ],
+      "model_ids": [
+        "flux2-vae-small",
+        "isnetis-anime-seg",
+        "moss-image-sft-8step-dmd-int8",
+        "qwen35-9b-w4a8",
+        "snapref-moss-v1-pre1"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.bg_asset_moss_4step",
+      "name": "배포_공방_배경_MOSS_4STEP_V1.json",
+      "archive_name": "workflows/배포_공방_배경_MOSS_4STEP_V1.json",
+      "bindings": [
+        "workflow_pack_extra_paths.bg_asset_moss_4step"
+      ],
+      "model_ids": [
+        "flux2-vae-small",
+        "moss-4step-akhaliq-v2",
+        "moss-image-sft-int8",
+        "qwen35-9b-w4a8"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.bg_asset_moss_8step",
+      "name": "배포_공방_배경_MOSS_8STEP_V1.json",
+      "archive_name": "workflows/배포_공방_배경_MOSS_8STEP_V1.json",
+      "bindings": [
+        "bg_moss_asset_workflow_source_path",
+        "workflow_pack_extra_paths.bg_asset_moss_8step"
+      ],
+      "model_ids": [
+        "flux2-vae-small",
+        "moss-image-sft-8step-dmd-int8",
+        "qwen35-9b-w4a8"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.lora_training_anima_v2",
+      "name": "배포_공방_LoRA학습_캐릭터_ANIMA_V2_0.json",
+      "archive_name": "workflows/배포_공방_LoRA학습_캐릭터_ANIMA_V2_0.json",
+      "bindings": [
+        "lora_training_workflow_source_paths.anima",
+        "workflow_pack_extra_paths.lora_training_anima_v2"
+      ],
+      "model_ids": [
+        "anima-base-v1",
+        "anima-text-encoder",
+        "anima-vae",
+        "anime-sharp-v4-upscaler"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.lora_training_anima_v2_1",
+      "name": "배포_공방_LoRA학습_캐릭터_ANIMA_V2_1.json",
+      "archive_name": "workflows/배포_공방_LoRA학습_캐릭터_ANIMA_V2_1.json",
+      "bindings": [
+        "workflow_pack_extra_paths.lora_training_anima_v2_1"
+      ],
+      "model_ids": [
+        "anima-base-v1",
+        "anima-text-encoder",
+        "anima-vae",
+        "anime-sharp-v4-upscaler"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.lora_training_moss_v2",
+      "name": "배포_공방_LoRA학습_캐릭터_MOSS_V2_0.json",
+      "archive_name": "workflows/배포_공방_LoRA학습_캐릭터_MOSS_V2_0.json",
+      "bindings": [
+        "lora_training_workflow_source_paths.moss",
+        "workflow_pack_extra_paths.lora_training_moss_v2"
+      ],
+      "model_ids": [
+        "anime-sharp-v4-upscaler",
+        "flux2-vae-small",
+        "moss-4step-akhaliq-v2",
+        "moss-image-base-int8",
+        "moss-image-sft-int8",
+        "qwen35-9b-int8"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.style_lora_training_anima_v2",
+      "name": "배포_공방_LoRA학습_스타일_ANIMA_V2_0.json",
+      "archive_name": "workflows/배포_공방_LoRA학습_스타일_ANIMA_V2_0.json",
+      "bindings": [
+        "style_lora_training_workflow_source_paths.anima",
+        "workflow_pack_extra_paths.style_lora_training_anima_v2"
+      ],
+      "model_ids": [
+        "anima-base-v1",
+        "anima-text-encoder",
+        "anima-vae"
+      ]
+    },
+    {
+      "id": "workflow_pack_extra_paths.style_lora_training_moss_v2",
+      "name": "배포_공방_LoRA학습_스타일_MOSS_V2_0.json",
+      "archive_name": "workflows/배포_공방_LoRA학습_스타일_MOSS_V2_0.json",
+      "bindings": [
+        "style_lora_training_workflow_source_paths.moss",
+        "workflow_pack_extra_paths.style_lora_training_moss_v2"
+      ],
+      "model_ids": [
+        "flux2-vae-small",
+        "moss-4step-akhaliq-v2",
+        "moss-image-base-int8",
+        "moss-image-sft-int8",
+        "qwen35-9b-int8"
+      ]
+    }
+  ]
+}

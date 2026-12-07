@@ -46,9 +46,10 @@ PRESET_LOCATIONS = {
     "lora_training": PresetLocation("src/presets/lora_training_presets.json", "config/lora_training_presets.json"),
 }
 
-# Workflow ownership is determined by the encrypted pack, not preset scopes.
+# Workflow ownership is determined by the bundled pack, not preset scopes.
+# Dusk Studio: 암호화 팩 대신 필요한 워크플로만 평문으로 넣은 폴더.
 WORKFLOW_LOCATIONS = {
-    "pack": "src/comfy_installer/resources/workflows.soyawfp",
+    "pack": "src/comfy_installer/resources/workflows",
     "distribution": "data/comfy_workflow_library/SOYA_DISTRIBUTION",
     "installed": "data/comfy/user/default/workflows",
     "groups": "config/workflow-groups.json",

@@ -35,8 +35,8 @@ async function requestInstall(action?: "standard" | "nvidia_compatibility" | "ca
   return value;
 }
 
-export function InstallControls({ isSaved, saveState, revision, hasCivitaiKey, hasWorkflowKey }: {
-  isSaved: boolean; saveState: SaveState; revision: string; hasCivitaiKey: boolean; hasWorkflowKey: boolean;
+export function InstallControls({ isSaved, saveState, revision, hasCivitaiKey }: {
+  isSaved: boolean; saveState: SaveState; revision: string; hasCivitaiKey: boolean; hasWorkflowKey?: boolean;
 }) {
   const [status, setStatus] = useState<InstallStatus | null>(null);
   const [pending, setPending] = useState(false);
@@ -96,7 +96,7 @@ export function InstallControls({ isSaved, saveState, revision, hasCivitaiKey, h
   const installBlockers = [
     ...(status?.install_blockers ?? []),
     !hasCivitaiKey && "Civitai API 키 미입력",
-    !hasWorkflowKey && "암호키 미입력",
+    // Dusk Studio: 워크플로는 평문으로 들어 있어 암호키가 필요 없다
     !isSaved && (saveState === "error"
       ? "설정 저장 실패: 상단 안내를 확인하세요."
       : saveState === "conflict"

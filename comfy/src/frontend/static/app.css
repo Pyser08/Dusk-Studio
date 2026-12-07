@@ -16873,3 +16873,6 @@
 
 /* Dusk Comfy: 숨긴 탭 묶음 */
 .tab-group[hidden]{display:none!important}
+
+/* Dusk Studio: Gemini/Vertex Base64 래핑(필터 회피) 설정은 쓰지 않으므로 숨김 */
+[id^="llm-gemini-base64"][id$="-row"]{display:none!important}

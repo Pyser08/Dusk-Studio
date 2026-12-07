@@ -12,10 +12,12 @@ Dusk Studio(이 저장소)는 **GNU GPL-3.0**(LICENSE 전문)으로 배포합니
 | fflate·msgpackr·@noble·RE2JS | `vendor/atelier/src/vendor` | MIT | GPL과 함께 써도 됨 |
 | 리스 소스에서 뽑은 API 설명 | `vendor/atelier/src/dev/aibuild/fragments/dict.gen.js` | RisuAI GPL-3.0 | `tools/fragment-dict.mjs`로 생성 |
 
-## 함께 배포하지만 별도 프로그램인 것
-| 프로그램 | 위치 | 라이선스 | 비고 |
+## 앱이 설치해 쓰는 별도 프로그램 (배포 묶음에는 안 들어감)
+| 프로그램 | 받는 곳 | 라이선스 | 비고 |
 |---|---|---|---|
-| Dusk Comfy (soya님 Comfy공방 개조판) | `comfy/` | CC BY-NC-SA 4.0 | 로컬 이미지 생성 서버. Dusk Studio와 코드를 섞지 않고 127.0.0.1 HTTP로만 연결. 원작자 허락받음. 비상업 조건 때문에 이 폴더를 포함한 묶음은 판매 불가. 자세한 건 `comfy/DUSK-CHANGES.md` |
+| ComfyUI | github.com/comfyanonymous/ComfyUI (정해진 버전 태그) | GPL-3.0 | 설정 › 로컬 그림에서 사용자가 설치하면 앱 데이터 폴더에 받아 앱이 직접 켜고 끈다. 127.0.0.1에서만 연결. 그림 흐름(워크플로)은 ComfyUI 기본 노드로 이 앱이 만든다(`src/ui/comfylink.js`) |
+| uv | github.com/astral-sh/uv 릴리스 | MIT/Apache-2.0 | ComfyUI용 Python 3.12·패키지 설치에만 쓴다 |
+| PyTorch 등 Python 패키지 | PyPI·download.pytorch.org | 각자의 라이선스 | ComfyUI requirements.txt 그대로 |
 
 ## 확인이 필요한 것 (공개 전에)
 - Yumi Provider Manager에서 가져온 일부 코드(`vendor/atelier/src/engine/provider/` 등): 원작자 허락은 Dusk Atelier 라이선스 기준이었음 → GPL 배포도 괜찮은지 확인.

@@ -2429,8 +2429,13 @@ async def update_workflow_if_needed(
     local_first_modal_fallback: bool = False,
     allow_convert: bool = True,
     source_path: str | None = None,
+    quiet_missing: bool = False,
 ) -> bool:
-    """워크플로우 해시를 비교하고, 필요하면 API 형식으로 변환한다."""
+    """워크플로우 해시를 비교하고, 필요하면 API 형식으로 변환한다.
+
+    Dusk Comfy: quiet_missing=True(서버 시작 때 하는 기본 삽화 워크플로 점검)면 파일이 없어도
+    오류 안내를 남기지 않는다. Dusk 판은 삽화 작업 공간을 끄고 삽화 워크플로를 팩에서 뺐기 때문이다.
+    """
     global current_original_workflow, current_api_workflow, current_conversion_info
 
     wf_file = source_path if source_path is not None else get_workflow_file(workflow_type)
@@ -2446,6 +2451,11 @@ async def update_workflow_if_needed(
         wf_file = None
 
     if not wf_file:
+        if quiet_missing:
+            print("[WORKFLOW] 기본 삽화 워크플로가 없어 시작 변환을 건너뜁니다(Dusk 판은 삽화를 쓰지 않음).")
+            current_api_workflow = None
+            current_conversion_info = {"timestamp": datetime.datetime.now().isoformat()}
+            return False
         if missing_path and not os.path.isfile(missing_path):
             error = (
                 f"삽화 워크플로우 파일을 찾을 수 없습니다: {os.path.basename(missing_path)} "
@@ -38360,7 +38370,7 @@ def _backup_data_on_startup():
 
 async def _update_workflow_after_comfy_autostart(started_instances: dict[int, dict[str, Any]]) -> None:
     try:
-        if await update_workflow_if_needed(allow_convert=False):
+        if await update_workflow_if_needed(allow_convert=False, quiet_missing=True):
             return
 
         allocations = normalize_comfy_task_allocations(
@@ -38403,7 +38413,7 @@ async def _update_workflow_after_comfy_autostart(started_instances: dict[int, di
             print(
                 f"[WORKFLOW] Comfy #{instance_id} 준비 완료 — 시작 자동 변환을 실행합니다."
             )
-            if not await update_workflow_if_needed():
+            if not await update_workflow_if_needed(quiet_missing=True):
                 print(
                     "[WORKFLOW] 시작 자동 변환 실패: "
                     f"instance=Comfy #{instance_id}, port={port}"
@@ -38485,7 +38495,7 @@ async def on_startup(app):
     else:
         print("[WORKFLOW] 시작 자동 변환 생략: 자동 시작 Comfy가 없습니다.")
         try:
-            await update_workflow_if_needed(allow_convert=False)
+            await update_workflow_if_needed(allow_convert=False, quiet_missing=True)
         except Exception as e:
             print(
                 "[WORKFLOW] 시작 시 캐시 로드 실패: "

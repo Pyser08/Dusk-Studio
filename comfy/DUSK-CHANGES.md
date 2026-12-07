@@ -40,3 +40,4 @@
 - 폴더 팩은 `crypto.extract_plain_workflow_pack`이 키 없이 SHA-256을 확인하며 복원한다(`extract_workflow_pack`에 폴더를 주면 이쪽으로 감). 설치(`service.start_basic_install`), 업데이트(`panel_updates`), 동기화 확인(`workflow_library.workflow_pack_needs_sync`)이 이 폴더를 쓴다. 암호화 팩(.soyawfp)을 올려 쓰는 원래 기능은 그대로다.
 - 설정 화면의 "02 · 암호키" 칸과 "암호키 미입력" 설치 막힘을 없앴다(`settings_ui/src/pages.tsx`, `InstallControls.tsx`, `settings_server.py`).
 - Gemini/Vertex Base64 래핑(제공사 안전 필터를 피하려는 송수신 방식)은 쓰지 않는다: `modes/llm_service.py`의 `_gemini_base64_enabled`가 늘 False를 돌려주고, 대시보드·설정 화면의 해당 토글을 숨겼다(`frontend/static/app.css`, `settings_ui/src/LlmPage.tsx`). 나머지 코드는 그대로 둠. 그림·파일 전송에 쓰는 base64는 건드리지 않았다.
+- 서버 시작 때 기본 삽화 워크플로(`배포_공방_삽화_ANIMA_V4.json`)가 없으면 "찾을 수 없습니다" 오류를 남기지 않고 조용히 건너뛴다(`server.py`의 `update_workflow_if_needed(quiet_missing=True)`, 시작 경로 세 곳만). 화면에서 직접 다시 읽기·삽화 생성 때는 원래대로 알린다. 시험: `tests/test_dusk_quiet_workflow.py`.

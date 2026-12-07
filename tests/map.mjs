@@ -310,8 +310,8 @@ test("세계관 노드: 틀로 만들기·세트 깔기·지도 배지", async (
   const ids = new Set(); for (const w of WORLDS) for (const t of w.nodes) { const id = w.id + "." + t.id; assert.ok(!ids.has(id), id); ids.add(id); assert.ok(/^(person|setting|place|system|g:aff|g:region)$/.test(t.base), id); }
   const o = { globalLore: [], triggerscript: [] };
   const r = newWorldNode(o, k, "fantasy.race"); const e = o.globalLore[r.i];
-  assert.equal(e.extentions.da_kind, "setting"); assert.equal(wnodeName(e), "종족"); assert.match(ruledView(e).content, /수명:/);
-  const g = newWorldNode(o, k, "scifi.planet"); assert.ok(g.fid); assert.equal(o.globalLore[g.i].extentions.da_folder.kind, "region"); assert.match(ruledView(o.globalLore[g.i]).content, /중력/);
+  assert.equal(e.extentions.da_kind, "setting"); assert.equal(wnodeName(e), "종족"); assert.ok((await import("../src/ui/wfields.js")).fieldsOf(e).includes("수명"));
+  const g = newWorldNode(o, k, "scifi.planet"); assert.ok(g.fid); assert.equal(o.globalLore[g.i].extentions.da_folder.kind, "region"); assert.ok((await import("../src/ui/wfields.js")).fieldsOf(o.globalLore[g.i]).includes("중력·대기"));
   const s = installWorlds(o, k, ["fantasy", "power"]); const fant = WORLDS.find((w) => w.id === "fantasy"), pow = WORLDS.find((w) => w.id === "power");
   assert.equal(s.made.length, fant.nodes.length + pow.nodes.length + 2); assert.deepEqual(s.packs, ["inventory", "quest", "status", "hud"]);
   const again = installWorlds(o, k, ["slice"]); assert.equal(again.fid, s.fid, "세계관 그룹은 하나만");
@@ -347,4 +347,17 @@ test("인물에 붙은 노드: 인물이 켜지면 같이 켜지고, 지도에�
   const r = evaluate({ items: collectManaged(L), messages: [{ role: "user", data: "유나야 안녕" }], turn: 1, rng: () => 0.5 });
   assert.ok(r.fired.map((x) => x.rid ?? x).includes(L[ai].extentions.da_rid), "인물이 켜지면 붙은 능력도");
   delete L[ai].extentions.da_attach; syncRules(o, k); assert.ok(!(L[pi].extentions.da_rule.chain ?? []).length, "떼면 자동 연쇄도 빠짐");
+});
+
+test("세계관 노드 칸: 새 노드는 칸으로, 예전 본문은 칸으로 옮기고, 적은 칸만 붙음", async () => {
+  const { newWorldNode } = await import("../src/ui/worlds.js");
+  const { fieldsOf, migrateFields, withFields, stripFields } = await import("../src/ui/wfields.js");
+  const o = { globalLore: [], triggerscript: [] }, L = o.globalLore;
+  const { i } = newWorldNode(o, k, "modern.job", { name: "바리스타" }), e = L[i];
+  assert.deepEqual(fieldsOf(e), ["직업 이름", "하루 일과", "벌이", "이 직업 사람들의 말투·버릇"]); assert.equal(ruledView(e).content, ""); assert.deepEqual(e.extentions.da_wfields, {});
+  e.extentions.da_wfields["하루 일과"] = "새벽 6시 오픈"; ruledView(e).content = withFields("단골이 많다.", "직업", "바리스타", fieldsOf(e), e.extentions.da_wfields);
+  assert.match(ruledView(e).content, /\[직업 — 바리스타\]\n하루 일과: 새벽 6시 오픈/); assert.ok(!/벌이/.test(ruledView(e).content)); assert.equal(stripFields(ruledView(e).content), "단골이 많다.");
+  const old = { comment: "엘프", content: "", extentions: { da_wnode: "fantasy.race" } }, view = { content: "숲에 사는 종족.\n\n종족 이름: 엘프\n외형: 뾰족한 귀\n은빛 머리\n수명:\n성향·문화:" };
+  assert.ok(migrateFields(old, view, "엘프")); assert.deepEqual(old.extentions.da_wfields, { "종족 이름": "엘프", "외형": "뾰족한 귀\n은빛 머리" });
+  assert.equal(stripFields(view.content), "숲에 사는 종족."); assert.ok(!migrateFields(old, view, "엘프"), "한 번만");
 });

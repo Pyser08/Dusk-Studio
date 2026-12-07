@@ -81,16 +81,19 @@ export const templateOf = (ref) => { const [w, n] = String(ref ?? "").split(".")
 // 지도 표시용: 이 항목이 어느 세계관 노드인지 (없으면 null)
 export const wnodeName = (e) => { const r = e?.extentions?.da_wnode; return r && String(r).endsWith(".overview") ? "세계관 개요" : templateOf(r)?.name ?? null; };
 
+// 칸이 있는 틀("이름:" 줄)은 본문을 비우고 칸(da_wfields)으로 적게 한다. 칸이 없는 틀(지시문 글)은 본문 그대로
+const hasFieldLines = (body) => String(body ?? "").split("\n").some((l) => /:$/.test(l.trim()));
+function setBody(e, t) { if (hasFieldLines(t.body)) { e.extentions.da_wfields = {}; ruledView(e).content = ""; } else ruledView(e).content = t.body; }
 // 노드 틀로 만들기 → { i, fid } (그룹 틀이면 fid도)
 export function newWorldNode(o, k, ref, { parent = null, name } = {}) {
   const t = templateOf(ref); if (!t) throw new Error("없는 세계관 노드예요: " + ref);
   const lore = (o[k.lore] ??= []);
   if (t.base.startsWith("g:")) {
     const fid = newGroup(o, k, t.base.slice(2), { parent, name: name ?? t.name }), i = lore.findIndex((e) => e.extentions?.da_folder?.id === fid), e = lore[i];
-    e.extentions.da_wnode = ref; ruledView(e).content = t.body; syncRules(o, k); return { i, fid };
+    e.extentions.da_wnode = ref; setBody(e, t); syncRules(o, k); return { i, fid };
   }
   const i = newNode(o, k, t.base, { parent, name: name ?? (t.base === "person" ? "" : t.name) }), e = lore[i];
-  e.extentions.da_wnode = ref; ruledView(e).content = t.body; syncRules(o, k); return { i, fid: null };
+  e.extentions.da_wnode = ref; setBody(e, t); syncRules(o, k); return { i, fid: null };
 }
 
 // 세계관 세트: '세계관' 설정 그룹(없으면 만든다) 안에 세계관마다 개요 + 대표 노드 → { fid, made: [{ i, fid }], packs: [꾸러미 id] }
@@ -103,7 +106,7 @@ export function installWorlds(o, k, ids, { parent = null } = {}) {
   for (const w of ws) {
     const i = newNode(o, k, "system", { parent: top, name: `세계관 개요: ${w.name}` }), e = lore[i];
     e.extentions.da_wnode = w.id + ".overview";
-    ruledView(e).content = `[세계관: ${w.name}] ${w.desc}.\n` + lines("세계 이름", "한 줄 소개", "분위기·톤", "주인공이 놓인 상황", "이 세계에서 중요한 것");
+    e.extentions.da_wfields = {}; ruledView(e).content = `[세계관: ${w.name}] ${w.desc}.`;
     made.push({ i, fid: null });
     for (const t of w.nodes) made.push(newWorldNode(o, k, `${w.id}.${t.id}`, { parent: top }));
   }

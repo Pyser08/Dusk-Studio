@@ -14,6 +14,7 @@ import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, get
 import { PACKS } from "./packs.js";
 import { WORLDS, wnodeName, canAttach } from "./worlds.js";
 import { stripRegion } from "./region.js";
+import { stripFields } from "./wfields.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
 export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]) && !String(trig[0].effect[0].code ?? "").startsWith("-- DUSK-BLOCKS");
@@ -99,7 +100,7 @@ export function varsIn(text) {
 }
 
 // 그룹 설명 노드에 보일 글: 지역은 자동 글(지역 정보)을 빼고, 사람이 쓴 글이 없으면 자동 글의 첫 줄들
-const gdescText = (f) => { const c = ruledView(f.x).content?.trim() ?? ""; if (f.kind !== "region") return c; const own = stripRegion(c); return own || c.split("\n").slice(2, 5).filter((l) => !l.startsWith("{{")).join(" · "); };
+const gdescText = (f) => { const c = ruledView(f.x).content?.trim() ?? "", own = stripFields(stripRegion(c)); if (own) return own; return c.split("\n").filter((l) => l && !l.startsWith("{{") && !l.startsWith("[")).slice(0, 3).join(" · "); };
 // 판에 올릴 것 모으기 (순수: 시험할 수 있게 DOM 없이)
 export function mapModel(o, k) {
   const lore = o[k.lore] ?? [], nodes = [], folders = new Map(), edges = [], vars = new Map();

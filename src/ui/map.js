@@ -30,6 +30,29 @@ export function ensureRule(e) {
 // 인물에 붙은 노드(da_attach = 인물 rid): 인물이 켜지면 같이 켜지게 인물 규칙에 자동 연쇄(auto: "attach")를 단다. 지도에는 선 대신 인물 옆에 붙여 보여 준다
 // da_attach에 인물 이름이 적혀 있으면(AI가 쓴 것) 그 인물의 rid로 바꾼다. 붙은 노드는 인물과 같은 그룹에 둔다(옆에 붙여 보이게)
 const plainNm = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim();
+// 붙은 노드 = 그 인물의 속성: ① 인물이 켜졌을 때만 켜진다(조건 'with 인물', auto) ② 소속 그룹이 따로 뽑지 않는다(소속 확률 0)
+// ③ AI가 보는 본문 맨 위에 [인물의 속성] 머리줄(dusk-attr 블록). 떼면 원래 조건·소속 확률·본문으로 돌아간다
+const ATTR_RE = /\{\{\/\/ dusk-attr\}\}[\s\S]*?\{\{\/\/ \/dusk-attr\}\}\n?/g;
+export const stripAttr = (t) => String(t ?? "").replace(ATTR_RE, "");
+const attrHead = (t) => (String(t ?? "").match(ATTR_RE) ?? [""])[0];
+const attrBlock = (name) => `{{// dusk-attr}}\n[${name}의 속성]\n{{// /dusk-attr}}\n`;
+function affUp(lore, e, fn) { const seen = new Set(); let fid = parentOf(e);
+  while (fid && !seen.has(fid)) { seen.add(fid); const F = (lore ?? []).find((x) => folderIdOf(x) === fid); if (!F) break; const a = F.extentions?.da_folder?.aff; if (a) fn(a, fid); fid = parentOf(F); } }
+function unAttr(lore, e) { const x = e.extentions, me = x?.da_rid; let n = 0; if (!x) return 0;
+  if (x.da_attach_cond) { const r = x.da_rule; if (r) { r.cond = x.da_attach_cond.cond ?? []; r.mode = x.da_attach_cond.mode ?? "all"; } delete x.da_attach_cond; n++; }
+  else if (x.da_rule?.cond?.some((c) => c.auto === "attach")) { x.da_rule.cond = x.da_rule.cond.filter((c) => c.auto !== "attach"); n++; }
+  if (x.da_attach_aff) { for (const fid of x.da_attach_aff) { const a = (lore ?? []).find((y) => folderIdOf(y) === fid)?.extentions?.da_folder?.aff; if (a?.prob?.[me] === 0) delete a.prob[me]; } delete x.da_attach_aff; n++; }
+  if (ruleOf(e) && attrHead(bodyOf(e.content))) { e.content = nativeContent(stripAttr(bodyOf(e.content)), ruleOf(e), me); n++; }
+  return n; }
+function asAttr(lore, e, p, pr) { const x = e.extentions, me = x.da_rid, r = x.da_rule; let n = 0;
+  if (!x.da_attach_cond) { x.da_attach_cond = { cond: r.cond ?? [], mode: r.mode ?? "all" }; r.cond = [{ t: "with", rid: pr, auto: "attach" }]; r.mode = "all"; n++; }
+  else { const w = (r.cond ??= []).find((c) => c.auto === "attach"); if (!w) { r.cond.unshift({ t: "with", rid: pr, auto: "attach" }); n++; } else if (w.rid !== pr) { w.rid = pr; n++; } if (r.mode !== "all") { r.mode = "all"; n++; } }
+  const got = []; affUp(lore, e, (a, fid) => { got.push(fid); a.prob ??= {}; if (a.prob[me] !== 0) { a.prob[me] = 0; n++; } });
+  for (const fid of x.da_attach_aff ?? []) if (!got.includes(fid)) { const a = (lore ?? []).find((y) => folderIdOf(y) === fid)?.extentions?.da_folder?.aff; if (a?.prob?.[me] === 0) { delete a.prob[me]; n++; } }
+  x.da_attach_aff = got; if (!got.length) delete x.da_attach_aff;
+  const body = bodyOf(e.content), nb = attrBlock(plainNm(p) || "인물") + stripAttr(body).replace(/^\n+/, "");
+  if (nb.trim() !== body.trim()) { e.content = nativeContent(nb, r, me); n++; }
+  return n; }
 export function syncAttach(lore) {
   let n = 0; const byRid = new Map(); for (const e of lore ?? []) { const r = e?.extentions?.da_rid; if (r) byRid.set(r, e); }
   const want = new Map(); // 인물 rid → [붙은 rid]
@@ -37,7 +60,8 @@ export function syncAttach(lore) {
     if (!byRid.has(pr)) { const byName = (lore ?? []).find((x) => x !== e && x.extentions?.da_kind === "person" && !folderIdOf(x) && (plainNm(x) === String(pr).trim() || String(x.key ?? "").split(",").map((q) => q.trim()).includes(String(pr).trim()))); if (byName) { pr = e.extentions.da_attach = ensureRule(byName); byRid.set(pr, byName); n++; } }
     const p = byRid.get(pr); if (!p || p === e || p.extentions?.da_kind !== "person" || folderIdOf(e)) { delete e.extentions.da_attach; n++; continue; }
     if ((parentOf(e) || null) !== (parentOf(p) || null)) { const pp = parentOf(p); delete e.extentions.da_parent; e.folder = ""; if (pp) { e.extentions.da_parent = pp; const F = (lore ?? []).find((x) => folderIdOf(x) === pp); if (F?.mode === "folder" && F.key && !F.extentions?.da_folder?.id) e.folder = F.key; } n++; }
-    const me = ensureRule(e); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(me); }
+    const me = ensureRule(e); n += asAttr(lore, e, p, pr); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(me); }
+  for (const e of lore ?? []) if (e?.extentions && !e.extentions.da_attach && (e.extentions.da_attach_cond || e.extentions.da_attach_aff || e.extentions.da_rule?.cond?.some((c) => c.auto === "attach") || (ruleOf(e) && attrHead(bodyOf(e.content))))) n += unAttr(lore, e);
   for (const e of lore ?? []) { const rid = e?.extentions?.da_rid, r = e?.extentions?.da_rule, w = want.get(rid) ?? [];
     if (!w.length && !(r?.chain ?? []).some((c) => c.auto === "attach")) continue; if (w.length) ensureRule(e); const rr = e.extentions.da_rule;
     const cur = (rr.chain ?? []).filter((c) => c.auto === "attach").map((c) => c.rid).sort().join(","), nx = [...w].sort().join(","); if (cur === nx) continue;
@@ -62,8 +86,8 @@ export function worldRef(t) { t = String(t ?? "").trim(); if (templateOf(t)) ret
 // 편집 칸에서는 본문만 보여 주고, 고치면 다시 감싼다. '언제나 활성화'는 규칙의 조건을 비우는 것(빈 조건 = 매 턴 켜짐)
 export function ruledView(e) {
   return {
-    get content() { return ruleOf(e) ? bodyOf(e.content) : e.extentions?.da_off === true ? unOff(e.content) : e.content ?? ""; },
-    set content(v) { const r = ruleOf(e); e.content = r ? nativeContent(v, r, ridOf(e)) : v; if (e.enabled === false) syncOff([e]); },
+    get content() { return ruleOf(e) ? stripAttr(bodyOf(e.content)) : e.extentions?.da_off === true ? unOff(e.content) : e.content ?? ""; },
+    set content(v) { const r = ruleOf(e); e.content = r ? nativeContent(attrHead(bodyOf(e.content)) + stripAttr(v), r, ridOf(e)) : v; if (e.enabled === false) syncOff([e]); },
     get alwaysActive() { const r = ruleOf(e); return r ? !(r.cond ?? []).some((c) => c.t === "keys") : !!e.alwaysActive; },
     set alwaysActive(v) { e.alwaysActive = !!v; const r = e.extentions?.da_rule; if (!r) return; const rest = (r.cond ?? []).filter((c) => c.t !== "keys"); r.cond = v ? rest : [{ t: "keys" }, ...rest]; }
   };
@@ -138,7 +162,7 @@ export function mapModel(o, k) {
   });
   const pc = (p) => (p != null && Number(p) !== 100 ? p + "%" : "");
   for (const n of nodes) for (const c of n.rule?.chain ?? []) { const t = byRid.get(c.rid); if (!t || t === n || c.auto) continue; const back = edges.find((e) => e.kind === "chain" && e.from === t.id && e.to === n.id); if (back) { back.both = true; back.pba = c.prob; back.label = back.pab === c.prob ? pc(c.prob) : `${back.pab ?? 100}% ⇄ ${c.prob ?? 100}%`; } else edges.push({ kind: "chain", from: n.id, to: t.id, a: n, b: t, pab: c.prob, label: [pc(c.prob), Number(c.delay) >= 1 ? `⏳${c.delay}턴` : ""].filter(Boolean).join(" ") }); }
-  for (const n of nodes) for (const c of n.rule?.cond ?? []) if ((c.t === "with" || c.t === "without") && byRid.get(c.rid)) edges.push({ kind: c.t, from: byRid.get(c.rid).id, to: n.id });
+  for (const n of nodes) for (const c of n.rule?.cond ?? []) if (!c.auto && (c.t === "with" || c.t === "without") && byRid.get(c.rid)) edges.push({ kind: c.t, from: byRid.get(c.rid).id, to: n.id });
   // 장소 → 소속·그룹 (da_place.links = 폴더 id)
   for (const n of nodes) for (const fid of n.x.extentions?.da_place?.links ?? []) if (folders.has(fid)) edges.push({ kind: "place", from: n.id, to: "f:" + fid });
   // 폴더 나무: 부모가 없는(또는 없는 폴더를 가리키는) 것은 맨 위

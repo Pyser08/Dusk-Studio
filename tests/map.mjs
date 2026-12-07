@@ -349,6 +349,34 @@ test("인물에 붙은 노드: 인물이 켜지면 같이 켜지고, 지도에�
   delete L[ai].extentions.da_attach; syncRules(o, k); assert.ok(!(L[pi].extentions.da_rule.chain ?? []).length, "떼면 자동 연쇄도 빠짐");
 });
 
+test("붙은 노드는 인물의 속성: 인물이 켜질 때만, 소속이 따로 안 뽑고, 글 맨 위에 [인물의 속성], 떼면 원래대로", async () => {
+  const { newNode, newGroup } = await import("../src/ui/mapedit.js");
+  const { syncRules } = await import("../src/ui/map.js");
+  const { collectManaged, evaluate } = await import("../vendor/atelier/src/engine/lorerules.js");
+  const o = { globalLore: [], triggerscript: [] }, L = o.globalLore;
+  const g = newGroup(o, k, "aff", { name: "엘프 마을" }); const gi = L.findIndex((x) => x.extentions?.da_folder?.id === g); L[gi].key = "마을";
+  const pi = newNode(o, k, "person", { name: "유나", parent: g }); L[pi].key = "유나";
+  const ri = newNode(o, k, "setting", { name: "엘프", parent: g }); L[ri].key = "엘프"; ruledView(L[ri]).content = "숲에 사는 종족.";
+  syncRules(o, k); const aff = L[gi].extentions.da_folder.aff; aff.def = 100;
+  const fired = (t) => evaluate({ items: collectManaged(L), messages: [{ role: "user", data: t }], turn: 1, rng: () => 0.5 }).fired.map((x) => x.rid ?? x);
+  const rr = L[ri].extentions.da_rid, prid = L[pi].extentions.da_rid;
+  assert.ok(fired("엘프 이야기").includes(rr), "붙이기 전엔 혼자 켜짐");
+  L[ri].extentions.da_attach = prid; syncRules(o, k);
+  assert.deepEqual(L[ri].extentions.da_rule.cond, [{ t: "with", rid: prid, auto: "attach" }]);
+  assert.ok(!fired("엘프 이야기").includes(rr), "속성은 자기 키워드로 혼자 안 켜짐");
+  assert.ok(!fired("마을에 갔다").includes(rr) || fired("마을에 갔다").includes(prid), "소속이 속성만 따로 뽑지 않음");
+  assert.equal(aff.prob[rr], 0);
+  assert.ok(fired("유나야").includes(rr), "인물이 켜지면 속성도");
+  assert.match(L[ri].content, /\[유나의 속성\]/); assert.equal(ruledView(L[ri]).content.trim(), "숲에 사는 종족.", "편집 칸엔 머리줄 안 보임");
+  ruledView(L[ri]).content = "숲과 강에 사는 종족."; assert.match(L[ri].content, /\[유나의 속성\][\s\S]*숲과 강/, "고쳐도 머리줄 유지");
+  assert.equal(mapModel(o, k).edges.filter((e) => e.kind === "with").length, 0, "자동 조건은 선 안 그림");
+  L[pi].comment = "유나리"; syncRules(o, k); assert.match(L[ri].content, /\[유나리의 속성\]/, "인물 이름 바뀌면 따라감");
+  delete L[ri].extentions.da_attach; syncRules(o, k);
+  assert.ok(L[ri].extentions.da_rule.cond.some((c) => c.t === "keys") && !L[ri].extentions.da_rule.cond.some((c) => c.auto));
+  assert.equal(aff.prob[rr], undefined); assert.doesNotMatch(L[ri].content, /dusk-attr/); assert.ok(!L[ri].extentions.da_attach_cond);
+  assert.ok(fired("엘프 이야기").includes(rr), "떼면 다시 혼자 켜짐");
+});
+
 test("세계관 노드 칸: 새 노드는 칸으로, 예전 본문은 칸으로 옮기고, 적은 칸만 붙음", async () => {
   const { newWorldNode } = await import("../src/ui/worlds.js");
   const { fieldsOf, migrateFields, withFields, stripFields } = await import("../src/ui/wfields.js");

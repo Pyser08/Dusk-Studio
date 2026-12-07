@@ -78,7 +78,7 @@ export function openSettings(env, tab = "conn") {
       };
       return [pickRow("main", "메인 모델", "봇 만들기·고치기, 시험 대화에 써요."),
         pickRow("sub", "보조 모델", "수정안 설명(무엇을·왜) 같은 가벼운 일에 써요. 비워 두면 메인 모델을 써요."),
-        card("Gemini/Vertex Base64 전송", h("p", { class: "mu small" }, "켜면 Gemini·Vertex로 보내는 앱의 LLM 요청 텍스트를 Base64로 감싸 전달하고 응답을 복원해요."),
+        card("Gemini/Vertex Base64 전송", h("p", { class: "mu small" }, "켜면 Gemini·Vertex로 보내는 앱의 LLM 요청 텍스트를 Base64로 감싸 전달하고 응답을 복원해요. 구독 CLI 에이전트로 보낼 때는 적용하지 않아요."),
           h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!a.geminiBase64, onchange: (e) => { a.geminiBase64 = e.target.checked; save(); } }), "모든 Gemini/Vertex 요청에 적용")),
         card("길이", h("div", { class: "row" }, fld("최대 컨텍스트", inp(a, "maxContext", { type: "number" })), fld("최대 응답", inp(a, "maxResponse", { type: "number" }))))];
     },
@@ -198,7 +198,7 @@ export function openSettings(env, tab = "conn") {
       const groupNodes = groupList.filter((g) => (st.filterLanguage ?? "all") === "all" || g.folder === st.filterLanguage).map((g) => h("button", { type: "button", class: `sp-filter-item${g.id === selectedId ? " on" : ""}`, onclick: () => { st.filterGroupId = g.id; paint(); } }, h("span", { class: "grow ell" }, g.name), h("small", { class: "mu" }, `${g.tokens?.length ?? 0}개`)));
       const wordRows = (group?.tokens ?? []).map((word) => h("div", { class: "sp-word" }, h("label", { class: "ck grow" }, h("input", { type: "checkbox", checked: !(group.offTokens ?? []).includes(word), "aria-label": `${word} 켜기`, onchange: (e) => { const off = new Set(group.offTokens ?? []); e.target.checked ? off.delete(word) : off.add(word); group.offTokens = [...off]; save(); } }), h("code", {}, word)), I("trash", "단어 삭제", () => { group.tokens = group.tokens.filter((x) => x !== word); group.offTokens = (group.offTokens ?? []).filter((x) => x !== word); save(); paint(); })));
       return [
-        card("Risu64 후킹", h("p", { class: "mu small" }, "Risu64 변환과 응답 복원은 앱에서 나가는 LLM 요청에 공통 적용됩니다."), check("사용", r, "enabled")),
+        card("Risu64 후킹", h("p", { class: "mu small" }, "Risu64 변환과 응답 복원은 앱에서 API로 나가는 LLM 요청에 공통 적용됩니다. 구독 CLI 에이전트(Claude Code·Codex)로 보낼 때는 적용하지 않아요."), check("사용", r, "enabled")),
         card("변환 방식", h("div", { class: "row" }, select("모드", r, "mode", [["base64", "Base64"], ["hex", "HEX"], ["jamo", "한글 자모"], ["insert", "제로폭 삽입"], ["pipeline", "다중 변환 파이프라인"], ["auto", "언어별 자동"]]), fld("Base64 반복", inp(r, "base64Rounds", { type: "number", label: "Base64 반복 횟수", then: () => { r.base64Rounds = Math.max(1, Math.min(4, Number(r.base64Rounds) || 1)); save(); } }), "1~4회")),
           check("전체 텍스트 변환", r, "fullText"), h("small", { class: "mu" }, "끄면 아래 단어 묶음에 등록한 항목만 변환합니다."),
           r.mode === "pipeline" ? fld("파이프라인 순서", h("input", { value: r.pipeline.join(", "), placeholder: "jamo, base64, hex", "aria-label": "파이프라인 순서", oninput: (e) => { r.pipeline = e.target.value.split(",").map((x) => x.trim()).filter((x) => ["jamo", "base64", "hex", "insert"].includes(x)).slice(0, 4); save(); } }), "jamo, base64, hex, insert 중 최대 4개") : null,

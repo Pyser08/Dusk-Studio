@@ -18,3 +18,11 @@ const { vertexKey, USABLE_API } = await import("../src/ui/aisettings.js");
 assert.equal(V.decodeKey("Bearer " + vertexKey(JSON.stringify({ ...sa, type: "service_account" }))).project_id, "proj");
 const ks = USABLE_API.map(([k]) => k); assert.equal(ks.indexOf("vertex"), ks.indexOf("google") + 1);
 console.log("vertex 설정 ok");
+// Base64 계열(Risu64·Gemini Base64)은 API 연결에서만, 구독 CLI 에이전트 연결이면 끈다 (설정 값은 그대로)
+{ const m = await import("../src/ui/aisettings.js"), F = { OpenAICompatible: 1, Anthropic: 2, GoogleCloud: 3 };
+  const a = m.normalizeAi({ conns: [{ id: "g", kind: "gemini", key: "k", format: "gemini" }, { id: "c", kind: Object.keys(m.CLI)[0] }], main: { conn: "g", model: "x" }, sub: { conn: "c", model: "" }, geminiBase64: true, risu64: { enabled: true } });
+  const api = m.dbFields(a, "main", F), cli = m.dbFields(a, "sub", F);
+  assert.equal(api.duskGeminiBase64, true); assert.equal(api.duskRisu64.enabled, true);
+  assert.equal(cli.duskGeminiBase64, false); assert.equal(cli.duskRisu64.enabled, false);
+  assert.equal(a.geminiBase64, true); assert.equal(a.risu64.enabled, true);
+  console.log("base64는 에이전트 연결에서 꺼짐 ok"); }

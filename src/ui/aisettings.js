@@ -130,8 +130,10 @@ export function requestUrl(c) {
 export function dbFields(a, which, F) {
   const s = which === "sub" && connOf(a, a.sub.conn) && (a.sub.model || isCli(connOf(a, a.sub.conn))) ? a.sub : a.main, c = connOf(a, s.conn);
   if (!c) return null;
-  if (isCli(c)) return { aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: `${c.kind}|${s.model ?? ""}|${s.effort ?? ""}`, proxyKey: cliRt.token, autofillRequestUrl: true, usePlainFetch: false, customAPIFormat: F.OpenAICompatible };
-  return { aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: s.model ?? "", proxyKey: c.key ?? "", autofillRequestUrl: true, usePlainFetch: false,
+  // Base64 계열(Risu64 후킹·Gemini/Vertex Base64)은 API로 보낼 때만. 구독 CLI 에이전트(Claude Code·Codex)로 보낼 땐 끈다
+  const enc = isCli(c) ? { duskGeminiBase64: false, duskRisu64: { ...normalizeRisu64(a.risu64), enabled: false } } : { duskGeminiBase64: !!a.geminiBase64, duskRisu64: structuredClone(normalizeRisu64(a.risu64)) };
+  if (isCli(c)) return { ...enc, aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: `${c.kind}|${s.model ?? ""}|${s.effort ?? ""}`, proxyKey: cliRt.token, autofillRequestUrl: true, usePlainFetch: false, customAPIFormat: F.OpenAICompatible };
+  return { ...enc, aiModel: "reverse_proxy", subModel: "reverse_proxy", forceReplaceUrl: requestUrl(c), proxyRequestModel: "custom", customProxyRequestModel: s.model ?? "", proxyKey: c.key ?? "", autofillRequestUrl: true, usePlainFetch: false,
     customAPIFormat: { openai: F.OpenAICompatible, anthropic: F.Anthropic, gemini: F.GoogleCloud }[c.format] ?? F.OpenAICompatible };
 }
 // 모델 목록 불러오기 (Dusk 프로바이더 models.js와 같은 규칙)

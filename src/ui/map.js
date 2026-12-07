@@ -40,8 +40,10 @@ const attrsTail = (t) => (String(t ?? "").match(/\{\{\/\/ dusk-attrs\}\}[\s\S]*?
 const NEVER = { t: "turn", min: 1, max: 0, auto: "attach" }; // 늘 거짓: 붙은 노드는 인물 글 안에서만 들어간다
 const isCmt = (l) => /^\{\{\/\/[^}]*\}\}$/.test(l.trim());
 const rawBody = (e) => (ruleOf(e) ? bodyOf(e.content) : String(e.content ?? ""));
-export function attrText(e) { const noC = (x) => x.split("\n").filter((l) => !isCmt(l)).join("\n").trim();
-  let t = stripAttr(rawBody(e)); if (hasFields(e)) { const own = noC(stripFields(t)), fb = noC(fieldsBlock(titleOf(e), plainNm(e), specsOf(e), e.extentions?.da_wfields)); t = [fb, own].filter(Boolean).join("\n"); } else t = noC(t); if (!t) return "";
+// 노드가 AI에게 주는 글(규칙 머리·주석 줄·붙은 속성 블록을 뺀 본문 + 칸 값). 모순 검사도 이것을 읽는다
+export function nodeText(e) { const noC = (x) => x.split("\n").filter((l) => !isCmt(l)).join("\n").trim();
+  const t = stripAttr(rawBody(e)); if (!hasFields(e)) return noC(t); const own = noC(stripFields(t)), fb = noC(fieldsBlock(titleOf(e), plainNm(e), specsOf(e), e.extentions?.da_wfields)); return [fb, own].filter(Boolean).join("\n"); }
+export function attrText(e) { const t = nodeText(e); if (!t) return "";
   return t.startsWith("[") ? t : `[${wnodeName(e) ?? (e.extentions?.da_kind === "place" ? "장소" : "설정")} — ${plainNm(e) || "이름 없음"}]\n${t}`; }
 const attrsBlock = (name, list) => { const parts = list.map(attrText).filter(Boolean); return parts.length ? `{{// dusk-attrs}}\n[${name}의 속성 — 아래는 모두 ${name}에게 딸린 설정이다]\n${parts.join("\n\n")}\n{{// /dusk-attrs}}` : ""; };
 function setBody(e, body) { const r = ruleOf(e); const c = r ? nativeContent(body, r, ridOf(e)) : body; if (c !== e.content) { e.content = c; return 1; } return 0; }

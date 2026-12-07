@@ -1,5 +1,5 @@
 # Dusk Studio 설치판: 화면·엔진(out/)은 리눅스에서 한 번 만들고, 운영체제마다 그걸로 설치판을 만든 뒤 켜서 확인한다.
-# 태그를 올리면(예: ו‎-2) 릴리스 초안에 설치판이 붙는다. Actions 탭에서 손으로 돌릴 수도 있다(그땐 아티팩트로만).
+# 태그를 올리면(예: ו-2) 릴리스 초안에 설치판이 붙는다. Actions 탭에서 손으로 돌릴 수도 있다(그땐 아티팩트로만).
 name: release
 on:
   push:
@@ -67,11 +67,17 @@ jobs:
         shell: bash
         run: |
           node -e 'const b=require("./out/build.json");require("fs").writeFileSync("dist/latest.json",JSON.stringify({sha:b.sha,date:b.date,tag:process.env.GITHUB_REF_NAME,assets:{win:"Dusk-Studio-vav-1-win-x64.exe",macArm:"Dusk-Studio-vav-1-mac-arm64.zip",macX64:"Dusk-Studio-vav-1-mac-x64.zip",appimage:"Dusk-Studio-vav-1-linux-x86_64.AppImage"}}))'
+      # 판 이름(ו-1 같은 히브리 글자)이 릴리스 제목에서 1-ו로 뒤집혀 보이지 않게, 오른쪽→왼쪽 글자 뒤에 LRM(U+200E)을 넣은 표시용 이름. 태그 이름은 그대로
+      - name: 릴리스 제목(정방향 표시)
+        id: title
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "name=Dusk Studio " + process.env.GITHUB_REF_NAME.replace(/([\u0590-\u05FF])/g, "$1\u200E") + "\n")'
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           draft: false
-          name: Dusk Studio ${{ github.ref_name }}
+          name: ${{ steps.title.outputs.name }}
           files: |
             dist/*.dmg
             dist/*.zip

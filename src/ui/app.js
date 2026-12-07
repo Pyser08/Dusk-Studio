@@ -577,7 +577,7 @@ async function updateFlow(manual) {
     const r = await U.check();
     if (!r.available) { if (manual) toast("최신 버전이에요"); return; }
     const d = r.latest.date ? new Date(r.latest.date).toLocaleString("ko-KR") : "";
-    if (!(await box("새 버전이 있어요", `Dusk Studio ${r.latest.tag ?? ""}${d ? " · " + d : ""}\n지금 받아서 설치할까요? 앱이 잠깐 꺼졌다가 다시 켜져요. 작업은 저장돼 있어요.`, [["업데이트", true], ["나중에", false]]))) return;
+    if (!(await box("새 버전이 있어요", `Dusk Studio ${r.latest.tag ? String(r.latest.tag).replace(/([\u0590-\u05FF])/g, "$1\u200E") : ""}${d ? " · " + d : ""}\n지금 받아서 설치할까요? 앱이 잠깐 꺼졌다가 다시 켜져요. 작업은 저장돼 있어요.`, [["업데이트", true], ["나중에", false]]))) return;
     if (!r.packaged) return toast("개발판에서는 설치하지 않아요. 설치판에서 업데이트돼요.", { bad: true });
     await write();
     U.onProgress((p) => mark(p.total ? `업데이트 받는 중 ${Math.round((p.got / p.total) * 100)}%` : "업데이트 받는 중…"));

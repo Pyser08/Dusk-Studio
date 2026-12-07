@@ -463,8 +463,8 @@ function showCheck() { const r = lcNow(); if (!r) return; const d = h("dialog", 
   const item = (x) => h("div", { class: "lc-i" + (x.level === "err" ? " err" : "") }, h("div", { class: "lc-t" }, h("span", { class: "lc-b" }, x.level === "err" ? "충돌" : "의심"), h("b", {}, x.title), x.by === "app" ? h("small", { class: "mu" }, "앱이 찾음") : null),
     x.why ? h("p", {}, x.why) : null, x.fix ? h("p", { class: "mu" }, "고치기: " + x.fix) : null,
     x.refs.length ? h("div", { class: "chips" }, x.refs.map((f) => h("button", { type: "button", title: "열기", onclick: () => { shut(); if (S.view === "map" && f.t === "lore") { const rid = cur()?.[K().lore]?.[f.i]?.extentions?.da_rid; S.mapSel = "l" + f.i; if (rid) S.mapFocus = "n:" + rid; } open(f.t, f.i); drawBoard(); } }, f.name))) : null);
-  d.append(h("h3", {}, r.list.length ? `설정 모순 ${r.list.length}개` : "부딪히는 설정을 못 찾았어요"), r.note ? h("p", { class: "mu small" }, r.note) : null, h("div", { class: "lc-list" }, r.list.map(item)),
-    h("div", { class: "foot" }, B("다시 검사", () => { shut(); return loreCheck(); }, "flat"), B("닫기", shut, "pri")));
+  d.append(...[h("h3", {}, r.list.length ? `설정 모순 ${r.list.length}개` : "부딪히는 설정을 못 찾았어요"), r.note ? h("p", { class: "mu small" }, r.note) : null, h("div", { class: "lc-list" }, r.list.map(item)),
+    h("div", { class: "foot" }, B("다시 검사", () => { shut(); return loreCheck(); }, "flat"), B("닫기", shut, "pri"))].filter(Boolean));
   d.oncancel = () => d.remove(); document.body.append(d); d.showModal(); }
 const lcBtns = () => [B(S.lcBusy ? "검사 중…" : "모순 검사", () => (lcNow() && !S.lcBusy ? showCheck() : loreCheck()), "flat small" + (lcNow()?.list.some((x) => x.level === "err") ? " bad" : "")), lcNow() ? h("span", { class: "mu small" }, lcNow().list.length ? `${lcNow().list.length}개` : "없음") : null];
 const wantsBlocks = (v) => /블럭|블록|토글|언제\s*[·・]?\s*만약|하기 블/.test(v);

@@ -1,7 +1,6 @@
 """font_assets - 말풍선 모드 폰트 관리(번들 설치/업로드/목록/로드).
 
-- 기본 폰트 원본과 라이선스를 src/defaults/fonts/에 포함해 오프라인 배포.
-- 기본 폰트: Noto Sans KR Medium. (Dusk Studio: 고운 폰트는 수정·재배포 조건이 맞지 않아 뺐다. 필요하면 직접 올려 쓰기)
+- Dusk Studio: 함께 넣던 폰트(Noto Sans KR, 고운)는 AGPL 배포에 맞추려고 뺐다. 시스템 폰트를 쓰거나 직접 올려 쓴다.
 - 기본 폰트와 사용자 업로드 폰트(.ttf/.otf/.ttc)를 data/fonts/에서 사용.
 - 변수폰트는 variation(wght=500)으로 Medium 을 적용해 로드한다.
 
@@ -27,14 +26,7 @@ BUNDLED_FONT_DIR = PROJECT_ROOT / "defaults" / "fonts"
 # 기본 제공 폰트. 배포 원본에서 설치하며 기존 파일은 보존한다.
 # Noto Sans KR Korean subset 변수폰트(SIL Open Font License 1.1).
 # 변수폰트라 wght 축 variation 으로 Medium(500)을 지정해 로드한다.
-BUILTIN_FONTS = {
-    "noto-sans-kr-medium": {
-        "name": "Noto Sans KR Medium",
-        "filename": "NotoSansKR-VF.ttf",
-        "license_filename": "LICENSE-OFL.txt",
-        "variation": [("wght", 500.0)],
-    },
-}
+BUILTIN_FONTS: dict = {}  # Dusk Studio: 함께 넣던 폰트는 AGPL 배포에 맞추려고 뺐다(시스템 폰트·직접 올린 폰트 사용)
 
 # 시스템 기본 폰트(font_path/번들 모두 사용 불가일 때 fallback 후보)
 SYSTEM_FONT_CANDIDATES = [

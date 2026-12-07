@@ -31,5 +31,6 @@
 
 ## 앱 안에 함께 넣기 (2026-12-07, 브랜치 claude/comfy-merge)
 - Dusk Studio 설치판에 이 폴더를 함께 넣는다(electron-builder extraResources, 설치판엔 실행에 필요한 것만). 앱이 처음 켤 때 사용자 폴더로 복사하고, 앱이 새 판이면 코드만 덮어쓴다(data/·config/·Python 환경·ComfyUI·모델은 그대로). 따로 내려받기(comfy-dist 브랜치·git clone) 없음.
-- 라이선스: 원작자에게 AGPL-3.0으로 함께 배포하는 허락을 요청함. 답을 받기 전에는 main에 합치지 않는다.
+- 라이선스: 원작자 허락으로 AGPL-3.0 (2026-12-07). 조건: 원본 커밋 26abeb5(2026-12-04)까지만(`UPSTREAM.commit`이 바로 그 커밋), 암호화된 워크플로 팩은 필요한 것만 풀어서, AGPL에서 쓸 수 없는 에셋은 빼기.
+- 뺀 에셋: 한국어 단부르 태그 CSV(CC BY-SA 4.0)와 고지, Noto Sans KR 폰트. 자동완성 CSV는 사용자가 `data/auto_complete/`에 직접 넣는다. 말풍선 폰트는 시스템 폰트로 대체된다.
 - 뺀 것: `Comfy공방.exe`, `build_exe.bat`, `repair_git_update.bat`(git 업데이트는 앱 업데이트가 대신함), 고운 폰트와 그 고지(수정·재배포 조건이 맞지 않음, `modes/font_assets.py`의 기본 폰트 목록에서도 제거).

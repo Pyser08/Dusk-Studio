@@ -285,3 +285,35 @@ test("소속 그룹 장소 노드: 그룹 안 맨 앞, 그룹 항목 프롬프�
   removeItems(o, k, [o.globalLore.indexOf(g)], { withKids: true }); M = mapModel(o, k);
   assert.ok(!M.folders.has(fid) && !o.globalLore.some((e) => /게헨나는/.test(e.content)), "그룹을 지우면 설명도 사라짐");
 });
+
+test("지역 그룹: 장소가 켜지면 지역 설명, 하위 지역이면 상위 지역까지 (인물은 안 데려옴)", async () => {
+  const { newGroup, newNode, setGroupKind } = await import("../src/ui/mapedit.js");
+  const { collectManaged, evaluate } = await import("../vendor/atelier/src/engine/lorerules.js");
+  const o = { globalLore: [], triggerscript: [] };
+  const land = newGroup(o, k, "region", { name: "아르덴 대륙" }), city = newGroup(o, k, "region", { name: "벨록 시", parent: land });
+  const pi = newNode(o, k, "place", { parent: city, name: "항구 시장" }); o.globalLore[pi].key = "시장";
+  const ni = newNode(o, k, "person", { parent: land, name: "레아" });
+  const { syncRules } = await import("../src/ui/map.js"); syncRules(o, k);
+  const L = o.globalLore, cityE = L.find((e) => e.extentions?.da_folder?.id === city), landE = L.find((e) => e.extentions?.da_folder?.id === land);
+  assert.equal(cityE.comment, "벨록 시"); assert.equal(cityE.extentions.da_folder.aff.def, 0);
+  assert.deepEqual(cityE.extentions.da_rule.chain, [{ rid: landE.extentions.da_rid, prob: 100, auto: "region" }]);
+  const M = mapModel(o, k); assert.equal(M.top[0].kind, "region"); assert.ok(M.top[0].kids[0].gdesc && M.top[0].kids[0].region);
+  const items = collectManaged(L), r = evaluate({ items, messages: [{ role: "user", data: "시장에 가 보자" }], turn: 1, rng: () => 0.5 });
+  const fired = r.fired.map((x) => x.rid ?? x);
+  assert.ok(fired.includes(cityE.extentions.da_rid), "도시 지역 켜짐"); assert.ok(fired.includes(landE.extentions.da_rid), "상위 대륙도 켜짐");
+  assert.ok(!fired.includes(L[ni].extentions.da_rid), "인물은 안 데려옴");
+  setGroupKind(o, k, L.indexOf(cityE), "group"); assert.ok(!(cityE.extentions.da_rule?.chain ?? []).some((c) => c.auto === "region"), "지역이 아니면 자동 연쇄 뺌");
+});
+
+test("세계관 노드: 틀로 만들기·세트 깔기·지도 배지", async () => {
+  const { WORLDS, newWorldNode, installWorlds, wnodeName } = await import("../src/ui/worlds.js");
+  const ids = new Set(); for (const w of WORLDS) for (const t of w.nodes) { const id = w.id + "." + t.id; assert.ok(!ids.has(id), id); ids.add(id); assert.ok(/^(person|setting|place|system|g:aff|g:region)$/.test(t.base), id); }
+  const o = { globalLore: [], triggerscript: [] };
+  const r = newWorldNode(o, k, "fantasy.race"); const e = o.globalLore[r.i];
+  assert.equal(e.extentions.da_kind, "setting"); assert.equal(wnodeName(e), "종족"); assert.match(ruledView(e).content, /수명:/);
+  const g = newWorldNode(o, k, "scifi.planet"); assert.ok(g.fid); assert.equal(o.globalLore[g.i].extentions.da_folder.kind, "region"); assert.match(ruledView(o.globalLore[g.i]).content, /중력/);
+  const s = installWorlds(o, k, ["fantasy", "power"]); const fant = WORLDS.find((w) => w.id === "fantasy"), pow = WORLDS.find((w) => w.id === "power");
+  assert.equal(s.made.length, fant.nodes.length + pow.nodes.length + 2); assert.deepEqual(s.packs, ["inventory", "quest", "status", "hud"]);
+  const again = installWorlds(o, k, ["slice"]); assert.equal(again.fid, s.fid, "세계관 그룹은 하나만");
+  const M = mapModel(o, k); const top = M.top.find((f) => f.fid === s.fid); assert.equal(top.name, "세계관"); assert.ok(top.kids.some((n) => wnodeName(n.x) === "세계관 개요"));
+});

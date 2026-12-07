@@ -4,7 +4,7 @@
 //   점선         : 조건(rule.cond with/without) — 다른 항목이 켜졌는지/안 켜졌는지 본다
 //   가는 선      : 변수 읽기·쓰기 — 고른 노드의 것만 그린다(전부 그리면 읽을 수 없다)
 import { h, ic } from "./lib.js";
-import { shares } from "./mapedit.js";
+import { shares, syncRegions } from "./mapedit.js";
 import { personAff } from "../../vendor/atelier/src/engine/lorerules.js";
 import { ruleOf, ridOf, folderIdOf, parentOf, defaultRule, nativeContent, bodyOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { syncLoreTrigger, isLoreTrigger } from "../../vendor/atelier/src/engine/lorelua.js";
@@ -12,6 +12,7 @@ import { newId } from "../../vendor/atelier/src/engine/util.js";
 import { syncBlocks, isBlockStore, blocksOf, isBlockTrigger } from "./blockstore.js";
 import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, getAt } from "./blockedit.js";
 import { PACKS } from "./packs.js";
+import { WORLDS, wnodeName } from "./worlds.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
 export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]) && !String(trig[0].effect[0].code ?? "").startsWith("-- DUSK-BLOCKS");
@@ -63,7 +64,7 @@ export function syncOff(lore) {
   }
   return n;
 }
-export function syncRules(o, k) { const fixed = riskReach(o[k.lore]) + syncOff(o[k.lore]) + (syncBlocks(o, k) ? 1 : 0); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
+export function syncRules(o, k) { const fixed = syncRegions(o[k.lore]) + riskReach(o[k.lore]) + syncOff(o[k.lore]) + (syncBlocks(o, k) ? 1 : 0); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
 export const chainOf = (a, b) => (ruleOf(a)?.chain ?? []).find((c) => c.rid === ridOf(b)) ?? null;
 // dir: { ab: 확률|null, ba: 확률|null } — null이면 그 방향을 없앤다
 export function setChain(o, k, ai, bi, dir) {
@@ -109,7 +110,7 @@ export function mapModel(o, k) {
   const top = [], free = [];
   for (const n of nodes) { const p = folders.get(n.parent); (p ? p.kids : free).push(n); }
   // 소속 그룹 설명: 그룹 항목 자체의 프롬프트(구성원이 켜지면 같이 들어감)를 그룹 안 노드로 보여 준다. 지울 수 없고 그룹과 함께만 사라진다
-  for (const f of folders.values()) if (f.kind === "aff") f.kids.unshift({ id: "l" + f.i, t: "lore", gdesc: true, i: f.i, fid: f.fid, kind: "place", name: f.name, x: f.x, rule: null, parent: f.fid, state: "idle", keys: [], desc: ruledView(f.x).content?.trim() ?? "" });
+  for (const f of folders.values()) if (f.kind === "aff" || f.kind === "region") f.kids.unshift({ id: "l" + f.i, t: "lore", gdesc: true, region: f.kind === "region", i: f.i, fid: f.fid, kind: "place", name: f.name, x: f.x, rule: null, parent: f.fid, state: "idle", keys: [], desc: ruledView(f.x).content?.trim() ?? "" });
   for (const f of folders.values()) if (!folders.get(f.parent) || f.parent === f.fid) top.push(f);
   const regex = (o[k.regex] ?? []).map((x, i) => { const n = { id: "r" + i, t: "regex", i, name: x.comment || "(이름 없음)", x, state: x.type === "disabled" ? "off" : "idle", tag: WHEN[x.type] ?? x.type }; const io = varsIn((x.in ?? "") + "\n" + (x.out ?? "")); for (const a of io.r) { v(a).r.push(n.id); edges.push({ kind: "read", from: "v:" + a, to: n.id }); } for (const a of io.w) { v(a).w.push(n.id); edges.push({ kind: "write", from: n.id, to: "v:" + a }); } return n; });
   const trig = o[k.trig] ?? [], act = [], code = userLua(trig) ? trig[0].effect[0].code ?? "" : "";
@@ -129,7 +130,7 @@ export const keyOfNode = (n) => n.gdesc ? "g:" + n.fid : n.t === "lore" ? "n:" +
 export function setParent(o, k, i, fid) {
   const lore = o[k.lore] ?? [], e = lore[i]; if (!e) return false;
   const F = fid ? lore.find((x) => folderIdOf(x) === fid) : null; if (fid && !F) return false;
-  if (folderIdOf(e)) { let p = F; while (p) { if (p === e) return false; p = lore.find((x) => folderIdOf(x) === parentOf(p)); } } // 자기 안으로는 못 넣는다
+  if (folderIdOf(e)) { let p = F; while (p) { if (p === e) return false; const pp = parentOf(p); p = pp ? lore.find((x) => folderIdOf(x) === pp) : null; } } // 자기 안으로는 못 넣는다 (부모 없는 폴더에서 멈춘다: folderIdOf가 일반 항목에 null을 돌려줘서 null 비교로 찾으면 끝없이 돎)
   e.extentions ??= {}; delete e.extentions.da_parent; e.folder = "";
   if (F) { if (F.extentions?.da_folder?.id || folderIdOf(e)) e.extentions.da_parent = fid; if (F.mode === "folder" && F.key && !folderIdOf(e)) e.folder = F.key; }
   return true;
@@ -182,7 +183,7 @@ export function autoLayout(M, fold = new Set()) {
   for (const [k, v] of Object.entries(out)) if (v.p?.startsWith("L:") && out[v.p]) { const b = out[v.p]; out[k] = { ...v, x: v.x + b.x, y: v.y + b.y, p: "" }; }
   return out;
 }
-const KIND = { person: "인물", setting: "설정", place: "장소", system: "시스템" }, GKIND = { aff: "소속", setting: "설정", system: "시스템" };
+const KIND = { person: "인물", setting: "설정", place: "장소", system: "시스템" }, GKIND = { aff: "소속", setting: "설정", system: "시스템", region: "지역" };
 const STATE = { active: "이번에 활성화", always: "언제나 활성화", idle: "활성화 키 대기", off: "꺼 둠" };
 // ctx: { o, k, open(t,i), sel: 노드 id, fold: Set(폴더 id, 접힌 것), view: {x,y,z}, active: Set(로어북 i), why: Map(i→이유), redraw() }
 export function mapEl(ctx) {
@@ -205,14 +206,14 @@ export function mapEl(ctx) {
     return out; };
   const opText = { "=": "=", "+": "+", "-": "−", "*": "×", "/": "÷", expr: "= 식" };
   const VOP = { "=": "=", "!=": "≠", ">": ">", "<": "<", ">=": "≥", "<=": "≤", "포함": "포함", "미포함": "미포함", "있음": "있음", "없음": "없음" };
-  const gdescNode = (n) => h("div", { "data-key": keyOfNode(n), "data-id": n.id, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2 gdesc${n.id === sel ? " sel" : ""}${picked.has(keyOfNode(n)) ? " picked" : ""}`, title: "소속 그룹의 장소: 구성원 중 하나가 켜지면 같이 들어가요. 그룹을 지울 때만 함께 지워져요", onclick: (e) => { e.stopPropagation(); setPick([]); ctx.pick(n); } },
-    h("div", { class: "hd" }, h("b", { class: "ell" }, n.name), h("span", { class: "kb kb-place" }, "장소")),
-    h("div", { class: "gd-body" + (n.desc ? "" : " empty") }, n.desc ? n.desc.slice(0, 120) + (n.desc.length > 120 ? "…" : "") : "눌러서 이 장소(소속)의 설명을 적어 주세요"),
+  const gdescNode = (n) => h("div", { "data-key": keyOfNode(n), "data-id": n.id, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2 gdesc${n.id === sel ? " sel" : ""}${picked.has(keyOfNode(n)) ? " picked" : ""}`, title: n.region ? "지역 설명: 안의 장소(하위 지역 포함)가 켜지면 같이 들어가요. 그룹을 지울 때만 함께 지워져요" : "소속 그룹의 장소: 구성원 중 하나가 켜지면 같이 들어가요. 그룹을 지울 때만 함께 지워져요", onclick: (e) => { e.stopPropagation(); setPick([]); ctx.pick(n); } },
+    h("div", { class: "hd" }, h("b", { class: "ell" }, n.name), h("span", { class: "kb kb-place" }, n.region ? "지역" : "장소")),
+    h("div", { class: "gd-body" + (n.desc ? "" : " empty") }, n.desc ? n.desc.slice(0, 120) + (n.desc.length > 120 ? "…" : "") : n.region ? "눌러서 이 지역의 지형·기후·분위기·다스리는 세력을 적어 주세요" : "눌러서 이 장소(소속)의 설명을 적어 주세요"),
     h("div", { class: "keys2" }, h("span", { class: "kl" }, "켜짐"), h("span", { class: "kn" }, "구성원이 나오면")));
   const loreNode = (n) => { if (n.gdesc) return gdescNode(n); const kc = n.kind || (n.rule ? "" : ""), links = linksOf(n), r = n.rule ?? {}, sets = (r.set ?? []).filter((x) => x.name), conds = (r.cond ?? []).filter((c) => c.t === "var" || c.t === "turn" || c.t === "text"), gim = gimText(n);
     return h("div", { "data-key": keyOfNode(n), "data-id": n.id, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2 s-${n.state}${picked.has(keyOfNode(n)) ? " picked" : ""}${mk[n.name] ? " m-" + mk[n.name] : ""}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}`, title: [STATE[n.state], ctx.why?.get(n.i)].filter(Boolean).join("\n"), onclick: (e) => { if (e.target.closest(".ref")) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) return togglePick(keyOfNode(n)); setPick([]); ctx.pick(n); } },
       h("span", { class: "pt", title: "끌어서 다른 로어북에 놓으면 연쇄 (이게 켜지면 그것도 켜짐)", "data-tip": "끌어서 잇기", onpointerdown: (e) => startLink(e, n) }),
-      h("div", { class: "hd" }, n.x.comment || n.x.key ? h("b", { class: "ell" }, n.name) : h("b", { class: "ell noname" }, "이름을 적어 주세요"), n.state === "active" ? h("i", { class: "ondot", title: "이번에 켜짐" }) : null, mk[n.name] ? h("span", { class: "pm" }, MK[mk[n.name]]) : null, kc ? h("span", { class: "kb kb-" + kc }, KB[kc]) : h("span", { class: "kb kb-lore" }, "로어북")),
+      h("div", { class: "hd" }, n.x.comment || n.x.key ? h("b", { class: "ell" }, n.name) : h("b", { class: "ell noname" }, "이름을 적어 주세요"), n.state === "active" ? h("i", { class: "ondot", title: "이번에 켜짐" }) : null, mk[n.name] ? h("span", { class: "pm" }, MK[mk[n.name]]) : null, kc ? h("span", { class: "kb kb-" + kc, title: wnodeName(n.x) ? `세계관 노드 (${KB[kc]})` : null }, wnodeName(n.x) ?? KB[kc]) : h("span", { class: "kb kb-lore" }, "로어북")),
       h("div", { class: "keys2" }, h("span", { class: "kl" }, "키"), n.state === "always" ? h("span", { class: "kn" }, "언제나 활성화") : n.keys.length ? [...n.keys.slice(0, 4).map((x) => h("span", { class: "kc" }, x)), n.keys.length > 4 ? h("span", { class: "kn" }, `+${n.keys.length - 4}`) : null] : h("span", { class: "kn" }, n.state === "off" ? "꺼 둠" : "없음")),
       affChip(n),
       links.length ? h("div", { class: "lks" }, links.slice(0, 4).map(([d, id, nm, note]) => h("div", { class: "lk2" }, h("span", { class: "dir" }, d), ref(id, nm || "?", d === "소속" ? "g" : "l"), h("span", { class: "note" }, note))), links.length > 4 ? h("div", { class: "lk2 more" }, `외 ${links.length - 4}개`) : null) : null,
@@ -479,7 +480,17 @@ export function mapEl(ctx) {
   }
   // ---- 우클릭 메뉴 ----
   const at = (cx, cy) => { const box = (document.elementFromPoint(cx, cy)?.closest("[data-box]")) ?? null, r = (box ?? inner).getBoundingClientRect(); return { p: box?.dataset.key ?? "", x: snap((cx - r.left) / vp.z - GRID), y: snap((cy - r.top) / vp.z - GRID / 2) }; };
-  const NK = [["person", "인물"], ["setting", "설정"], ["place", "장소"], ["system", "시스템"]], GK = [["group", "그룹"], ["aff", "소속 그룹"], ["setting", "설정 그룹"], ["system", "시스템 그룹"]];
+  const NK = [["person", "인물"], ["setting", "설정"], ["place", "장소"], ["system", "시스템"]], GK = [["group", "그룹"], ["aff", "소속 그룹"], ["setting", "설정 그룹"], ["system", "시스템 그룹"], ["region", "지역 그룹"]];
+  // 세계관 노드: 고른 세계관의 노드는 바로, 다른 세계관 노드는 '다른 세계관에서 가져오기'로
+  const wItem = (w, t, here) => ({ t: `${t.name}${t.base.startsWith("g:") ? " (그룹)" : ""}`, icon: t.base.startsWith("g:") ? "folder" : "plus", on: () => ctx.act("wnode", { ref: w.id + "." + t.id, at: here }) });
+  const wMenu = (cx, cy, w, here) => ctx.menu(cx, cy, w.nodes.map((t) => wItem(w, t, here)));
+  function worldItems(cx, cy, here, lite = false) {
+    const mine = new Set(ctx.worlds ?? []), my = WORLDS.filter((w) => mine.has(w.id)), rest = WORLDS.filter((w) => !mine.has(w.id));
+    return ["-", ...my.map((w) => ({ t: `${w.name} 노드…`, icon: "plus", on: () => wMenu(cx, cy, w, here) })),
+      { t: my.length ? "다른 세계관에서 가져오기…" : "세계관 노드…", icon: "plus", on: () => ctx.menu(cx, cy, (my.length ? rest : WORLDS).map((w) => ({ t: `${w.name} — ${w.desc}`, on: () => wMenu(cx, cy, w, here) }))) },
+      ...(lite ? ["-"] : [{ t: `세계관 고르기… (${my.map((w) => w.name).join("·") || "안 고름"})`, on: () => ctx.menu(cx, cy, WORLDS.map((w) => ({ t: `${mine.has(w.id) ? "✓ " : ""}${w.name} (${w.axis === "era" ? "시대" : "장르"})`, on: () => ctx.act("worldpick", { id: w.id }) }))) },
+      { t: "세계관 세트 깔기…", icon: "folder", on: () => ctx.act("worldset", { at: here }) }])];
+  }
   function groupMenu(cx, cy) { ctx.menu(cx, cy, GK.map(([g, t]) => ({ t: t + "으로 묶기", icon: "folder", on: () => ctx.act("group", { keys: [...picked], kind: g }) }))); }
   el.addEventListener("contextmenu", (e) => {
     e.preventDefault(); e.stopPropagation(); closePop(); const cx = e.clientX, cy = e.clientY;
@@ -490,8 +501,8 @@ export function mapEl(ctx) {
     if (allPicked.length > 1 && lore.length <= 1) return ctx.menu(cx, cy, [{ t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, allPicked) }]);
     if (lore.length > 1) return ctx.menu(cx, cy, [{ t: `${lore.length}개를 그룹으로 묶기…`, icon: "folder", on: () => groupMenu(cx, cy) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, allPicked) }, "-", ...NK.map(([n, t]) => ({ t: `종류를 ${t}(으)로`, on: () => ctx.act("kind", { keys: lore, kind: n }) })), "-", { t: "켜기", on: () => ctx.act("enable", { keys: lore, on: true }) }, { t: "끄기", on: () => ctx.act("enable", { keys: lore, on: false }) }, "-", { t: `${lore.length}개 지우기`, icon: "trash", bad: true, on: () => ctx.act("remove", { keys: lore }) }]);
     const here = at(cx, cy), inGroup = here.p.startsWith("f:") ? M.folders.get(here.p) ?? [...M.folders.values()].find((f) => "f:" + f.fid === here.p) : null;
-    const make = [...NK.map(([n, t]) => ({ t: `${t} 노드 만들기`, icon: "plus", on: () => ctx.act("node", { kind: n, at: here }) })), "-", ...GK.map(([g, t]) => ({ t: `${t} 만들기`, icon: "folder", on: () => ctx.act("newgroup", { kind: g, at: here }) }))];
-    if (nd && k?.startsWith("g:")) { const f = M.folders.get(k.slice(2)), n = f?.kids.find((x) => x.gdesc); if (n) return ctx.menu(cx, cy, [{ t: "장소 설명 고치기", icon: "edit", on: () => ctx.pick(n) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }]); }
+    const make = [...NK.map(([n, t]) => ({ t: `${t} 노드 만들기`, icon: "plus", on: () => ctx.act("node", { kind: n, at: here }) })), ...worldItems(cx, cy, here), "-", ...GK.map(([g, t]) => ({ t: `${t} 만들기`, icon: "folder", on: () => ctx.act("newgroup", { kind: g, at: here }) }))];
+    if (nd && k?.startsWith("g:")) { const f = M.folders.get(k.slice(2)), n = f?.kids.find((x) => x.gdesc); if (n) return ctx.menu(cx, cy, [{ t: n.region ? "지역 설명 고치기" : "장소 설명 고치기", icon: "edit", on: () => ctx.pick(n) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }]); }
     if (nd && k?.startsWith("n:")) { const n = M.nodes.find((x) => keyOfNode(x) === k); const plinks = new Set(n.x.extentions?.da_place?.links ?? []), placeItem = n.kind === "place" && M.folders.size ? [{ t: "그룹에 연결 (소속)…", icon: "folder", on: () => ctx.menu(cx, cy, [...M.folders.values()].map((f) => ({ t: (plinks.has(f.fid) ? "✓ " : "") + f.name, on: () => ctx.act("placelink", { key: k, fid: f.fid }) }))) }] : [];
       return ctx.menu(cx, cy, [{ t: "열기", icon: "edit", on: () => ctx.pick(n) }, ...placeItem, { t: "이름 바꾸기", on: () => ctx.act("rename", { key: k }) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }, { t: "복제", icon: "copy", on: () => ctx.act("dup", { key: k }) }, { t: "기믹 (판정·피로도·시간대·단계 공개…)", icon: "bolt", on: () => ctx.menu(cx, cy, [{ t: "판정 (주사위)…", on: () => ctx.act("check", { key: k }) }, { t: "반복 피로도…", on: () => ctx.act("fatigue", { key: k }) }, { t: "시간대에만 켜기…", on: () => ctx.act("timewin", { key: k }) }, { t: "단계적 공개…", on: () => ctx.act("reveal", { key: k }) }, n.kind === "place" ? { t: "이어진 장소…", on: () => ctx.act("links", { key: k }) } : null]) }, { t: `확률… (${n.rule?.prob ?? 100}${isNaN(Number(n.rule?.prob ?? 100)) ? "" : "%"})`, on: () => ctx.act("prob", { key: k }) }, n.kind === "person" || n.x.extentions?.da_aff ? { t: n.aff ? `호감도: $${n.aff.var}…` : "호감도: 꺼짐…", on: () => ctx.menu(cx, cy, [{ t: "이 인물 이름으로 ($aff_이름)", on: () => ctx.act("affmode", { key: k, mode: "name" }) }, { t: "봇 본인 (HUD와 같은 $aff)", on: () => ctx.act("affmode", { key: k, mode: "self" }) }, { t: "끄기", on: () => ctx.act("affmode", { key: k, mode: "off" }) }]) } : null, "-", ...NK.filter(([q]) => q !== n.kind).map(([q, t]) => ({ t: `종류를 ${t}(으)로`, on: () => ctx.act("kind", { keys: [k], kind: q }) })), "-", { t: n.state === "off" ? "켜기" : "끄기", on: () => ctx.act("enable", { keys: [k], on: n.state === "off" }) }, n.parent && M.folders.has(n.parent) ? { t: "그룹에서 빼기", on: () => ctx.act("out", { key: k }) } : null, "-", { t: "지우기", icon: "trash", bad: true, on: () => ctx.act("remove", { keys: [k] }) }]); }
     if (nd && k?.startsWith("b:")) { const n = M.blocks.find((x) => x.id === k); const ids = [...picked].filter((q) => q.startsWith("b:")).map((q) => q.slice(2)); if (ids.length > 1) return ctx.menu(cx, cy, [{ t: `블럭 ${ids.length}개 지우기`, icon: "trash", bad: true, on: () => ctx.act("blk:remove", { ids }) }]); return blockMenu(cx, cy, n); }
@@ -499,7 +510,7 @@ export function mapEl(ctx) {
     const sy = e.target.closest(".sysn .sec[data-when]"); if (sy) { const w = sy.dataset.when; return ctx.menu(cx, cy, [{ t: "여기에 블럭 만들기", icon: "plus", on: () => ctx.act("blk:new", { part: { when: w === "tag" ? { t: "tag", name: "" } : { t: w } } }) }, "-", { t: "토글 만들기…", on: () => ctx.act("blk:tnew", { kind: "check" }) }]); }
     const rw = e.target.closest(".rowb[data-id^='b:']"); if (rw) { const n = M.blocks.find((x) => x.id === rw.dataset.id); if (n) return blockMenu(cx, cy, n); }
     if (nd) return ctx.menu(cx, cy, [{ t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }]); // 꾸미기·동작·변수 노드
-    if (k) { const f = [...M.folders.values()].find((x) => "f:" + x.fid === k); return ctx.menu(cx, cy, [...NK.map(([n, t]) => ({ t: `여기에 ${t} 노드`, icon: "plus", on: () => ctx.act("node", { kind: n, at: here }) })), { t: "여기에 하위 그룹…", icon: "folder", on: () => ctx.menu(cx, cy, GK.map(([g, t]) => ({ t: t + " 만들기", icon: "folder", on: () => ctx.act("newgroup", { kind: g, at: here }) }))) }, "-", { t: "이름 바꾸기", on: () => ctx.act("rename", { key: k }) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }, f.kind === "aff" ? { t: "하위 소속 고르기…", icon: "folder", on: () => ctx.act("affpick", { key: k }) } : null, f.kind !== "aff" && f.x.extentions?.da_folder ? { t: f.x.extentions.da_folder.deck ? "이벤트 덱 설정…" : "이벤트 덱으로…", icon: "book", on: () => ctx.act("deck", { key: k }) } : null, ...GK.filter(([g]) => g !== f.kind).map(([g, t]) => ({ t: `${t}(으)로 바꾸기`, on: () => ctx.act("gkind", { key: k, kind: g }) })), { t: fold.has(f.id) ? "펼치기" : "접기", on: () => { fold.has(f.id) ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, "-", { t: "그룹 풀기 (안의 것은 남김)", on: () => ctx.act("ungroup", { key: k }) }, { t: "그룹과 안의 것 모두 지우기", icon: "trash", bad: true, on: () => ctx.act("remove", { keys: [k], withKids: true }) }]); }
+    if (k) { const f = [...M.folders.values()].find((x) => "f:" + x.fid === k); return ctx.menu(cx, cy, [...NK.map(([n, t]) => ({ t: `여기에 ${t} 노드`, icon: "plus", on: () => ctx.act("node", { kind: n, at: here }) })), ...worldItems(cx, cy, here, true), { t: "여기에 하위 그룹…", icon: "folder", on: () => ctx.menu(cx, cy, GK.map(([g, t]) => ({ t: t + " 만들기", icon: "folder", on: () => ctx.act("newgroup", { kind: g, at: here }) }))) }, "-", { t: "이름 바꾸기", on: () => ctx.act("rename", { key: k }) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }, f.kind === "aff" ? { t: "하위 소속 고르기…", icon: "folder", on: () => ctx.act("affpick", { key: k }) } : null, f.kind !== "aff" && f.x.extentions?.da_folder ? { t: f.x.extentions.da_folder.deck ? "이벤트 덱 설정…" : "이벤트 덱으로…", icon: "book", on: () => ctx.act("deck", { key: k }) } : null, ...GK.filter(([g]) => g !== f.kind).map(([g, t]) => ({ t: `${t}(으)로 바꾸기`, on: () => ctx.act("gkind", { key: k, kind: g }) })), { t: fold.has(f.id) ? "펼치기" : "접기", on: () => { fold.has(f.id) ? fold.delete(f.id) : fold.add(f.id); ctx.redraw(); } }, "-", { t: "그룹 풀기 (안의 것은 남김)", on: () => ctx.act("ungroup", { key: k }) }, { t: "그룹과 안의 것 모두 지우기", icon: "trash", bad: true, on: () => ctx.act("remove", { keys: [k], withKids: true }) }]); }
     ctx.menu(cx, cy, [...make, "-", { t: "게이지 만들기 (턴마다 바뀌는 변수)…", icon: "var", on: () => ctx.act("gauge", { at: here }) }, { t: "상태 흐름 만들기 (단계·날씨·분위기)…", icon: "flow", on: () => ctx.act("flow", { at: here }) }, { t: "시계 만들기…", on: () => ctx.act("clock", { at: here }) }, { t: "업적 만들기…", on: () => ctx.act("achieve", { at: here }) }, { t: "엔딩 만들기…", on: () => ctx.act("ending", { at: here }) }, "-", { t: "전체 보기", on: fit }]);
   });
   el.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea,select")) return; const lore = [...picked].filter((q) => q.startsWith("n:") || q.startsWith("f:")), blks = [...picked, ...(sel?.startsWith("b:") && !picked.size ? [sel] : [])].filter((q) => q.startsWith("b:")).map((q) => q.slice(2));

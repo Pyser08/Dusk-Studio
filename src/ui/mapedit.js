@@ -6,14 +6,31 @@ import { newId } from "../../vendor/atelier/src/engine/util.js";
 import { setParent, syncRules, ruledView, syncOff } from "./map.js";
 
 export const NODE_KINDS = { person: ["인물", "이름이 나오면 켜져요 (이름 경계: '마리'가 '히마리'에 안 걸림)"], setting: ["설정", "활성화 키가 나오면 켜져요"], place: ["장소", "장소 항목 (그 장소가 켜지면 연결된 소속도)"], system: ["시스템", "항상 켜져요 (규칙·지시문)"] };
-export const GROUP_KINDS = { group: ["그룹", "묶어 두기만 해요"], aff: ["소속 그룹", "구성원 중 하나가 나오면 소속 정보도 켜져요"], setting: ["설정 그룹", "세계관·설정 모음"], system: ["시스템 그룹", "규칙·지시문 모음"] };
+export const GROUP_KINDS = { group: ["그룹", "묶어 두기만 해요"], aff: ["소속 그룹", "구성원 중 하나가 나오면 소속 정보도 켜져요"], setting: ["설정 그룹", "세계관·설정 모음"], system: ["시스템 그룹", "규칙·지시문 모음"], region: ["지역 그룹", "안의 장소가 켜지면 지역 설명(지형·기후·분위기)도 같이 켜져요. 지역 안에 지역을 넣어 대륙 > 나라 > 도시처럼 쌓아요"] };
 const SWATCH = ["#8ea2ff", "#c4b1ff", "#f2b8d6", "#f5c26b", "#9be3c8", "#8fd3ff", "#f58ea3", "#a4a7c9"]; // 아틀리에 FOLDER_SWATCHES와 같다
 const base = () => ({ key: "", secondkey: "", insertorder: 100, content: "", mode: "normal", alwaysActive: false, selective: false, useRegex: false });
 const plainName = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "");
 export const kindOf = (e) => e?.extentions?.da_kind || (e?.extentions?.da_place ? "place" : "");
 export const groupKindOf = (e) => e?.extentions?.da_folder?.kind || (e?.extentions?.da_folder?.aff ? "aff" : "group");
 // 그룹 안에서 만들 때 기본 노드 종류
-export const defaultNodeKind = (gk) => ({ aff: "person", setting: "setting", system: "system" })[gk] ?? "setting";
+export const defaultNodeKind = (gk) => ({ aff: "person", setting: "setting", system: "system", region: "place" })[gk] ?? "setting";
+// 지역 그룹: 엔진에서는 구성원을 데려오지 않는 소속(def 0)이다. 안의 장소(또는 구성원)가 켜지면 지역 설명이 들어가고,
+// 하위 지역이 켜지면 상위 지역도 켜지도록 자동 연쇄(auto: "region")를 단다. 폴더끼리의 연쇄라 지도에 선으로는 안 그려진다.
+export const regionAff = () => ({ def: 0, max: "", prob: {} });
+export function syncRegions(lore) {
+  let n = 0; const fm = new Map(); for (const e of lore ?? []) { const id = e?.extentions?.da_folder?.id; if (id) fm.set(id, e); }
+  const isRegion = (e) => e?.extentions?.da_folder?.kind === "region";
+  for (const e of fm.values()) {
+    const r = e.extentions?.da_rule; if (!r && !isRegion(e)) continue;
+    let up = null, p = fm.get(parentOf(e)), guard = 0; while (p && guard++ < 50) { if (isRegion(p)) { up = p; break; } p = fm.get(parentOf(p)); }
+    const want = isRegion(e) && up && ruleOf(up) ? ridOf(up) : null;
+    const chain = (r?.chain ?? []), cur = chain.find((c) => c.auto === "region");
+    if ((cur?.rid ?? null) === want) continue;
+    if (!r) continue;
+    r.chain = chain.filter((c) => c.auto !== "region"); if (want) r.chain.push({ rid: want, prob: 100, auto: "region" }); if (!r.chain.length) delete r.chain; n++;
+  }
+  return n;
+}
 
 function ruleFor(kind, e) {
   const r = { ...defaultRule(), scan: Math.max(1, Number(e?.scanDepth) || 4) };
@@ -40,15 +57,16 @@ export function newNode(o, k, kind = "setting", { parent = null, name } = {}) {
 }
 // 새 그룹 → 폴더 id
 export function newGroup(o, k, kind = "group", { parent = null, name } = {}) {
-  const lore = (o[k.lore] ??= []), id = newId(), n = lore.filter((x) => x.extentions?.da_folder?.id).length, aff = kind === "aff";
-  const e = { ...base(), comment: (aff ? AFF_PREFIX : "") + (name || "새 " + GROUP_KINDS[kind][0]), extentions: { da_folder: { id, color: SWATCH[n % SWATCH.length], kind, ...(aff ? { aff: defaultAff() } : {}) } } };
-  if (aff) { const rid = newId(), rule = { ...defaultRule(), on: true }; e.extentions.da_rid = rid; e.extentions.da_rule = rule; e.content = nativeContent("", rule, rid); }
+  const lore = (o[k.lore] ??= []), id = newId(), n = lore.filter((x) => x.extentions?.da_folder?.id).length, aff = kind === "aff", reg = kind === "region";
+  const e = { ...base(), comment: (aff ? AFF_PREFIX : "") + (name || "새 " + GROUP_KINDS[kind][0]), extentions: { da_folder: { id, color: SWATCH[n % SWATCH.length], kind, ...(aff ? { aff: defaultAff() } : reg ? { aff: regionAff() } : {}) } } };
+  if (aff || reg) { const rid = newId(), rule = { ...defaultRule(), on: true }; e.extentions.da_rid = rid; e.extentions.da_rule = rule; e.content = nativeContent("", rule, rid); }
   lore.push(e); if (parent) setParent(o, k, lore.length - 1, parent); syncRules(o, k);
   return id;
 }
 export function setGroupKind(o, k, i, kind) {
   const e = o[k.lore]?.[i], f = e?.extentions?.da_folder; if (!f) return false; const name = plainName(e); f.kind = kind;
-  if (kind === "aff") { f.aff ??= defaultAff(); e.comment = AFF_PREFIX + name; if (!ruleOf(e)) { const rid = e.extentions.da_rid ||= newId(), rule = { ...defaultRule(), on: true }; e.extentions.da_rule = rule; e.content = nativeContent("", rule, rid); } }
+  if (kind === "region") { f.aff = regionAff(); e.comment = name; if (!ruleOf(e)) { const rid = e.extentions.da_rid ||= newId(), rule = { ...defaultRule(), on: true }; e.extentions.da_rule = rule; e.content = nativeContent("", rule, rid); } }
+  else if (kind === "aff") { f.aff = f.aff && Number(f.aff.def) !== 0 ? f.aff : defaultAff(); e.comment = AFF_PREFIX + name; if (!ruleOf(e)) { const rid = e.extentions.da_rid ||= newId(), rule = { ...defaultRule(), on: true }; e.extentions.da_rule = rule; e.content = nativeContent("", rule, rid); } }
   else { delete f.aff; e.comment = name; if (ruleOf(e) && !e.content?.replace(/@@\w+.*|\{\{[^}]*\}\}|\s/g, "")) { delete e.extentions.da_rule; e.content = ""; } }
   syncRules(o, k); return true;
 }

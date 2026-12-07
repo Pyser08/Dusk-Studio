@@ -553,7 +553,6 @@ function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e
   globalThis.fetch = async (u, o = {}) => { const url = typeof u === "string" ? u : u instanceof URL ? u.href : null; if (url === "/proxy2") { if (o.body) note(o.body); return f0(u, o); }
     if (url && /^https?:/.test(url)) { if (o.body) note(o.body); const m = (o.method ?? "GET").toUpperCase(); return f0("/proxy2", { method: m, signal: o.signal, body: ["GET", "HEAD"].includes(m) ? undefined : o.body, headers: { "risu-url": encodeURIComponent(url), "risu-header": encodeURIComponent(JSON.stringify(Object.fromEntries(new Headers(o.headers ?? {})))) } }); }
     return f0(u, o); };
-  setComfyJobsEnv({ api, saveAsset: (b, n) => E().saveAsset(b, "", n), openSd: (t) => comfySd(t),
-    withTarget: (t, fn) => { const o = t?.kind === "module" ? db().modules?.find((m) => m.id === t.id) : db().characters.find((c) => c.chaId === t?.id) ?? db().characters[t?.index]; if (!o) throw new Error("그 봇을 찾지 못했어요"); if (o === cur()) change("", () => fn(o)); else { fn(o); dirty(); } } });
+  setComfyJobsEnv({ api, saveAsset: (b, n) => E().saveAsset(b, "", n), openSd: (t) => comfySd(t) });
   setPersonRender((e) => { const v = ruledView(e); v.content = withBlock(stripBlock(v.content), e.comment, e.extentions.da_person); }); layout(); watchPart(); watchTranslateKey(); E().checkImportRecovery(); await E().retryImportRollback(); choose(); alerts(); draw(); setTimeout(() => updateFlow(false), 4000); preloadStudio(); addEventListener("beforeunload", () => { clearTimeout(timer); write(); }); globalThis.__duskReady = true;
 })().catch((e) => { console.error(e); document.getElementById("app").textContent = "시작 오류: " + (e?.message ?? e); });

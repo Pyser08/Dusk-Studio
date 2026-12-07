@@ -33,4 +33,4 @@ Claude·ChatGPT 구독이 있으면 API 키 없이 쓸 수 있어요. Claude Cod
 `tests/insight.mjs`(점검·근거) · `tests/engine.mjs`(엔진만) · `tests/app.mjs`(앱 전체, 임시 데이터·가짜 모델)
 
 ## 공개 배포 전
-RisuBard 코드(GPL-3.0)가 앱에 직접 들어가므로 배포하면 앱 전체에 GPL-3.0이 걸려요. Dusk Atelier 허락제 라이선스와 함께 둘 수 있는지 먼저 정해야 해요.
+앱은 **AGPL-3.0**으로 배포해요(2026-12-07, LICENSE·NOTICE.md). RisuBard 엔진(GPL-3.0-only)을 묶어 쓰는데 GPL-3.0 제13조로 AGPL과 함께 쓸 수 있고, Dusk Comfy(AGPL)를 앱 안에 함께 넣어요. 함께 든 코드의 원래 라이선스는 NOTICE.md에 있어요.

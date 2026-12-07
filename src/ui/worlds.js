@@ -7,7 +7,9 @@ import { ruledView, syncRules } from "./map.js";
 
 const lines = (...a) => a.map((x) => x + ":").join("\n") + "\n";
 // [id, 이름, 기본 종류(person·setting·place·system) 또는 그룹(g:aff·g:region), 설명, 본문]
-const T = (id, name, base, desc, body) => ({ id, name, base, desc, body });
+const T = (id, name, base, desc, body, attach = false) => ({ id, name, base, desc, body, attach });
+// 인물에 붙는 노드(attach): 지도에서 인물 노드 옆으로 끌면 착 붙고, 그 인물이 켜지면 같이 켜진다 (extentions.da_attach = 인물 rid)
+export const ATTACH_IDS = new Set(["modern.job", "fantasy.relic", "fantasy.class", "historic.office", "wuxia.art", "power.ability", "slice.habit", "romance.memory", "scifi.implant"]);
 
 export const WORLDS = [
   { id: "modern", name: "현대", axis: "era", desc: "지금 현실과 비슷한 세상", packs: [], nodes: [
@@ -23,7 +25,8 @@ export const WORLDS = [
     T("land", "대륙·지방", "g:region", "넓은 지역. 안의 장소가 켜지면 지역 설명도 (기후·지형·서식종은 지역 칸에서)", ""),
     T("god", "신·종교", "setting", "신과 교단", lines("신 이름", "맡은 것", "교단·성직자", "가르침·금기", "기적")),
     T("monster", "몬스터", "setting", "마물·괴수", lines("이름", "생김새", "사는 곳", "위험도", "약점", "얻을 수 있는 것")),
-    T("relic", "유물·마법 물건", "setting", "전설의 무기·마법 도구", lines("이름", "생김새", "힘", "대가·저주", "지금 있는 곳")) ] },
+    T("relic", "유물·마법 물건", "setting", "전설의 무기·마법 도구", lines("이름", "생김새", "힘", "대가·저주", "지금 있는 곳")),
+    T("class", "직업·클래스", "setting", "전사·마법사 같은 인물의 직업", lines("클래스 이름", "주로 하는 일", "쓰는 기술·마법", "장비", "약점")) ] },
   { id: "historic", name: "과거·사극", axis: "era", desc: "실제 역사나 옛날풍 세상", packs: [], nodes: [
     T("era", "시대 배경", "system", "언제·어떤 정세인지 (늘 켜짐)", lines("시대(실제 역사·가상)", "임금·정세", "기술·생활 수준", "말투(하오체·하게체…)")),
     T("rank", "신분 제도", "system", "신분 계급과 그 무게", lines("신분 계급(위→아래)", "신분마다 할 수 있는 일·못 하는 일", "신분이 드러나는 것(옷·말씨)", "신분을 바꾸는 길")),
@@ -40,7 +43,8 @@ export const WORLDS = [
     T("planet", "행성·정거장", "g:region", "행성·정거장·구역. 안의 장소가 켜지면 지역 설명도 (기후·지형·서식종은 지역 칸에서)", lines("중력·대기", "주요 시설")),
     T("ship", "함선", "setting", "우주선", lines("이름·등급", "크기·승무원", "무장·장비", "특징·버릇")),
     T("corp", "기업·연합", "g:aff", "거대 기업·국가 연합. 구성원이 나오면 정보도", lines("하는 일", "본거지", "힘", "숨은 목적")),
-    T("android", "안드로이드·AI", "person", "기계 인물", lines("모델", "외형", "성격·말투", "제약(명령 규칙)", "숨은 비밀")) ] },
+    T("android", "안드로이드·AI", "person", "기계 인물", lines("모델", "외형", "성격·말투", "제약(명령 규칙)", "숨은 비밀")),
+    T("implant", "사이버웨어·개조", "setting", "인물 몸에 심은 기계·개조", lines("이름", "어디에", "할 수 있는 것", "부작용·유지비")) ] },
   { id: "slice", name: "일상물", axis: "genre", desc: "잔잔한 하루하루", packs: ["style"], nodes: [
     T("day", "하루 흐름", "system", "아침부터 밤까지의 흐름 (늘 켜짐)", lines("아침", "낮", "저녁", "밤", "주말·휴일")),
     T("haunt", "단골 장소", "place", "자주 들르는 곳", lines("어떤 곳", "주인·직원", "늘 시키는 것", "얽힌 추억")),
@@ -72,6 +76,7 @@ export const WORLDS = [
 ];
 const byId = new Map(WORLDS.map((w) => [w.id, w]));
 export const worldOf = (id) => byId.get(id) ?? null;
+export const canAttach = (ref) => ATTACH_IDS.has(String(ref ?? ""));
 export const templateOf = (ref) => { const [w, n] = String(ref ?? "").split("."); return byId.get(w)?.nodes.find((x) => x.id === n) ?? null; };
 // 지도 표시용: 이 항목이 어느 세계관 노드인지 (없으면 null)
 export const wnodeName = (e) => { const r = e?.extentions?.da_wnode; return r && String(r).endsWith(".overview") ? "세계관 개요" : templateOf(r)?.name ?? null; };

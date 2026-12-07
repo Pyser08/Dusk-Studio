@@ -12,7 +12,7 @@ import { newId } from "../../vendor/atelier/src/engine/util.js";
 import { syncBlocks, isBlockStore, blocksOf, isBlockTrigger } from "./blockstore.js";
 import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, getAt } from "./blockedit.js";
 import { PACKS } from "./packs.js";
-import { WORLDS, wnodeName } from "./worlds.js";
+import { WORLDS, wnodeName, canAttach } from "./worlds.js";
 import { stripRegion } from "./region.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
@@ -25,6 +25,17 @@ export function ensureRule(e) {
   const x = (e.extentions ??= {}); if (!x.da_rid) x.da_rid = newId();
   if (!ruleOf(e)) { const rule = { ...defaultRule(), scan: Math.max(1, Number(e.scanDepth) || 4) }; x.da_rule = rule; e.content = nativeContent(e.content ?? "", rule, x.da_rid); }
   return x.da_rid;
+}
+// 인물에 붙은 노드(da_attach = 인물 rid): 인물이 켜지면 같이 켜지게 인물 규칙에 자동 연쇄(auto: "attach")를 단다. 지도에는 선 대신 인물 옆에 붙여 보여 준다
+export function syncAttach(lore) {
+  let n = 0; const byRid = new Map(); for (const e of lore ?? []) { const r = e?.extentions?.da_rid; if (r) byRid.set(r, e); }
+  const want = new Map(); // 인물 rid → [붙은 rid]
+  for (const e of lore ?? []) { const pr = e?.extentions?.da_attach; if (!pr) continue; const p = byRid.get(pr); if (!p || p === e || p.extentions?.da_kind !== "person") { delete e.extentions.da_attach; n++; continue; } const me = ensureRule(e); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(me); }
+  for (const e of lore ?? []) { const rid = e?.extentions?.da_rid, r = e?.extentions?.da_rule, w = want.get(rid) ?? [];
+    if (!w.length && !(r?.chain ?? []).some((c) => c.auto === "attach")) continue; if (w.length) ensureRule(e); const rr = e.extentions.da_rule;
+    const cur = (rr.chain ?? []).filter((c) => c.auto === "attach").map((c) => c.rid).sort().join(","), nx = [...w].sort().join(","); if (cur === nx) continue;
+    rr.chain = [...(rr.chain ?? []).filter((c) => c.auto !== "attach"), ...w.map((rid2) => ({ rid: rid2, prob: 100, auto: "attach" }))]; if (!rr.chain.length) delete rr.chain; n++; }
+  return n;
 }
 // 편집 칸에서는 본문만 보여 주고, 고치면 다시 감싼다. '언제나 활성화'는 규칙의 조건을 비우는 것(빈 조건 = 매 턴 켜짐)
 export function ruledView(e) {
@@ -65,7 +76,7 @@ export function syncOff(lore) {
   }
   return n;
 }
-export function syncRules(o, k) { const fixed = syncRegions(o[k.lore]) + riskReach(o[k.lore]) + syncOff(o[k.lore]) + (syncBlocks(o, k) ? 1 : 0); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
+export function syncRules(o, k) { const fixed = syncRegions(o[k.lore]) + syncAttach(o[k.lore]) + riskReach(o[k.lore]) + syncOff(o[k.lore]) + (syncBlocks(o, k) ? 1 : 0); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
 export const chainOf = (a, b) => (ruleOf(a)?.chain ?? []).find((c) => c.rid === ridOf(b)) ?? null;
 // dir: { ab: 확률|null, ba: 확률|null } — null이면 그 방향을 없앤다
 export function setChain(o, k, ai, bi, dir) {
@@ -97,14 +108,14 @@ export function mapModel(o, k) {
   lore.forEach((x, i) => { const fid = folderIdOf(x); if (fid) folders.set(fid, { id: "f:" + fid, fid, i, name: NAME(x).replace(/^\[(소속|장소)\]\s*/, ""), parent: parentOf(x), x, kids: [], subs: [], kind: x.extentions?.da_folder?.kind || (x.extentions?.da_folder?.aff || /^\[소속\]/.test(x.comment ?? "") ? "aff" : "group") }); });
   lore.forEach((x, i) => {
     if (folderIdOf(x) || isBlockStore(x)) return;
-    const rule = ruleOf(x), n = { id: "l" + i, t: "lore", i, aff: personAff(x), kind: x.extentions?.da_kind || (x.extentions?.da_place ? "place" : ""), name: NAME(x).replace(/^\[장소\]\s*/, ""), x, rule, parent: parentOf(x), state: x.enabled === false ? "off" : (rule ? !(rule.cond ?? []).length : x.alwaysActive) ? "always" : "idle", group: rule?.group?.trim() || "", keys: (x.key ?? "").split(",").map((s) => s.trim()).filter(Boolean) };
+    const rule = ruleOf(x), n = { id: "l" + i, t: "lore", i, aff: personAff(x), kind: x.extentions?.da_kind || (x.extentions?.da_place ? "place" : ""), name: NAME(x).replace(/^\[장소\]\s*/, ""), x, rule, attach: x.extentions?.da_attach || null, parent: parentOf(x), state: x.enabled === false ? "off" : (rule ? !(rule.cond ?? []).length : x.alwaysActive) ? "always" : "idle", group: rule?.group?.trim() || "", keys: (x.key ?? "").split(",").map((s) => s.trim()).filter(Boolean) };
     nodes.push(n); const rid = ridOf(x); if (rid) byRid.set(rid, n);
     const io = varsIn(x.content); for (const s of rule?.set ?? []) if (s.name) io.w.push(String(s.name).trim()); for (const c of rule?.cond ?? []) if (c.t === "var" && c.name) io.r.push(String(c.name).trim());
     for (const a of uniq(io.r)) { v(a).r.push(n.id); edges.push({ kind: "read", from: "v:" + a, to: n.id }); }
     for (const a of uniq(io.w)) { v(a).w.push(n.id); edges.push({ kind: "write", from: n.id, to: "v:" + a }); }
   });
   const pc = (p) => (p != null && Number(p) !== 100 ? p + "%" : "");
-  for (const n of nodes) for (const c of n.rule?.chain ?? []) { const t = byRid.get(c.rid); if (!t || t === n) continue; const back = edges.find((e) => e.kind === "chain" && e.from === t.id && e.to === n.id); if (back) { back.both = true; back.pba = c.prob; back.label = back.pab === c.prob ? pc(c.prob) : `${back.pab ?? 100}% ⇄ ${c.prob ?? 100}%`; } else edges.push({ kind: "chain", from: n.id, to: t.id, a: n, b: t, pab: c.prob, label: [pc(c.prob), Number(c.delay) >= 1 ? `⏳${c.delay}턴` : ""].filter(Boolean).join(" ") }); }
+  for (const n of nodes) for (const c of n.rule?.chain ?? []) { const t = byRid.get(c.rid); if (!t || t === n || c.auto) continue; const back = edges.find((e) => e.kind === "chain" && e.from === t.id && e.to === n.id); if (back) { back.both = true; back.pba = c.prob; back.label = back.pab === c.prob ? pc(c.prob) : `${back.pab ?? 100}% ⇄ ${c.prob ?? 100}%`; } else edges.push({ kind: "chain", from: n.id, to: t.id, a: n, b: t, pab: c.prob, label: [pc(c.prob), Number(c.delay) >= 1 ? `⏳${c.delay}턴` : ""].filter(Boolean).join(" ") }); }
   for (const n of nodes) for (const c of n.rule?.cond ?? []) if ((c.t === "with" || c.t === "without") && byRid.get(c.rid)) edges.push({ kind: c.t, from: byRid.get(c.rid).id, to: n.id });
   // 장소 → 소속·그룹 (da_place.links = 폴더 id)
   for (const n of nodes) for (const fid of n.x.extentions?.da_place?.links ?? []) if (folders.has(fid)) edges.push({ kind: "place", from: n.id, to: "f:" + fid });
@@ -214,7 +225,7 @@ export function mapEl(ctx) {
     h("div", { class: "gd-body" + (n.desc ? "" : " empty") }, n.desc ? n.desc.slice(0, 120) + (n.desc.length > 120 ? "…" : "") : n.region ? "눌러서 이 지역의 지형·기후·분위기·다스리는 세력을 적어 주세요" : "눌러서 이 장소(소속)의 설명을 적어 주세요"),
     h("div", { class: "keys2" }, h("span", { class: "kl" }, "켜짐"), h("span", { class: "kn" }, "구성원이 나오면")));
   const loreNode = (n) => { if (n.gdesc) return gdescNode(n); const kc = n.kind || (n.rule ? "" : ""), links = linksOf(n), r = n.rule ?? {}, sets = (r.set ?? []).filter((x) => x.name), conds = (r.cond ?? []).filter((c) => c.t === "var" || c.t === "turn" || c.t === "text"), gim = gimText(n);
-    return h("div", { "data-key": keyOfNode(n), "data-id": n.id, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2 s-${n.state}${picked.has(keyOfNode(n)) ? " picked" : ""}${mk[n.name] ? " m-" + mk[n.name] : ""}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}`, title: [STATE[n.state], ctx.why?.get(n.i)].filter(Boolean).join("\n"), onclick: (e) => { if (e.target.closest(".ref")) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) return togglePick(keyOfNode(n)); setPick([]); ctx.pick(n); } },
+    return h("div", { "data-key": keyOfNode(n), "data-id": n.id, "data-person": n.kind === "person" ? ridOf(n.x) : null, "data-att": n.attach || canAttach(n.x.extentions?.da_wnode) ? "1" : null, "data-dock": n.attach, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2${n.attach ? " docked" : ""} s-${n.state}${picked.has(keyOfNode(n)) ? " picked" : ""}${mk[n.name] ? " m-" + mk[n.name] : ""}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}`, title: [STATE[n.state], ctx.why?.get(n.i)].filter(Boolean).join("\n"), onclick: (e) => { if (e.target.closest(".ref")) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) return togglePick(keyOfNode(n)); setPick([]); ctx.pick(n); } },
       h("span", { class: "pt", title: "끌어서 다른 로어북에 놓으면 연쇄 (이게 켜지면 그것도 켜짐)", "data-tip": "끌어서 잇기", onpointerdown: (e) => startLink(e, n) }),
       h("div", { class: "hd" }, n.x.comment || n.x.key ? h("b", { class: "ell" }, n.name) : h("b", { class: "ell noname" }, "이름을 적어 주세요"), n.state === "active" ? h("i", { class: "ondot", title: "이번에 켜짐" }) : null, mk[n.name] ? h("span", { class: "pm" }, MK[mk[n.name]]) : null, kc ? h("span", { class: "kb kb-" + kc, title: wnodeName(n.x) ? `세계관 노드 (${KB[kc]})` : null }, wnodeName(n.x) ?? KB[kc]) : h("span", { class: "kb kb-lore" }, "로어북")),
       h("div", { class: "keys2" }, h("span", { class: "kl" }, "키"), n.state === "always" ? h("span", { class: "kn" }, "언제나 활성화") : n.keys.length ? [...n.keys.slice(0, 4).map((x) => h("span", { class: "kc" }, x)), n.keys.length > 4 ? h("span", { class: "kn" }, `+${n.keys.length - 4}`) : null] : h("span", { class: "kn" }, n.state === "off" ? "꺼 둠" : "없음")),
@@ -434,7 +445,15 @@ export function mapEl(ctx) {
     // 2) 상자 안에서 겹친 것은 밀어내고(방금 옮긴 것은 그대로), 상자는 안에 든 것이 다 들어가게 늘린다 (안쪽 상자부터)
     const fixed = ctx.fixed ?? [], sizeOf = (c) => { const q = L[c.dataset.key]; return { key: c.dataset.key, x: q.x, y: q.y, w: c.offsetWidth || q.w, h: c.offsetHeight || q.h }; };
     const moved = ctx.moved ?? [];
-    const settle = (box, dir) => { const cs = kids(box).filter((c) => L[c.dataset.key] && !c.classList.contains("ghost")), mine = cs.filter((c) => moved.includes(c.dataset.key)).map((c) => c.dataset.key), mv = mine.length ? placeFree(cs.map(sizeOf), mine, { minY: box === inner ? 0 : GRID * 2 }) : resolveOverlaps(cs.map(sizeOf), fixed, dir);
+    // 인물에 붙은 노드: 같은 상자 안 인물의 오른쪽에 위에서부터 붙인다. 겹침 풀기에서는 인물+붙은 것을 한 덩어리로 본다
+    const docksOf = (box, pe) => kids(box).filter((c) => c.dataset.dock && c.dataset.dock === pe.dataset.person);
+    const isDocked = (box, c) => !!c.dataset.dock && kids(box).some((p) => p.dataset.person === c.dataset.dock);
+    const dockIn = (box) => { for (const pe of kids(box).filter((c) => c.dataset.person)) { const pv = L[pe.dataset.key]; if (!pv) continue; let y = pv.y;
+      for (const d of docksOf(box, pe)) { const dv = (L[d.dataset.key] ??= { w: 8 * GRID, h: 3 * GRID }), nx = pv.x + (pe.offsetWidth || pv.w); if (dv.x !== nx || dv.y !== y || dv.p !== pv.p) { dv.x = nx; dv.y = y; dv.p = pv.p; changed = true; } d.style.left = dv.x + "px"; d.style.top = dv.y + "px"; y += (d.offsetHeight || dv.h) + 4; } } };
+    const sizeOf0 = sizeOf;
+    const sizeOfB = (box) => (c) => { const z = sizeOf0(c); if (!c.dataset.person) return z; const ds = docksOf(box, c); if (!ds.length) return z; return { ...z, w: z.w + Math.max(...ds.map((d) => d.offsetWidth || L[d.dataset.key]?.w || 0)), h: Math.max(z.h, ds.reduce((t, d) => t + (d.offsetHeight || L[d.dataset.key]?.h || 0) + 4, 0)) }; };
+    const settle = (box, dir) => { dockIn(box); settle0(box, dir); dockIn(box); };
+    const settle0 = (box, dir) => { const sizeOf = sizeOfB(box); const cs = kids(box).filter((c) => L[c.dataset.key] && !c.classList.contains("ghost") && !isDocked(box, c)), mine = cs.filter((c) => moved.includes(c.dataset.key)).map((c) => c.dataset.key), mv = mine.length ? placeFree(cs.map(sizeOf), mine, { minY: box === inner ? 0 : GRID * 2 }) : resolveOverlaps(cs.map(sizeOf), fixed, dir);
       for (const c of cs) { const m = mv[c.dataset.key]; if (!m) continue; Object.assign(L[c.dataset.key], m); c.style.left = m.x + "px"; c.style.top = m.y + "px"; changed = true; } };
     for (const b of [...inner.querySelectorAll("[data-box]")].reverse()) { if (!b.classList.contains("shut")) settle(b, "y"); if (b.classList.contains("shut")) continue; const v = L[b.dataset.key]; let mw = 0, mh = 0; for (const c of kids(b)) { const q = L[c.dataset.key]; if (!q) continue; mw = Math.max(mw, q.x + (c.offsetWidth || q.w) + GRID / 2); mh = Math.max(mh, q.y + (c.offsetHeight || q.h) + GRID / 2); } if (mw > v.w || mh > v.h) { v.w = Math.max(v.w, snap(mw + GRID / 2)); v.h = Math.max(v.h, snap(mh + GRID / 2)); b.style.width = v.w + "px"; b.style.height = v.h + "px"; changed = true; } }
     settle(inner, "x"); ctx.fixed = null; ctx.moved = null;
@@ -447,12 +466,17 @@ export function mapEl(ctx) {
     e.stopPropagation(); closePop(); const k = it.dataset.key, v = L[k]; if (!v) return; const sx = e.clientX, sy = e.clientY, o = { ...v }; let moved = false;
     // 고른 것 중 하나를 끌면 고른 것 전부를 같이 옮긴다 (각자 자기 상자 안에서, 상자는 안 바꾼다)
     const group = !rz && picked.has(k) && picked.size > 1 ? [...picked].filter((q) => q !== k && L[q]).map((q) => ({ q, el: inner.querySelector(`[data-key="${CSS.escape(q)}"]`), o: { ...L[q] } })).filter((g) => g.el) : [];
+    // 인물을 끌면 붙은 노드도 같이 / 붙일 수 있는 노드를 인물 옆에 놓으면 착 붙는다
+    const pbox = it.parentElement.closest("[data-box]") ?? inner, docks = !rz && it.dataset.person ? kids(pbox).filter((c) => c.dataset.dock === it.dataset.person && L[c.dataset.key]).map((c) => ({ q: c.dataset.key, el: c, o: { ...L[c.dataset.key] } })) : [];
+    const canDock = !rz && !group.length && it.dataset.att === "1";
     const move = (ev) => { const dx = (ev.clientX - sx) / vp.z, dy = (ev.clientY - sy) / vp.z; if (!moved && Math.hypot(dx, dy) < 4) return; moved = true; el.classList.add("dragging"); it.classList.add("moving");
       if (rz) { const minW = it.dataset.box ? 180 : 120, minH = it.dataset.box ? 88 : 40; v.w = Math.max(minW, snap(o.w + dx)); v.h = Math.max(minH, snap(o.h + dy)); it.style.width = v.w + "px"; it.style.height = v.h + "px"; }
-      else { v.x = snap(o.x + dx); v.y = snap(o.y + dy); it.style.left = v.x + "px"; it.style.top = v.y + "px"; if (!group.length) dropAt(ev, it); for (const g of group) { const w = L[g.q]; w.x = snap(g.o.x + dx); w.y = snap(g.o.y + dy); g.el.style.left = w.x + "px"; g.el.style.top = w.y + "px"; } }
+      else { v.x = snap(o.x + dx); v.y = snap(o.y + dy); it.style.left = v.x + "px"; it.style.top = v.y + "px"; if (canDock) dockHint(personNear(ev.clientX, ev.clientY, it)); if (!group.length) dropAt(ev, it); for (const g of docks) { const w = L[g.q]; w.x = snap(g.o.x + dx); w.y = snap(g.o.y + dy); g.el.style.left = w.x + "px"; g.el.style.top = w.y + "px"; } for (const g of group) { const w = L[g.q]; w.x = snap(g.o.x + dx); w.y = snap(g.o.y + dy); g.el.style.left = w.x + "px"; g.el.style.top = w.y + "px"; } }
       wire(); };
     const up = (ev) => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); it.classList.remove("moving"); for (const d of inner.querySelectorAll(".dropin")) d.classList.remove("dropin"); setTimeout(() => el.classList.remove("dragging"));
-      if (!moved) return; const tgt = rz || group.length ? null : dropAt(ev, it), cur = it.parentElement.closest("[data-box]");
+      dockHint(null); if (!moved) return;
+      if (canDock) { const pe = personNear(ev.clientX, ev.clientY, it); if (pe && pe.dataset.person !== it.dataset.dock) { ctx.moved = [k]; return ctx.act("attach", { key: k, person: pe.dataset.key }); } if (!pe && it.dataset.dock) { ctx.moved = [k]; ctx.saveLayout?.(); return ctx.act("detach", { key: k }); } if (pe) { freeLayout(); wire(); return; } }
+      const tgt = rz || group.length ? null : dropAt(ev, it), cur = it.parentElement.closest("[data-box]");
       const lore = k.startsWith("n:") || k.startsWith("f:"), out = lore && !rz && !group.length && !tgt && cur?.dataset.box === "folder";
       if ((tgt && tgt !== cur) || out) { // 다른 상자로(또는 폴더 밖 판으로): 놓은 자리를 새 기준으로 바꾸고, 로어북이면 실제 폴더도 옮긴다
         const r = it.getBoundingClientRect(), pb = (tgt ?? inner).getBoundingClientRect(); v.x = Math.max(0, snap((r.left - pb.left) / vp.z)); v.y = Math.max(tgt ? GRID : 0, snap((r.top - pb.top) / vp.z)); v.p = tgt ? tgt.dataset.key : "";
@@ -463,6 +487,9 @@ export function mapEl(ctx) {
       if (rz) ctx.fixed = [k]; else ctx.moved = [k, ...group.map((g) => g.q)]; ctx.saveLayout?.(); freeLayout(); wire(); }; // 크기를 키웠으면 주변이 비키고, 옮겼으면 옮긴 것이 빈칸으로
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   });
+  // 인물 노드 찾기: 포인터가 인물 노드 위이거나 그 오른쪽 옆(붙은 노드 자리)이면 그 인물
+  function personNear(cx, cy, self = null) { const pad = 72 * vp.z; for (const pe of inner.querySelectorAll(".nd[data-person]")) { if (pe === self) continue; const r = pe.getBoundingClientRect(); if (cx >= r.left && cx <= r.right + pad && cy >= r.top - 8 && cy <= r.bottom + 8 + (pe.dataset.person ? inner.querySelectorAll(`[data-dock="${CSS.escape(pe.dataset.person)}"]`).length * 60 * vp.z : 0)) return pe; } return null; }
+  function dockHint(pe) { for (const d of inner.querySelectorAll(".dockin")) d.classList.remove("dockin"); pe?.classList.add("dockin"); }
   // 놓을 수 있는 상자: 로어북·폴더 → 세계 열이나 폴더(자기 안 빼고), 나머지 → 원래 열
   function dropAt(ev, it) {
     for (const d of inner.querySelectorAll(".dropin")) d.classList.remove("dropin");
@@ -544,7 +571,10 @@ export function mapEl(ctx) {
   // 팔레트에서 끌어 놓기: 블럭 줄 위면 그 블럭에 붙이기 { id }, 시스템 노드 위면 그 때의 새 블럭 { when }, 그 밖의 판이면 새 블럭 {}
   el.dropTarget = (cx, cy) => { const t = document.elementFromPoint(cx, cy); if (!t || !el.contains(t)) return null; const r = t.closest(".rowb[data-id^='b:']"); if (r) return { id: r.dataset.id.slice(2) }; const sec = t.closest(".sysn .sec[data-when]"); if (sec) return { when: sec.dataset.when }; return { at: null }; };
   el.hiliteDrop = (cx, cy) => { for (const d of inner.querySelectorAll(".drop")) d.classList.remove("drop"); const t = document.elementFromPoint(cx, cy); const x = t?.closest(".rowb[data-id^='b:']") ?? t?.closest(".sysn .sec"); if (x && el.contains(x)) x.classList.add("drop"); };
-  el.center = () => null;
+  el.center = () => null; el.centerAt = () => centerAt();
+  // 팔레트(세계관 노드)에서 끌어 놓기: 놓은 자리(상자·좌표)와, 인물 옆이면 그 인물
+  el.placeAt = (cx, cy) => { const t = document.elementFromPoint(cx, cy); if (!t || !el.contains(t)) return null; const pe = personNear(cx, cy); return { at: at(cx, cy), person: pe?.dataset.key ?? null }; };
+  el.dockHintAt = (cx, cy, on) => dockHint(on && cx >= 0 ? personNear(cx, cy) : null);
   el.addEventListener("pointerover", (e) => { const id = e.target.closest?.("[data-id]")?.dataset.id; if (id === el.hov) return; el.hov = id; for (const p of svg.querySelectorAll(".w")) p.classList.toggle("hov", !!id && (p.dataset.a === id || p.dataset.b === id)); });
   return el;
 }

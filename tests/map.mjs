@@ -331,3 +331,20 @@ test("지역 정보: 고른 값·칸이 지역 설명 끝 자동 글로, 사람�
   ruledView(e).content = withRegion("", "에르딘", r); const M = mapModel(o, k); const g = M.top[0].kids[0];
   assert.ok(g.gdesc && /규모: 나라/.test(g.desc) && !g.desc.includes("{{"), g.desc);
 });
+
+test("인물에 붙은 노드: 인물이 켜지면 같이 켜지고, 지도에는 연쇄 선 없이 붙은 표시만", async () => {
+  const { newNode } = await import("../src/ui/mapedit.js");
+  const { newWorldNode, canAttach } = await import("../src/ui/worlds.js");
+  const { syncRules } = await import("../src/ui/map.js");
+  const { collectManaged, evaluate } = await import("../vendor/atelier/src/engine/lorerules.js");
+  assert.ok(canAttach("power.ability") && !canAttach("fantasy.realm"));
+  const o = { globalLore: [], triggerscript: [] }, L = o.globalLore;
+  const pi = newNode(o, k, "person", { name: "유나" }); L[pi].key = "유나";
+  const { i: ai } = newWorldNode(o, k, "power.ability", { name: "염동력" }); L[ai].key = "염동력";
+  L[ai].extentions.da_attach = L[pi].extentions.da_rid; syncRules(o, k);
+  assert.deepEqual(L[pi].extentions.da_rule.chain, [{ rid: L[ai].extentions.da_rid, prob: 100, auto: "attach" }]);
+  const M = mapModel(o, k); assert.equal(M.edges.filter((e) => e.kind === "chain").length, 0); assert.equal(M.nodes.find((n) => n.i === ai).attach, L[pi].extentions.da_rid);
+  const r = evaluate({ items: collectManaged(L), messages: [{ role: "user", data: "유나야 안녕" }], turn: 1, rng: () => 0.5 });
+  assert.ok(r.fired.map((x) => x.rid ?? x).includes(L[ai].extentions.da_rid), "인물이 켜지면 붙은 능력도");
+  delete L[ai].extentions.da_attach; syncRules(o, k); assert.ok(!(L[pi].extentions.da_rule.chain ?? []).length, "떼면 자동 연쇄도 빠짐");
+});

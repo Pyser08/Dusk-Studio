@@ -8,8 +8,9 @@ import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults, HUD
 import { blockText } from "./blockedit.js";
 import { buildBlockLua } from "../../vendor/atelier/src/engine/blockslua.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
+import { WORLDS, canAttach } from "./worlds.js";
 
-const LS = { fold: "dusk.pal.fold", tab: "dusk.pal.tab", recent: "dusk.pal.recent" };
+const LS = { fold: "dusk.pal.fold", tab: "dusk.pal.tab", recent: "dusk.pal.recent", wfold: "dusk.pal.wfold" };
 const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장 못 함 */ } } };
 const C = 22;
 const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x))); // 리스 DB 값은 프록시라 structuredClone이 안 됨
@@ -82,12 +83,37 @@ export function paletteEl(env) {
   return sizable(h("aside", { class: "bpal" },
     h("div", { class: "ph" }, h("b", { title: "블럭 팔레트 (Dusk 기능): 언제·만약·하기를 골라 자동 동작을 짜요. 저장하면 트리거(Lua)로 봇에 들어가요" }, "블럭 팔레트"), h("span", { class: "grow" }), I("side", "팔레트 접기", () => { ls.set(LS.fold, true); env.redraw(); })),
     search,
-    h("div", { class: "seg ptabs" }, [["packs", "꾸러미", "여러 블럭을 묶은 완성 기능(상태 태그·상태창 등)"], ["blocks", "블럭", "언제·만약·하기·토글 낱개"]].map(([k, t, tip]) => h("button", { title: tip, class: tab === k ? "on" : "", onclick: () => { ls.set(LS.tab, k); env.redrawPal(); } }, t))),
-    tab === "packs" ? h("div", { class: "plist" }, PACKS.filter((p) => !q || (p.name + p.desc).includes(q)).map((p) => { const have = d.blocks.some((b) => b.pack === p.id) || d.toggles.some((t) => t.pack === p.id); return h("button", { class: "pk2" + (p.ready ? "" : " soon"), disabled: !p.ready, title: p.desc, onclick: () => openPack(env, p.id) }, h("span", { class: "pn" }, p.name, have ? h("small", { class: "pin" }, " · 깔려 있음") : null, p.ready ? null : h("small", { class: "mu" }, " · 준비 중")), h("small", { class: "pe" }, p.desc)); }), h("p", { class: "mu small ptip" }, "꾸러미 = 여러 블럭을 묶은 완성 기능. 누르면 생길 블럭을 먼저 보여 줘요.")) :
+    h("div", { class: "seg ptabs" }, [["packs", "꾸러미", "여러 블럭을 묶은 완성 기능(상태 태그·상태창 등)"], ["blocks", "블럭", "언제·만약·하기·토글 낱개"], ["worlds", "세계관", "세계관마다 있는 전용 노드(종족·마법 체계·능력…)"]].map(([k, t, tip]) => h("button", { title: tip, class: tab === k ? "on" : "", onclick: () => { ls.set(LS.tab, k); env.redrawPal(); } }, t))),
+    tab === "worlds" ? worldTab(env, q) : tab === "packs" ? h("div", { class: "plist" }, PACKS.filter((p) => !q || (p.name + p.desc).includes(q)).map((p) => { const have = d.blocks.some((b) => b.pack === p.id) || d.toggles.some((t) => t.pack === p.id); return h("button", { class: "pk2" + (p.ready ? "" : " soon"), disabled: !p.ready, title: p.desc, onclick: () => openPack(env, p.id) }, h("span", { class: "pn" }, p.name, have ? h("small", { class: "pin" }, " · 깔려 있음") : null, p.ready ? null : h("small", { class: "mu" }, " · 준비 중")), h("small", { class: "pe" }, p.desc)); }), h("p", { class: "mu small ptip" }, "꾸러미 = 여러 블럭을 묶은 완성 기능. 누르면 생길 블럭을 먼저 보여 줘요.")) :
       h("div", { class: "plist" }, groups.length ? groups.map(([g, l]) => h("section", { class: "pgrp" }, h("h4", { class: "g-" + g }, GROUP_LABEL[g]), l.map(item))) : h("p", { class: "mu small" }, "맞는 블럭이 없어요"),
         h("p", { class: "mu small ptip" }, env.sel?.startsWith("b:") ? "고른 블럭이 있어요 — 만약·하기를 누르면 그 블럭에 붙어요." : "누르면 새 블럭, 끌어서 블럭 위에 놓으면 거기에 붙어요.")),
     recent.length ? h("div", { class: "precent" }, h("small", { class: "mu" }, "최근 쓴 것"), recent.map(item)) : null,
     h("small", { class: "mu pfoot" }, `블럭 ${d.blocks.length} · 토글 ${d.toggles.length}`)), { key: "bpal", edge: "right", min: 200, max: 520 });
+}
+// ---- 세계관 노드 보관함 ----
+// 고른 세계관이 위, 나머지는 '다른 세계관' 아래. 누르면 지도 가운데에, 끌면 놓은 자리에 만든다. '인물에 붙음' 노드는 인물 옆에 놓으면 그 인물에게 붙는다.
+const BASE_LABEL = { person: ["인물", "person"], setting: ["설정", "lore"], place: ["장소", "place"], system: ["시스템", "system"], "g:aff": ["소속 그룹", "person"], "g:region": ["지역 그룹", "place"] };
+function worldTab(env, q) {
+  const mine = new Set(env.worlds ?? []), fold = new Set(ls.get(LS.wfold, null) ?? WORLDS.filter((w) => !mine.has(w.id)).map((w) => w.id));
+  const hit = (w, t) => !q || (w.name + t.name + t.desc).includes(q);
+  const card = (w, t) => { const ref = w.id + "." + t.id, att = canAttach(ref), [bl, bc] = BASE_LABEL[t.base] ?? ["", "lore"];
+    return h("button", { class: "pk2 wn", title: t.desc + (att ? "\n인물 노드 옆에 놓으면 그 인물에게 붙어요" : ""), onpointerdown: (e) => startWDrag(env, ref, t.name, e), onclick: (e) => { if (e.currentTarget.dataset.dragged) return; env.mapAct?.("wnode", { ref, at: env.map()?.centerAt?.() }); } },
+      h("span", { class: "pn" }, t.name, " ", h("span", { class: "kb kb-" + bc }, bl), att ? h("span", { class: "kb kb-att" }, "인물에 붙음") : null), h("small", { class: "pe" }, t.desc)); };
+  const section = (w) => { const ts = w.nodes.filter((t) => hit(w, t)); if (!ts.length) return null; const shut = !q && fold.has(w.id);
+    return h("section", { class: "pgrp wgrp" }, h("h4", { class: "wh" }, h("button", { class: "wt", "aria-expanded": String(!shut), onclick: () => { shut ? fold.delete(w.id) : fold.add(w.id); ls.set(LS.wfold, [...fold]); env.redrawPal(); } }, (shut ? "▸ " : "▾ ") + w.name, h("small", { class: "mu" }, ` ${w.axis === "era" ? "시대" : "장르"} · ${w.nodes.length}`)),
+      h("button", { class: "wpick" + (mine.has(w.id) ? " on" : ""), title: mine.has(w.id) ? "이 작품의 세계관에서 빼기" : "이 작품의 세계관으로 고르기 (만들기 메뉴 맨 위에 떠요)", onclick: () => env.mapAct?.("worldpick", { id: w.id }) }, mine.has(w.id) ? "✓ 고름" : "고르기")),
+      shut ? null : h("div", { class: "wcards" }, ts.map((t) => card(w, t)))); };
+  const my = WORLDS.filter((w) => mine.has(w.id)), rest = WORLDS.filter((w) => !mine.has(w.id));
+  return h("div", { class: "plist wlist" },
+    my.length ? [h("div", { class: "row tight" }, h("small", { class: "mu grow" }, "이 작품의 세계관"), h("button", { class: "b flat small", title: "고른 세계관의 개요·대표 노드를 '세계관' 그룹에 한 번에 깔아요", onclick: () => env.mapAct?.("worldset", { at: env.map()?.centerAt?.() }) }, "세트 깔기")), ...my.map(section)] : h("p", { class: "mu small" }, "세계관 이름 옆 ‘고르기’를 누르면 이 작품의 세계관이 돼요. 고르지 않아도 어느 세계관 노드든 쓸 수 있어요."),
+    my.length ? h("small", { class: "mu" }, "다른 세계관") : null, ...rest.map(section),
+    h("p", { class: "mu small ptip" }, "누르면 지도 가운데에, 끌면 놓은 자리에 만들어요. ‘인물에 붙음’ 노드는 인물 노드 옆에 놓으면 착 붙어요."));
+}
+function startWDrag(env, ref, name, e) {
+  if (e.button !== 0) return; const btn = e.currentTarget, sx = e.clientX, sy = e.clientY, att = canAttach(ref); let ghost = null; delete btn.dataset.dragged;
+  const move = (ev) => { if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; if (!ghost) { ghost = h("div", { class: "pghost wghost" }, name); document.body.append(ghost); btn.dataset.dragged = "1"; } ghost.style.left = ev.clientX + 12 + "px"; ghost.style.top = ev.clientY + 8 + "px"; if (att) env.map()?.dockHintAt?.(ev.clientX, ev.clientY, true); };
+  const up = (ev) => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!ghost) return; ghost.remove(); env.map()?.dockHintAt?.(-1, -1, false); const t = env.map()?.placeAt?.(ev.clientX, ev.clientY); if (t) env.mapAct?.("wnode", { ref, at: t.at, person: att ? t.person : null }); setTimeout(() => delete btn.dataset.dragged, 0); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
 }
 function startDrag(env, p, e) {
   if (e.button !== 0) return; const btn = e.currentTarget, sx = e.clientX, sy = e.clientY; let ghost = null;

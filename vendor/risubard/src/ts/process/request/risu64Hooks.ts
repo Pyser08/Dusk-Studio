@@ -12,9 +12,6 @@ export type Risu64Scope = {
 }
 export type Risu64Config = {
     enabled: boolean
-    applyToMain: boolean
-    applyToAuxiliary: boolean
-    auxRoles: Record<string, boolean>
     fullText: boolean
     mode: Risu64Mode
     base64Rounds: number
@@ -24,11 +21,7 @@ export type Risu64Config = {
     unifyLanguages: boolean
     autoLanguageDetect: boolean
     languageProfiles: Record<string, Risu64Mode>
-    targets: string[]
-    targetPresets: Array<{ id: string; name: string; tokens: string[]; enabled: boolean }>
-    characterTargets: Record<string, string[]>
-    characterPresetIds: Record<string, string[]>
-    characterEnabled: Record<string, boolean>
+    filters: Risu64FilterData
     scope: Risu64Scope
     keepPlainText: string[]
     preserveSyntax: boolean
@@ -42,11 +35,64 @@ export type Risu64Config = {
     chatOverrides: Record<string, boolean>
 }
 
+export type Risu64FilterGroup = {
+    id: string
+    name: string
+    folder: 'korean' | 'english' | 'japanese' | 'chinese' | 'other'
+    enabled: boolean
+    desc?: string
+    tokens: string[]
+    offTokens?: string[]
+}
+export type Risu64FilterData = {
+    selectedBlockId: string
+    globalBlocks: Record<string, Risu64FilterGroup>
+    characters: Record<string, string[] | { tokens?: string[]; enabled?: boolean; activeBlocks?: string[] }>
+    characterMeta: Record<string, { enabled?: boolean; activeBlocks?: string[]; groups?: Record<string, Risu64FilterGroup>; selectedGroupId?: string }>
+}
+
+const FILTER_LANGS = ['korean', 'english', 'japanese', 'chinese', 'other'] as const
+const defaultFilterData = (): Risu64FilterData => ({
+    selectedBlockId: 'default_group_korean',
+    globalBlocks: Object.fromEntries(FILTER_LANGS.map(folder => [`default_group_${folder}`, {
+        id: `default_group_${folder}`, name: '기본 그룹', folder, enabled: true, desc: '', tokens: [],
+    }])) as Record<string, Risu64FilterGroup>,
+    characters: {}, characterMeta: {},
+})
+
+function normalizeFilterData(value: unknown): Risu64FilterData {
+    const raw = value && typeof value === 'object' ? value as Partial<Risu64FilterData> : {}
+    const defaults = defaultFilterData()
+    const globalBlocks = { ...defaults.globalBlocks, ...(raw.globalBlocks ?? {}) } as Record<string, Risu64FilterGroup>
+    for (const [id, group] of Object.entries(globalBlocks)) {
+        if (!group || typeof group !== 'object') { delete globalBlocks[id]; continue }
+        group.id ||= id; group.name = String(group.name || '필터 그룹')
+        if (!FILTER_LANGS.includes(group.folder)) group.folder = 'other'
+        group.enabled = group.enabled !== false; group.tokens = Array.isArray(group.tokens) ? [...new Set(group.tokens.map(String).map(x => x.trim()).filter(Boolean))] : []
+        group.offTokens = Array.isArray(group.offTokens) ? [...new Set(group.offTokens.filter(x => group.tokens.includes(x)))] : []
+    }
+    const characterMeta = { ...(raw.characterMeta ?? {}) }
+    for (const [charId, metaRaw] of Object.entries(characterMeta)) {
+        const meta = metaRaw as Risu64FilterData['characterMeta'][string]
+        if (!meta || typeof meta !== 'object') { delete characterMeta[charId]; continue }
+        const groups = { ...(meta.groups ?? {}) }
+        for (const [id, group] of Object.entries(groups)) {
+            if (!group || typeof group !== 'object') { delete groups[id]; continue }
+            group.id ||= id; group.name = String(group.name || '필터 그룹')
+            if (!FILTER_LANGS.includes(group.folder)) group.folder = 'other'
+            group.enabled = group.enabled !== false; group.tokens = Array.isArray(group.tokens) ? [...new Set(group.tokens.map(String).map(x => x.trim()).filter(Boolean))] : []
+            group.offTokens = Array.isArray(group.offTokens) ? [...new Set(group.offTokens.filter(x => group.tokens.includes(x)))] : []
+        }
+        meta.groups = groups; meta.activeBlocks = Array.isArray(meta.activeBlocks) ? [...new Set(meta.activeBlocks)] : []
+    }
+    return {
+        selectedBlockId: globalBlocks[raw.selectedBlockId ?? ''] ? raw.selectedBlockId! : Object.keys(globalBlocks)[0] ?? '',
+        globalBlocks, characters: { ...(raw.characters ?? {}) }, characterMeta,
+    }
+}
+
 export const DEFAULT_RISU64_CONFIG: Risu64Config = {
     enabled: false,
-    applyToMain: true,
-    applyToAuxiliary: true,
-    auxRoles: { memory: true, translate: true, emotion: true, otherAx: true },
     fullText: false,
     mode: 'base64',
     base64Rounds: 1,
@@ -56,11 +102,7 @@ export const DEFAULT_RISU64_CONFIG: Risu64Config = {
     unifyLanguages: true,
     autoLanguageDetect: true,
     languageProfiles: { korean: 'jamo', english: 'insert', japanese: 'insert', chinese: 'insert' },
-    targets: [],
-    targetPresets: [],
-    characterTargets: {},
-    characterPresetIds: {},
-    characterEnabled: {},
+    filters: defaultFilterData(),
     scope: { characterDesc: true, context: true, userInput: true, directive: false, prequel: true, restructure: false },
     keepPlainText: [],
     preserveSyntax: true,
@@ -91,13 +133,8 @@ export function normalizeRisu64Config(value?: Partial<Risu64Config> | null): Ris
     return {
         ...DEFAULT_RISU64_CONFIG,
         ...raw,
-        auxRoles: { ...DEFAULT_RISU64_CONFIG.auxRoles, ...(raw.auxRoles ?? {}) },
         languageProfiles: { ...DEFAULT_RISU64_CONFIG.languageProfiles, ...(raw.languageProfiles ?? {}) },
-        characterTargets: { ...(raw.characterTargets ?? {}) },
-        characterPresetIds: { ...(raw.characterPresetIds ?? {}) },
-        characterEnabled: { ...(raw.characterEnabled ?? {}) },
-        targets: Array.isArray(raw.targets) ? raw.targets.filter(x => typeof x === 'string') : [],
-        targetPresets: Array.isArray(raw.targetPresets) ? raw.targetPresets.filter(x => x && typeof x.id === 'string' && Array.isArray(x.tokens)).map(x => ({ id: x.id, name: String(x.name ?? '새 필터'), enabled: x.enabled !== false, tokens: x.tokens.filter((t: unknown) => typeof t === 'string') })) : [],
+        filters: normalizeFilterData(raw.filters),
         keepPlainText: Array.isArray(raw.keepPlainText) ? raw.keepPlainText.filter(x => typeof x === 'string' && x.length > 0) : [],
         pipeline: Array.isArray(raw.pipeline) ? raw.pipeline.filter(x => ['base64', 'hex', 'jamo', 'insert'].includes(x)) : [...DEFAULT_RISU64_CONFIG.pipeline],
         scope: { ...DEFAULT_RISU64_CONFIG.scope, ...(raw.scope ?? {}) },
@@ -288,12 +325,6 @@ function transformText(text: string, config: Risu64Config, targets: string[]): s
     return masked.restore(output.join(''))
 }
 
-function requestKind(mode: string) {
-    if (mode === 'model' || mode === 'main') return 'main'
-    if (mode === 'translate' || mode === 'memory' || mode === 'emotion') return mode
-    return 'otherAx'
-}
-
 function messageScope(message: OpenAIChat, index: number, lastUserIndex: number, config: Risu64Config): keyof Risu64Scope | null {
     if (isExcludedMessage(message)) return null
     const systemized = message.role === 'system' && /^(?:user|assistant|example_user|example_assistant)\s*:/i.test(message.content ?? '')
@@ -347,19 +378,33 @@ function applyPromptHooks(messages: OpenAIChat[], config: Risu64Config) {
 
 export function applyRisu64BeforeRequest(
     input: OpenAIChat[], rawConfig: Partial<Risu64Config> | null | undefined,
-    mode: string, characterId?: string, chatId?: string,
+    characterId?: string, chatId?: string,
 ): OpenAIChat[] {
     const config = normalizeRisu64Config(rawConfig)
     if (!config.enabled || !Array.isArray(input) || !input.length) return input
-    const kind = requestKind(mode)
     if (chatId && config.chatOverrides[chatId] === false) return input
-    if (kind === 'main' ? !config.applyToMain : !config.applyToAuxiliary || config.auxRoles[kind] === false) return input
-    const charFiltersEnabled = !characterId || config.characterEnabled[characterId] !== false
-    const enabledPresetIds = new Set(characterId && charFiltersEnabled ? config.characterPresetIds[characterId] ?? [] : [])
-    const presetTargets = config.targetPresets.filter(preset => preset.enabled || enabledPresetIds.has(preset.id)).flatMap(preset => preset.tokens)
-    const targets = (charFiltersEnabled ? [...new Set([...config.targets, ...presetTargets, ...(characterId ? config.characterTargets[characterId] ?? [] : [])])] : [])
-        .map(target => target.trim()).filter(Boolean)
-    if (!config.fullText && !targets.length && !(config.prequelEnabled && config.prequelText.trim()) && !(config.restructureEnabled && config.restructureTemplate.includes('{{user_input}}')) && !(config.directiveEnabled && config.customDirective.trim())) return input
+    const filters = config.filters
+    const charMeta = characterId ? filters.characterMeta[characterId] : undefined
+    const charRecord = characterId ? filters.characters[characterId] : undefined
+    const charEnabled = charMeta?.enabled !== false && (Array.isArray(charRecord) || charRecord?.enabled !== false)
+    const activeBlocks = new Set([...(charMeta?.activeBlocks ?? []), ...(!Array.isArray(charRecord) ? charRecord?.activeBlocks ?? [] : [])])
+    const targets = new Set<string>()
+    for (const [id, group] of Object.entries(filters.globalBlocks)) {
+        if (group.enabled || activeBlocks.has(id)) for (const token of group.offTokens?.length ? group.tokens.filter(value => !group.offTokens!.includes(value)) : group.tokens) targets.add(token)
+    }
+    if (charEnabled && characterId) {
+        const ownGroups = charMeta?.groups ?? {}
+        for (const group of Object.values(ownGroups)) {
+            if (group.enabled && group.tokens.length) for (const token of group.offTokens?.length ? group.tokens.filter(value => !group.offTokens!.includes(value)) : group.tokens) targets.add(token)
+        }
+        if (!Object.keys(ownGroups).length && charRecord) {
+            const legacyTokens = Array.isArray(charRecord) ? charRecord : charRecord.tokens ?? []
+            for (const token of legacyTokens) targets.add(token)
+        }
+    }
+    const targetList = [...targets].map(target => target.trim()).filter(Boolean)
+    const canObfuscate = !characterId || charEnabled
+    if ((!config.fullText || !canObfuscate) && !targetList.length && !(config.prequelEnabled && config.prequelText.trim()) && !(config.restructureEnabled && config.restructureTemplate.includes('{{user_input}}')) && !(config.directiveEnabled && config.customDirective.trim())) return input
     const messages = input.map(message => {
         const copy = { ...message }
         if ((message as OpenAIChat & { __duskRisu64Encoded?: boolean }).__duskRisu64Encoded) {
@@ -375,8 +420,8 @@ export function applyRisu64BeforeRequest(
         if ((message as OpenAIChat & { __duskRisu64Encoded?: boolean }).__duskRisu64Encoded) continue
         const scope = messageScope(message, index, lastUser, config)
         if (!scope) continue
-        if (typeof message.content === 'string' && (config.fullText || targets.length)) {
-            const content = transformText(message.content, config, targets)
+        if (typeof message.content === 'string' && canObfuscate && (config.fullText || targetList.length)) {
+            const content = transformText(message.content, config, targetList)
             if (content !== message.content) transformed++
             const updated = { ...message, content } as OpenAIChat & { __duskRisu64Encoded?: boolean }
             Object.defineProperty(updated, '__duskRisu64Encoded', { value: true, configurable: true })

@@ -795,10 +795,7 @@ def _dusk_risu64_config() -> dict:
 
 def _dusk_risu64_active() -> bool:
     config = _dusk_risu64_config()
-    if not config.get("enabled"):
-        return False
-    slot = _normalize_llm_slot(_llm_slot_ctx.get())
-    return bool(config.get("applyToMain", True)) if slot == "llm1" else bool(config.get("applyToAuxiliary", True))
+    return bool(config.get("enabled"))
 
 
 _RISU64_TAG = re.compile(r"\[(B64|HEX|JAMO|INS|ENC|PIPE):([^\]]*)\]")
@@ -925,14 +922,14 @@ def _risu64_target_pattern(target: str):
 def _risu64_prepare(messages: list, task_key=None) -> list:
     config = _dusk_risu64_config()
     if not _dusk_risu64_active() or not isinstance(messages, list): return messages
-    mode = str(task_key or "")
-    if mode and mode not in ("main", "model", "llm1") and not config.get("applyToAuxiliary", True): return messages
     prepared = copy.deepcopy(messages)
-    task_kind = "memory" if "memory" in mode.lower() else "translate" if "translat" in mode.lower() else "emotion" if "emotion" in mode.lower() else "otherAx"
-    if _normalize_llm_slot(_llm_slot_ctx.get()) != "llm1" and (config.get("auxRoles") or {}).get(task_kind, True) is False: return prepared
-    targets = list(config.get("targets") or [])
-    for preset in config.get("targetPresets") or []:
-        if isinstance(preset, dict) and preset.get("enabled", True): targets.extend(preset.get("tokens") or [])
+    filters = config.get("filters") if isinstance(config.get("filters"), dict) else {}
+    blocks = filters.get("globalBlocks") if isinstance(filters.get("globalBlocks"), dict) else {}
+    targets = [token for group in blocks.values() if isinstance(group, dict) and group.get("enabled", True) for token in (group.get("tokens") or []) if token not in (group.get("offTokens") or [])]
+    if not blocks:
+        targets.extend(config.get("targets") or [])
+        for preset in config.get("targetPresets") or []:
+            if isinstance(preset, dict) and preset.get("enabled", True): targets.extend(preset.get("tokens") or [])
     targets = [str(target).strip() for target in targets if str(target).strip()]
     full_text = bool(config.get("fullText"))
     has_prompt_hooks = bool(config.get("prequelEnabled") or config.get("restructureEnabled"))

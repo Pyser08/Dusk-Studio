@@ -24,26 +24,76 @@ let cliRt = { url: null, token: "" };
 export const setCliRuntime = (r) => { cliRt = { url: r?.url ?? null, token: r?.token ?? "" }; };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+const FILTER_LANGS = ["korean", "english", "japanese", "chinese", "other"];
+const FILTER_DEFAULTS = Object.fromEntries(FILTER_LANGS.map((folder) => [`default_group_${folder}`, {
+  id: `default_group_${folder}`, name: "기본 그룹", folder, enabled: true, desc: "", tokens: [],
+}]));
+function normalizeRisu64Filters(raw = {}, legacy = {}) {
+  const data = raw && typeof raw === "object" ? structuredClone(raw) : {};
+  data.globalBlocks = data.globalBlocks && typeof data.globalBlocks === "object" ? data.globalBlocks : structuredClone(FILTER_DEFAULTS);
+  data.characters = data.characters && typeof data.characters === "object" ? data.characters : {};
+  data.characterMeta = data.characterMeta && typeof data.characterMeta === "object" ? data.characterMeta : {};
+  for (const [id, def] of Object.entries(FILTER_DEFAULTS)) data.globalBlocks[id] ??= structuredClone(def);
+  const oldTargets = [...(Array.isArray(legacy.targets) ? legacy.targets : [])];
+  const oldPresets = Array.isArray(legacy.targetPresets) ? legacy.targetPresets : [];
+  if (oldTargets.length) data.globalBlocks.default_group_other.tokens = [...new Set([...(data.globalBlocks.default_group_other.tokens ?? []), ...oldTargets])];
+  for (const preset of oldPresets) {
+    if (!preset?.id || !Array.isArray(preset.tokens)) continue;
+    data.globalBlocks[preset.id] ??= { id: preset.id, name: preset.name || "가져온 필터", folder: "other", enabled: preset.enabled !== false, desc: "", tokens: [] };
+    data.globalBlocks[preset.id].tokens = [...new Set([...(data.globalBlocks[preset.id].tokens ?? []), ...preset.tokens])];
+  }
+  for (const [charId, targets] of Object.entries(legacy.characterTargets ?? {})) {
+    if (!Array.isArray(targets) || !targets.length) continue;
+    const meta = data.characterMeta[charId] ??= { groups: {} };
+    meta.groups ??= {};
+    const id = `legacy_character_${charId}`;
+    meta.groups[id] ??= { id, name: "캐릭터 단어", folder: "other", enabled: true, desc: "이전 설정에서 가져옴", tokens: [] };
+    meta.groups[id].tokens = [...new Set([...(meta.groups[id].tokens ?? []), ...targets])];
+  }
+  for (const [charId, presetIds] of Object.entries(legacy.characterPresetIds ?? {})) {
+    const meta = data.characterMeta[charId] ??= {};
+    meta.activeBlocks = [...new Set([...(meta.activeBlocks ?? []), ...(Array.isArray(presetIds) ? presetIds : [])])];
+  }
+  for (const [charId, enabled] of Object.entries(legacy.characterEnabled ?? {})) {
+    if (enabled === false) (data.characterMeta[charId] ??= {}).enabled = false;
+  }
+  for (const [id, group] of Object.entries(data.globalBlocks)) {
+    if (!group || typeof group !== "object") { delete data.globalBlocks[id]; continue; }
+    group.id ??= id; group.name = String(group.name || "필터 그룹");
+    group.folder = FILTER_LANGS.includes(group.folder) ? group.folder : "other";
+    group.enabled = group.enabled !== false; group.tokens = Array.isArray(group.tokens) ? [...new Set(group.tokens.map(String).map((x) => x.trim()).filter(Boolean))] : [];
+    group.offTokens = Array.isArray(group.offTokens) ? [...new Set(group.offTokens.filter((x) => group.tokens.includes(x)))] : [];
+  }
+  for (const meta of Object.values(data.characterMeta)) {
+    if (!meta || typeof meta !== "object") continue;
+    meta.groups = meta.groups && typeof meta.groups === "object" ? meta.groups : {};
+    meta.activeBlocks = Array.isArray(meta.activeBlocks) ? [...new Set(meta.activeBlocks)] : [];
+    for (const [id, group] of Object.entries(meta.groups)) {
+      if (!group || typeof group !== "object") { delete meta.groups[id]; continue; }
+      group.id ??= id; group.name = String(group.name || "필터 그룹");
+      group.folder = FILTER_LANGS.includes(group.folder) ? group.folder : "other";
+      group.enabled = group.enabled !== false; group.tokens = Array.isArray(group.tokens) ? [...new Set(group.tokens.map(String).map((x) => x.trim()).filter(Boolean))] : [];
+      group.offTokens = Array.isArray(group.offTokens) ? [...new Set(group.offTokens.filter((x) => group.tokens.includes(x)))] : [];
+    }
+  }
+  data.selectedBlockId ??= Object.keys(data.globalBlocks)[0] ?? "";
+  return data;
+}
 const DEFAULT_RISU64 = {
-  enabled: false, applyToMain: true, applyToAuxiliary: true,
-  auxRoles: { memory: true, translate: true, emotion: true, otherAx: true },
+  enabled: false,
   fullText: false, mode: "base64", base64Rounds: 1, pipeline: ["jamo", "base64", "hex"],
   insertionType: "zwsp", customInsertion: ".", unifyLanguages: true, autoLanguageDetect: true,
   languageProfiles: { korean: "jamo", english: "insert", japanese: "insert", chinese: "insert" },
-  targets: [], targetPresets: [], characterTargets: {}, characterPresetIds: {}, characterEnabled: {},
+  filters: null,
   scope: { characterDesc: true, context: true, userInput: true, directive: false, prequel: true, restructure: false },
   keepPlainText: [], preserveSyntax: true, directiveEnabled: true, directivePlacement: "merge_system", customDirective: "",
   prequelEnabled: false, prequelText: "", restructureEnabled: false, restructureTemplate: "", chatOverrides: {},
 };
 export function normalizeRisu64(r = {}) {
-  return { ...DEFAULT_RISU64, ...r,
-    auxRoles: { ...DEFAULT_RISU64.auxRoles, ...(r.auxRoles ?? {}) },
+  const { applyToMain, applyToAuxiliary, auxRoles, targets, targetPresets, characterTargets, characterPresetIds, characterEnabled, ...clean } = r;
+  return { ...DEFAULT_RISU64, ...clean,
     languageProfiles: { ...DEFAULT_RISU64.languageProfiles, ...(r.languageProfiles ?? {}) },
-    characterTargets: { ...(r.characterTargets ?? {}) },
-    characterPresetIds: { ...(r.characterPresetIds ?? {}) },
-    characterEnabled: { ...(r.characterEnabled ?? {}) },
-    targets: Array.isArray(r.targets) ? r.targets : [],
-    targetPresets: Array.isArray(r.targetPresets) ? r.targetPresets : [],
+    filters: normalizeRisu64Filters(r.filters, r),
     keepPlainText: Array.isArray(r.keepPlainText) ? r.keepPlainText : [],
     pipeline: Array.isArray(r.pipeline) ? r.pipeline : [...DEFAULT_RISU64.pipeline],
     scope: { ...DEFAULT_RISU64.scope, ...(r.scope ?? {}) },
@@ -59,6 +109,7 @@ export function normalizeAi(a = {}) {
   }
   a.conns ??= []; a.main ??= { conn: "", model: "" }; a.sub ??= { conn: "", model: "" }; a.models ??= {}; a.geminiBase64 ??= false; a.risu64Enabled ??= false; a.risu64Mode ??= "base64";
   a.risu64 = normalizeRisu64(a.risu64 ?? { enabled: a.risu64Enabled, fullText: a.risu64Enabled, mode: a.risu64Mode });
+  delete a.risu64Enabled; delete a.risu64Mode;
   return a;
 }
 export const newConn = (kind) => { if (CLI[kind]) return { id: uid(), kind, name: CLI[kind].label, format: "openai", baseUrl: "", key: "" }; const k = kindOf(kind); if (kind === "vertex") return { id: uid(), kind, name: k.label, format: "openai", baseUrl: "", key: "", region: "global" }; return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };

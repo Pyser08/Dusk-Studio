@@ -257,7 +257,7 @@ export async function requestChatData(arg:RequestDataArgumentExtended, model:Mod
 
             // Run the app-wide Risu64 request hook after plugins and request
             // triggers have finalized the prompt, immediately before dispatch.
-            arg.formated = applyRisu64BeforeRequest(arg.formated, risu64, model, currentChar?.chaId, currentChat?.id)
+            arg.formated = applyRisu64BeforeRequest(arg.formated, risu64, currentChar?.chaId, currentChat?.id)
             
     
             try {

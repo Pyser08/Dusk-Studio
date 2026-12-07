@@ -16,7 +16,11 @@ const live = (t, done) => { try { globalThis.__duskLive?.(t, done); } catch (e) 
 // again: 스트림이 글 하나 없이 끝나면(스트리밍을 안 받는 중계 서버 등) 일반 요청으로 한 번 더 받아 이어 준다
 // 스트리밍을 요청했는데 서버가 일반 JSON 응답을 통째로 준 경우: 본문만 꺼낸다 (OpenAI·Anthropic·Google 모양)
 export function bodyOfPlain(t) { if (!/^\s*\{/.test(t)) return null; try { const j = JSON.parse(t), v = j?.choices?.[0]?.message?.content ?? j?.content?.find?.((x) => x.type === "text")?.text ?? j?.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join(""); return typeof v === "string" ? v : null; } catch { return null; } }
+// 실패인데 이유가 비었으면(서버가 빈 404를 주는 등 — 예전 제미나이 주소 오류) "null"·빈 칸 대신 알아볼 수 있는 이유를 단다
+const EMPTY_FAIL = "모델 서버가 이유 없이 요청을 거절했어요. 연결 주소·모델 이름·API 키를 확인해 주세요.";
+export const failText = (v) => { const t = typeof v === "string" ? v : v == null ? "" : v instanceof Error ? v.message : JSON.stringify(v); return !t || /^\s*(""|null|undefined)?\s*(\(status: \d+\))?\s*$/.test(t) ? EMPTY_FAIL + (/status: (\d+)/.exec(t ?? "")?.[1] ? ` (HTTP ${/status: (\d+)/.exec(t)[1]})` : "") : t; };
 export function relay(r, again) {
+  if (r?.type === "fail") r = { ...r, result: failText(r.result) };
   const src = r?.result?.getReader ? r.result : null;
   if (!src) {
     // 스트림을 기대한 엔진이 일반 JSON 응답을 실패로 넘긴 경우: 그 안의 본문을 그대로 쓴다
@@ -32,7 +36,7 @@ export function relay(r, again) {
         if (typeof value === "string") text += value; else if (value instanceof Uint8Array) text += dec.decode(value, { stream: true }); else if (value && typeof value["0"] === "string") text = value["0"];
         live(text, false); }
       const plain = bodyOfPlain(text); if (plain != null) text = plain;
-      if (!text && again) { const r2 = await again(); if (r2?.type === "fail") { live("", true); ctl.error(new Error(String(r2.result ?? "모델 요청 실패"))); return; } text = typeof r2?.result === "string" ? r2.result : typeof r2 === "string" ? r2 : ""; }
+      if (!text && again) { const r2 = await again(); if (r2?.type === "fail") { live("", true); ctl.error(new Error(failText(r2.result))); return; } text = typeof r2?.result === "string" ? r2.result : typeof r2 === "string" ? r2 : ""; }
       live(text, true); if (text) ctl.enqueue(text); ctl.close();
     },
     cancel(why) { live(text, true); return rd.cancel(why); }

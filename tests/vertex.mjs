@@ -26,6 +26,15 @@ console.log("vertex 설정 ok");
   assert.equal(cli.duskGeminiBase64, false); assert.equal(cli.duskRisu64.enabled, false);
   assert.equal(a.geminiBase64, true); assert.equal(a.risu64.enabled, true);
   console.log("base64는 에이전트 연결에서 꺼짐 ok"); }
+// 제미나이 요청 주소: 엔진이 models/<모델>:generateContent를 붙이므로 기본 주소까지만 (ו-1은 …/models/models/…로 404)
+{ const m = await import("../src/ui/aisettings.js"), F = { OpenAICompatible: 1, Anthropic: 2, GoogleCloud: 3 };
+  assert.equal(m.requestUrl({ kind: "google", format: "gemini" }), "https://generativelanguage.googleapis.com/v1beta");
+  assert.equal(m.requestUrl({ kind: "custom", format: "gemini", fullUrl: true, baseUrl: "https://x/v1beta/models" }), "https://x/v1beta");
+  assert.equal(m.requestUrl({ kind: "custom", format: "gemini", fullUrl: true, baseUrl: "https://x/v1beta/models/g:generateContent?key=a" }), "https://x/v1beta");
+  const a = m.normalizeAi({ conns: [{ id: "g", kind: "google", key: "k", format: "gemini" }], main: { conn: "g", model: "gemini-2.5-flash" } });
+  const d = m.dbFields(a, "main", F); assert.equal(d.customAPIFormat, 3); assert.ok(!/\/models\/?$/.test(d.forceReplaceUrl), d.forceReplaceUrl);
+  const H = await import("../src/ui/host.js"); assert.match(H.failText(""), /거절/); assert.match(H.failText(null), /거절/); assert.equal(H.failText("boom"), "boom");
+  console.log("제미나이 주소·빈 실패 이유 ok"); }
 // 설치판에 빠진 파일이 없게: src/*.cjs가 require하는 ./파일은 package.json build.files에 다 있어야 한다 (ו-1에서 vertex.cjs가 빠졌었다)
 { const fs = await import("node:fs"), path = await import("node:path"), root = path.resolve(import.meta.dirname, "..");
   const files = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).build.files;

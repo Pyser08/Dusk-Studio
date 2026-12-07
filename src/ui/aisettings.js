@@ -118,13 +118,17 @@ export const ready = (a) => { const c = connOf(a, a.main.conn); return !!(c && (
 const nameOf = (a, s) => s.model || (isCli(connOf(a, s.conn)) ? CLI[connOf(a, s.conn).kind].label.replace(/ \(구독\)$/, "") : "");
 export const label = (a) => (ready(a) ? nameOf(a, a.main) + (a.sub.conn && nameOf(a, a.sub) ? " · 보조 " + nameOf(a, a.sub) : "") : "");
 
-// 요청 주소: OpenAI 호환은 …/chat/completions, Anthropic은 …/messages, Gemini는 …/models
+// 요청 주소: OpenAI 호환은 …/chat/completions, Anthropic은 …/messages
+// Gemini는 기본 주소(…/v1beta)만 준다: 엔진(google.ts)이 그 뒤에 models/<모델>:generateContent를 직접 붙이므로
+//   여기서 /models까지 붙이면 …/models/models/<모델>이 돼 404가 난다 (ו-1까지 제미나이 API가 안 되던 원인)
+const geminiBase = (u) => String(u).replace(/\/models(\/[^/?]*)?(\?.*)?$/, "").replace(/\/+$/, "");
 export function requestUrl(c) {
   if (isCli(c)) return (cliRt.url ?? "http://127.0.0.1:9/v1") + "/chat/completions";
   if (isVertex(c)) return vertexBase(c) + "/chat/completions";
+  if (c.format === "gemini") return geminiBase(c.fullUrl ? c.baseUrl : baseUrlOf(c));
   if (c.fullUrl) return c.baseUrl;
   const base = String(baseUrlOf(c)).replace(/\/+$/, "");
-  return base + (c.format === "anthropic" ? "/messages" : c.format === "gemini" ? "/models" : "/chat/completions");
+  return base + (c.format === "anthropic" ? "/messages" : "/chat/completions");
 }
 // 한 쪽(main/sub) 설정을 RisuBard db 칸으로
 export function dbFields(a, which, F) {

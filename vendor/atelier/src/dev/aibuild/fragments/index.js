@@ -23,7 +23,7 @@ export function listFragments() { return fragments().map((f) => ({ id: f.id, tit
 export { RISU_REV, CBS_GROUPS, V2_GROUPS, PLUGIN_GROUPS };
 
 // task: 작업 이름(lorebook·regex·lua…) / text: 지금 원고+요청(이 안의 이름·말로 분야를 고른다) / budget: 붙일 글자 수 한도
-export function pickFragments({ task = "", text = "", budget = 12000, always = true, include = [] } = {}) {
+export function pickFragments({ task = "", text = "", budget = 13000, always = true, include = [] } = {}) {
   const list = fragments(), picked = [], seen = new Set();
   const add = (f, force) => { if (!f || seen.has(f.id)) return; seen.add(f.id); picked.push({ f, force }); };
   for (const id of include) add(list.find((f) => f.id === id), true);

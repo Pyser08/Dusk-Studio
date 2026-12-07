@@ -4,6 +4,8 @@ import { partMessages, readPart } from "./partedit.js";
 import { isPerson, promptView, personPanel } from "./personpanel.js";
 import { regionPanel, regionPromptView, regionName } from "./regionpanel.js";
 import { regionBlock } from "./region.js";
+import { relOf, relTitle, nm as relNm, hideOf } from "./relations.js";
+import { relPanel, hideCard, whereCard } from "./relpanel.js";
 import { hasFields, migrateFields, fieldsPanel, fieldsPromptView, fieldsBlock, specsOf, titleOf } from "./wfields.js";
 import { personBlock, withBlock, stripBlock } from "./person.js";
 import { setPersonRender } from "../../vendor/atelier/src/dev/aibuild/duskdesign.js";
@@ -226,6 +228,12 @@ async function mapAct(name, a, lay) {
   // 인물에 붙이기·떼기: 붙이면 인물과 같은 상자로 옮기고(옆에 붙여 보이게), 인물이 켜지면 같이 켜진다
   if (name === "attach") { const i = idx(a.key), pi = idx(a.person), e = lore()[i], pe = lore()[pi]; if (!e || !pe) return; const pn = String(pe.comment ?? "").trim() || "인물";
     change(`'${pn}'의 속성으로 붙였어요. 내용이 인물 로어북 안에 합쳐져요`, () => { if (parentOf(e) !== parentOf(pe)) setParent(o, k, i, parentOf(pe)); (e.extentions ??= {}).da_attach = ensureRule(pe); delete lay[a.key]; S.mapFixed = [a.key]; saveLayout(); syncRules(o, k); }); return; }
+  // 관계 노드: 두 인물 사이에 놓고 양쪽 인물 덩어리에 각자 시점으로 들어간다
+  if (name === "relation") { const ai = idx(a.a), bi = idx(a.b), pa = lore()[ai], pb = lore()[bi]; if (!pa || !pb || pa === pb) return; let i;
+    const dup = lore().findIndex((e) => { const r = relOf(e); return r && ((r.a === ridOf(pa) && r.b === ridOf(pb)) || (r.a === ridOf(pb) && r.b === ridOf(pa))); }); if (dup >= 0) { S.mapSel = "l" + dup; open("lore", dup); return toast("이미 있는 관계예요"); }
+    change(`'${relNm(pa) || "인물"}'와(과) '${relNm(pb) || "인물"}'의 관계를 만들었어요`, () => { i = newNode(o, k, "setting", { parent: parentOf(pa) || null, name: relTitle(pa, pb) }); const e = lore()[i]; e.key = ""; e.extentions.da_rel = { a: ensureRule(pa), b: ensureRule(pb), type: "", aff: {}, call: {} }; syncRules(o, k);
+      const la = lay[a.a], lb = lay[a.b]; if (la && lb && la.p === lb.p) place(keyOf(e), { x: Math.round((la.x + lb.x) / 2), y: Math.max(la.y, lb.y) + 4 * C, p: la.p }); });
+    S.mapSel = "l" + i; open("lore", i); drawSheet(); return; }
   if (name === "detach") { const i = idx(a.key), e = lore()[i]; if (!e?.extentions?.da_attach) return; change("인물에서 뗐어요", () => { delete e.extentions.da_attach; syncRules(o, k); }); return; }
   if (name === "worldpick") { const cur0 = await worldsOf(), v = cur0.includes(a.id) ? cur0.filter((x) => x !== a.id) : [...cur0, a.id]; saveWorlds(v); toast(v.length ? `세계관: ${v.map((x) => worldOf(x)?.name).join("·")} — 만들기 메뉴 맨 위에 그 세계관 노드가 떠요` : "세계관을 모두 뺐어요"); return drawBoard(); }
   if (name === "worldset") { const ws = await worldsOf(); if (!ws.length) return toast("먼저 우클릭 → '세계관 고르기'에서 시대·장르를 골라 주세요");
@@ -373,11 +381,17 @@ function fieldsUI(x, view, label = "직접 쓰는 내용 (칸에 안 맞는 것)
   return [fieldsPanel(x, view, dirty, { nameOf: nm, onChange: paint }), h("div", { class: "pblk" }, bigPrompt(f(label, fv, "content", { area: 1, rows: 4 }), fv, "content"), h("div", { class: "autoprev" }, h("small", { class: "mu" }, "↓ 프롬프트 끝에 자동으로 붙는 글 — 위 칸을 고치면 바로 바뀌어요"), live))]; }
 // 인물의 속성(붙은 노드): 인물 시트에 목록으로, 붙은 노드 시트에는 '누구의 속성인지'를 보여 준다
 const nmOf = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim();
-function attrCard(o, k, x) { const me = x.extentions?.da_rid, L = o[k.lore] ?? [], list = me ? L.map((e, j) => [e, j]).filter(([e]) => e.extentions?.da_attach === me) : [];
+// 인물 시트: 속성 + 관계 목록 + 현재 위치
+function attrCard(o, k, x) { const me = x.extentions?.da_rid, L = o[k.lore] ?? [], rels = me ? L.map((e, j) => [e, j]).filter(([e]) => { const r = relOf(e); return r && (r.a === me || r.b === me); }) : [];
+  const other = (e) => { const r = relOf(e), q = r.a === me ? r.b : r.a; return L.find((y) => y.extentions?.da_rid === q); };
+  return h("div", {}, attrCard0(o, k, x), h("section", { class: "rp-card attrs" }, h("header", {}, h("b", {}, "관계"), h("span", { class: "mu small" }, rels.length ? "이 인물의 관계예요. 이 인물 시점으로 인물 로어북 안에 합쳐져요" : "아직 없어요. 지도에서 이 인물을 우클릭 → '관계 만들기'로 다른 인물과 이어요")),
+    rels.length ? h("div", { class: "rel-list" }, ...rels.map(([e, j]) => h("span", { class: "attr-chip" }, h("button", { type: "button", title: "열기", onclick: () => open("lore", j) }, h("small", { class: "mu" }, relOf(e).type || "관계"), " ", nmOf(other(e)) || "?", hideOf(e) ? " 🔒" : "")))) : null),
+    whereCard(x, L, dirty)); }
+function attrCard0(o, k, x) { const me = x.extentions?.da_rid, L = o[k.lore] ?? [], list = me ? L.map((e, j) => [e, j]).filter(([e]) => e.extentions?.da_attach === me) : [];
   return h("section", { class: "rp-card attrs" }, h("header", {}, h("b", {}, "속성"), h("span", { class: "mu small" }, list.length ? "이 인물에게 붙은 노드예요. 내용이 이 인물 로어북 안에 합쳐져서 한 덩어리로 AI에게 들어가요" : "아직 없어요. 종족·직업·능력 같은 노드를 지도에서 이 인물 옆으로 끌어다 놓으면 이 인물의 속성이 돼요")),
-    list.length ? h("div", { class: "attr-list" }, ...list.map(([e, j]) => h("span", { class: "attr-chip" }, h("button", { type: "button", title: "열기", onclick: () => open("lore", j) }, h("small", { class: "mu" }, wnodeName(e) ?? (e.extentions?.da_kind === "place" ? "장소" : "설정")), " ", nmOf(e) || "이름 없음"), h("button", { type: "button", class: "x", "aria-label": (nmOf(e) || "노드") + " 떼기", title: "인물에서 떼기", onclick: () => change("인물에서 뗐어요", () => { delete e.extentions.da_attach; syncRules(o, k); }) }, "×")))) : null); }
+    list.length ? h("div", { class: "attr-list" }, ...list.map(([e, j]) => h("span", { class: "attr-chip" }, h("button", { type: "button", title: "열기", onclick: () => open("lore", j) }, h("small", { class: "mu" }, wnodeName(e) ?? (e.extentions?.da_kind === "place" ? "장소" : "설정")), " ", nmOf(e) || "이름 없음", hideOf(e) ? " 🔒" : ""), h("button", { type: "button", class: "x", "aria-label": (nmOf(e) || "노드") + " 떼기", title: "인물에서 떼기", onclick: () => change("인물에서 뗐어요", () => { delete e.extentions.da_attach; syncRules(o, k); }) }, "×")))) : null); }
 function attrNote(o, k, x) { const pr = x.extentions?.da_attach, pe = pr && (o[k.lore] ?? []).find((e) => e.extentions?.da_rid === pr); if (!pe) return null; const pi = o[k.lore].indexOf(pe);
-  return h("div", { class: "attr-note" }, h("span", {}, h("b", {}, `'${nmOf(pe) || "인물"}'의 속성`), "이에요. 이 글은 따로 들어가지 않고 인물 로어북 안에 합쳐져서, 이 인물이 켜질 때 인물 설명과 한 덩어리로 AI에게 들어가요."), B("인물 열기", () => open("lore", pi)), B("떼기", () => change("인물에서 뗐어요", () => { delete x.extentions.da_attach; syncRules(o, k); }))); }
+  return h("div", {}, h("div", { class: "attr-note" }, h("span", {}, h("b", {}, `'${nmOf(pe) || "인물"}'의 속성`), "이에요. 이 글은 따로 들어가지 않고 인물 로어북 안에 합쳐져서, 이 인물이 켜질 때 인물 설명과 한 덩어리로 AI에게 들어가요."), B("인물 열기", () => open("lore", pi)), B("떼기", () => change("인물에서 뗐어요", () => { delete x.extentions.da_attach; syncRules(o, k); }))), hideCard(x, pe, dirty)); }
 function sheetBody(o, p) { const k = K(), q = p.t; if (q.startsWith("sd")) return sdSheet(p, sdEnv()); if (q === "block" || q === "btoggle") return blockSheet(blkEnv(null), p);
   if (q === "intro") return [f("설명", o, isM() ? "description" : "desc", { area: 1, fill: 1 }), isM() ? null : more("성격·시나리오·예시 대화로 나눠 쓰기", f("성격", o, "personality", { area: 1 }), f("시나리오", o, "scenario", { area: 1 }), f("예시 대화", o, "exampleMessage", { area: 1 }))];
   if (q === "first") return f(p.i ? "추가 첫 메시지" : "첫 메시지", p.i ? o.alternateGreetings : o, p.i ? p.i - 1 : "firstMessage", { area: 1, fill: 1, then: later });
@@ -394,6 +408,7 @@ function sheetBody(o, p) { const k = K(), q = p.t; if (q.startsWith("sd")) retur
     const misc = [h("div", { class: "row tight" }, f("배치 순서", x, "insertorder", { type: "number" }), sel("폴더", x, "folder", [["", "없음"], ...o[k.lore].filter((y) => y.mode === "folder").map((y) => [y.key, y.comment])])), ck("정규식 사용", x, "useRegex")];
     const rule = h("section", { class: "opt duskrule" }, h("h4", {}, "Dusk 규칙"), h("p", { class: "mu small" }, "켜지는 조건·확률·연쇄·켜질 때 변수. 저장하면 봇 안의 트리거가 계산해서 플러그인 없이 돌아요."), rulePanel(x, o[k.lore], dirty));
     if (isOutfitNode(x)) return outfitSheet(x, o[k.lore], dirty);
+    if (relOf(x)) return [relPanel(x, o[k.lore], dirty, { onRename: () => { const n = $.sheet.querySelector(".sh input.name"); if (n) n.value = x.comment ?? ""; } }), ...misc];
     const an = attrNote(o, k, x), hd = an ? [an] : head;
     const rl = an ? null : rule;
     if (!isPerson(x)) return hasFields(x) ? [...hd, ...fieldsUI(x, rv), ...misc, rl] : [...hd, bigPrompt(f("프롬프트", rv, "content", { area: 1, rows: 8 }), rv, "content"), ...misc, rl];

@@ -78,7 +78,9 @@ export const WORLDS = [
 ];
 const byId = new Map(WORLDS.map((w) => [w.id, w]));
 export const worldOf = (id) => byId.get(id) ?? null;
-export const canAttach = (ref) => ATTACH_IDS.has(String(ref ?? ""));
+// 설정·장소 종류의 세계관 노드는 모두 인물에 붙일 수 있다(종족·신앙·단골 장소…). ATTACH_IDS는 '인물에 붙음'을 특히 권하는 것(능력·직업…)
+export const canAttach = (ref) => { const b = templateOf(ref)?.base; return b === "setting" || b === "place"; };
+export const attachHint = (ref) => ATTACH_IDS.has(String(ref ?? ""));
 export const templateOf = (ref) => { const [w, n] = String(ref ?? "").split("."); return byId.get(w)?.nodes.find((x) => x.id === n) ?? null; };
 // 지도 표시용: 이 항목이 어느 세계관 노드인지 (없으면 null)
 export const wnodeName = (e) => { const r = e?.extentions?.da_wnode; return r && String(r).endsWith(".overview") ? "세계관 개요" : templateOf(r)?.name ?? null; };

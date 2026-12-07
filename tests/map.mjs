@@ -337,7 +337,7 @@ test("인물에 붙은 노드: 인물이 켜지면 같이 켜지고, 지도에�
   const { newWorldNode, canAttach } = await import("../src/ui/worlds.js");
   const { syncRules } = await import("../src/ui/map.js");
   const { collectManaged, evaluate } = await import("../vendor/atelier/src/engine/lorerules.js");
-  assert.ok(canAttach("power.ability") && !canAttach("fantasy.realm"));
+  assert.ok(canAttach("power.ability") && canAttach("fantasy.race") && canAttach("slice.haunt") && !canAttach("fantasy.realm") && !canAttach("fantasy.magic") && !canAttach("scifi.android"));
   const o = { globalLore: [], triggerscript: [] }, L = o.globalLore;
   const pi = newNode(o, k, "person", { name: "유나" }); L[pi].key = "유나";
   const { i: ai } = newWorldNode(o, k, "power.ability", { name: "염동력" }); L[ai].key = "염동력";

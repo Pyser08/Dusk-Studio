@@ -750,6 +750,7 @@ DEFAULT_CONFIG = {
     "llm_vision_compress": False,        # LLM1 비전 이미지 webp 압축 전송 (False=PNG 호환)
     "llm_gemini_base64": False,          # LLM1 Gemini/Vertex Base64 요청 래핑
     "dusk_gemini_base64": False,         # Dusk Studio 앱 공통 Gemini/Vertex Base64 토글
+    "dusk_risu64": {"enabled": False},   # Dusk Studio 앱 공통 Risu64 요청 훅 설정
     "llm_pdf_prompt": False,              # LLM1 Gemini/Vertex 대화 transcript PDF 전송
     "llm_pdf_prompt_format": "pdf",       # 토큰 절약: pdf=네이티브 텍스트, image=그림 PDF
     **{f"llm_pdf_image_{field}": default
@@ -24427,6 +24428,7 @@ async def handle_api_config(request: web.Request) -> web.Response:
                 "lora_prompt_review_enabled": app_config.get("lora_prompt_review_enabled", False),
                 "llm_routing": app_config.get("llm_routing", {}),
                 "dusk_gemini_base64": app_config.get("dusk_gemini_base64", False),
+                "dusk_risu64": app_config.get("dusk_risu64", {"enabled": False}),
             }
             for _sfx in llm_service.LLM_SLOT_SUFFIXES:
                 _llm_runtime_cfg.update({

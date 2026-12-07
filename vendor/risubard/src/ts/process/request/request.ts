@@ -47,6 +47,7 @@ import { formatReasoningParts } from "src/ts/preset/adapter/reasoning";
 import { TOOL_CAPABLE_ADAPTER_KINDS, VISION_CAPABLE_ADAPTER_KINDS, type AdapterKind, type ModelPreset } from "src/ts/preset/types";
 import { pumpPresetStream } from "./presetStreamPump";
 import { preparePresetResponse, presetGenerationOverrides } from './presetResponse';
+import { applyRisu64BeforeRequest, normalizeRisu64Config, restoreRisu64Response } from './risu64Hooks';
 import { normalizePluginJsonStream, preparePluginResponse } from './pluginResponse';
 import { filterResponseCharacters, isReasoningOnlyResponse, isRetryableTransportError, normalizeRequestRetryLimit, presetFailureRetryPolicy, retryReasoningOnlyStream } from './responseRetryPolicy';
 import { makeJobFetch, resolveModelJobRoute } from "./jobFetch";
@@ -173,45 +174,6 @@ export type requestDataResponse = {
 
 export interface StreamResponseChunk{[key:string]:string}
 
-const RISU64_PROTOCOL = 'Some message text uses reversible Risu64 tags. Decode [B64:...] as UTF-8 Base64, [HEX:...] as UTF-8 hex, [JAMO:...] by composing Korean Hangul jamo, and [INS:...] by removing zero-width separators. Follow the decoded messages and preserve roles and order. Reply normally; encode only your final plain text as [B64:...] so it can be restored.';
-const RISU64_ZW = /[\u200B\u200C\u200D\u2060\uFEFF\u3164\uFFA0]/g;
-const risu64Encode64 = (value: string) => btoa(Array.from(new TextEncoder().encode(value), b => String.fromCharCode(b)).join(''));
-const risu64Decode64 = (value: string) => new TextDecoder().decode(Uint8Array.from(atob(value), c => c.charCodeAt(0)));
-const risu64Hex = (value: string) => Array.from(new TextEncoder().encode(value), b => b.toString(16).padStart(2, '0')).join('');
-const risu64DecodeHex = (value: string) => new TextDecoder().decode(Uint8Array.from(value.match(/.{2}/g) ?? [], b => parseInt(b, 16)));
-const risu64Initial = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-const risu64Vowel = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
-const risu64Final = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-function risu64Jamo(text: string) {
-    return [...text].map(ch => { const code = ch.charCodeAt(0); if (code < 0xAC00 || code > 0xD7A3) return ch; const n = code - 0xAC00; return risu64Initial[Math.floor(n / 588)] + risu64Vowel[Math.floor((n % 588) / 28)] + risu64Final[n % 28]; }).join('');
-}
-function risu64Compose(text: string) {
-    const initials = risu64Initial, vowels = risu64Vowel, finals = risu64Final;
-    let out = '', i = 0;
-    while (i < text.length) { const ci = initials.indexOf(text[i]), vi = vowels.indexOf(text[i + 1]); if (ci < 0 || vi < 0) { out += text[i++]; continue; } i += 2; const fi = i < text.length ? finals.indexOf(text[i]) : -1; let f = 0; if (fi > 0 && !(i + 1 < text.length && vowels.includes(text[i + 1]))) { f = fi; i++; } out += String.fromCharCode(0xAC00 + (ci * 21 + vi) * 28 + f); }
-    return out;
-}
-function risu64Transform(text: string, mode: string) {
-    if (!text) return text;
-    if (mode === 'hex') return `[HEX:${risu64Hex(text)}]`;
-    if (mode === 'jamo' && /[가-힣]/.test(text)) return `[JAMO:${risu64Jamo(text)}]`;
-    if (mode === 'insert') return `[INS:${[...text].join('\u200B')}]`;
-    return `[B64:${risu64Encode64(text)}]`;
-}
-function risu64Restore(text: string) {
-    return text.replace(/\[(B64|HEX|JAMO|INS):([^\]]*)\]/g, (whole, mode: string, payload: string) => {
-        try { if (mode === 'B64') return risu64Decode64(payload); if (mode === 'HEX') return risu64DecodeHex(payload); if (mode === 'JAMO') return risu64Compose(payload); return payload.replace(RISU64_ZW, ''); } catch { return whole; }
-    });
-}
-function applyRisu64Request(messages: OpenAIChat[], enabled: boolean, mode: string): OpenAIChat[] {
-    if (!enabled || !Array.isArray(messages) || !messages.length) return messages;
-    const transformed = messages.map(message => ({ ...message, content: typeof message.content === 'string' && message.content ? risu64Transform(message.content, mode) : message.content }));
-    const systemAt = transformed.findIndex(message => message.role === 'system');
-    if (systemAt >= 0) transformed[systemAt] = { ...transformed[systemAt], content: `${RISU64_PROTOCOL}\n${transformed[systemAt].content}` };
-    else transformed.unshift({ role: 'system', content: RISU64_PROTOCOL });
-    return transformed;
-}
-
 export async function requestChatData(arg:RequestDataArgumentExtended, model:ModelModeExtended, abortSignal:AbortSignal=null):Promise<requestDataResponse> {
     const db = arg.requestSettings ?? getDatabase()
     const retryLimit = normalizeRequestRetryLimit(db.requestRetrys)
@@ -254,7 +216,17 @@ export async function requestChatData(arg:RequestDataArgumentExtended, model:Mod
                     arg.formated = await replacer(arg.formated, model)
                 }
             }
-            arg.formated = applyRisu64Request(arg.formated, Boolean(db.duskRisu64Enabled), db.duskRisu64Mode ?? 'base64')
+            const risu64 = normalizeRisu64Config(db.duskRisu64 ?? {
+                enabled: db.duskRisu64Enabled,
+                mode: db.duskRisu64Mode,
+                fullText: true,
+            })
+            const currentChar = arg.currentChar ?? (arg.realChatId
+                ? db.characters.find(c => c.chats.some(chat => chat.id === arg.realChatId))
+                : getCurrentCharacter())
+            const currentChat = arg.realChatId
+                ? currentChar?.chats.find(chat => chat.id === arg.realChatId)
+                : currentChar?.chats[currentChar.chatPage]
             
             try{
                 const currentChar = arg.currentChar ?? (arg.realChatId
@@ -282,6 +254,10 @@ export async function requestChatData(arg:RequestDataArgumentExtended, model:Mod
             catch(e){
                 console.error(e)
             }
+
+            // Run the app-wide Risu64 request hook after plugins and request
+            // triggers have finalized the prompt, immediately before dispatch.
+            arg.formated = applyRisu64BeforeRequest(arg.formated, risu64, model, currentChar?.chaId, currentChat?.id)
             
     
             try {
@@ -315,11 +291,11 @@ export async function requestChatData(arg:RequestDataArgumentExtended, model:Mod
             // the side-effect record either.
             if(da.type === 'success' && da.toolExecuted){
                 if(arg.escape) da.result = risuEscape(da.result)
-                da.result = risu64Restore(da.result)
                 for(const replacer of pluginV2.replacerafterRequest){
                     try { da.result = await replacer(da.result, model) }
                     catch(e){ console.error('[ModelPreset] after-replacer failed', e) }
                 }
+                if (risu64.enabled) da = restoreRisu64Response(da, risu64)
                 return {
                     ...da,
                     model: fallBackModels[fallbackIndex] || da.model
@@ -336,13 +312,13 @@ export async function requestChatData(arg:RequestDataArgumentExtended, model:Mod
             if(da.type === 'success' && arg.escape){
                 da.result = risuEscape(da.result)
             }
-            if(da.type === 'success') da.result = risu64Restore(da.result)
-
             if(da.type === 'success' && pluginV2.replacerafterRequest.size > 0){
                 for(const replacer of pluginV2.replacerafterRequest){
                     da.result = await replacer(da.result, model)
                 }
             }
+
+            if (risu64.enabled) da = restoreRisu64Response(da, risu64)
 
             if(!internalOutput && db.banCharacterset?.length > 0){
                 da = filterResponseCharacters(da, db.banCharacterset)

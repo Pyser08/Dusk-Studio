@@ -1,11 +1,11 @@
 // 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 시험할 때의 나
 import { h, B, I, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
-import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, vertexKey } from "./aisettings.js";
+import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, vertexKey, normalizeRisu64 } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
-const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["refs", "참고 자료"], ["me", "시험할 때의 나"], ["comfy", "로컬 그림"]];
+const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["risu64", "Risu64 후킹"], ["refs", "참고 자료"], ["me", "시험할 때의 나"], ["comfy", "로컬 그림"]];
 const LS_OFF = "dusk.fragOff", LS_REFS = "dusk.userRefs";
 const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "") ?? d; } catch { return d; } };
 
@@ -19,8 +19,9 @@ export function applyRefs() {
 
 export function openSettings(env, tab = "conn") {
   document.querySelector(".setpage")?.remove();
-  const a = env.secrets.api, st = { tab, models: a.models };
-  const save = () => { env.applyApi(); env.saveSecrets().then((ok) => { if (!ok) toast("이 컴퓨터에선 암호화 저장을 쓸 수 없어 앱을 닫으면 키가 사라져요.", { bad: true }); }); globalThis.duskComfy?.setLlmBase64?.(!!a.geminiBase64).catch(() => {}); };
+  const a = env.secrets.api, st = { tab, models: a.models, risu64CharId: env.selectedCharacter?.()?.chaId ?? env.db().characters?.[0]?.chaId ?? "" };
+  a.risu64 = normalizeRisu64(a.risu64 ?? { enabled: a.risu64Enabled, fullText: a.risu64Enabled, mode: a.risu64Mode });
+  const save = () => { env.applyApi(); env.saveSecrets().then((ok) => { if (!ok) toast("이 컴퓨터에선 암호화 저장을 쓸 수 없어 앱을 닫으면 키가 사라져요.", { bad: true }); }); globalThis.duskComfy?.setLlmBase64?.(!!a.geminiBase64).catch(() => {}); globalThis.duskComfy?.setLlmRisu64?.(a.risu64).catch(() => {}); };
   const body = h("div", { class: "sp-body" }), nav = h("nav", { class: "sp-nav" });
   const close = () => { page.remove(); removeEventListener("keydown", esc); env.draw(); };
   const esc = (e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) close(); };
@@ -79,11 +80,64 @@ export function openSettings(env, tab = "conn") {
         pickRow("sub", "보조 모델", "수정안 설명(무엇을·왜) 같은 가벼운 일에 써요. 비워 두면 메인 모델을 써요."),
         card("Gemini/Vertex Base64 전송", h("p", { class: "mu small" }, "켜면 Gemini·Vertex로 보내는 앱의 LLM 요청 텍스트를 Base64로 감싸 전달하고 응답을 복원해요."),
           h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!a.geminiBase64, onchange: (e) => { a.geminiBase64 = e.target.checked; save(); } }), "모든 Gemini/Vertex 요청에 적용")),
-        card("Risu64 프롬프트 변환", h("p", { class: "mu small" }, "첨부한 Risu64의 텍스트 변환 방식을 앱의 메인·보조 LLM 요청에 적용하고, 응답의 변환 태그를 원문으로 복원해요."),
-          h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!a.risu64Enabled, onchange: (e) => { a.risu64Enabled = e.target.checked; save(); } }), "모든 앱 LLM 요청에 적용"),
-          h("div", { class: "row tight" }, fld("변환 방식", h("select", { value: a.risu64Mode || "base64", onchange: (e) => { a.risu64Mode = e.target.value; save(); } }, [["base64", "Base64"], ["hex", "HEX"], ["jamo", "한글 자모"], ["insert", "제로폭 문자 삽입"]].map(([v, t]) => h("option", { value: v, selected: (a.risu64Mode || "base64") === v }, t))))),
-          h("small", { class: "mu" }, "현재는 전체 텍스트 변환을 지원해요. Risu64의 캐릭터별 대상 단어 필터·프리셋 관리 기능은 이 앱에 별도 구조가 없어 포함하지 않았어요.")),
         card("길이", h("div", { class: "row" }, fld("최대 컨텍스트", inp(a, "maxContext", { type: "number" })), fld("최대 응답", inp(a, "maxResponse", { type: "number" }))))];
+    },
+    risu64: () => {
+      const r = a.risu64, chars = env.db().characters ?? [], selectedChar = chars.find((c) => c.chaId === st.risu64CharId) ?? env.selectedCharacter?.() ?? chars[0];
+      if (selectedChar && !st.risu64CharId) st.risu64CharId = selectedChar.chaId;
+      const parseLines = (value) => value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+      const check = (label, object, key, then) => h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!object[key], onchange: (e) => { object[key] = e.target.checked; save(); then?.(); } }), label);
+      const select = (label, object, key, options, then) => fld(label, h("select", { onchange: (e) => { object[key] = e.target.value; save(); then?.(); } }, options.map(([v, t]) => h("option", { value: v, selected: object[key] === v }, t))));
+      const textList = (label, values, onChange, hint, rows = 6) => fld(label, h("textarea", { rows, value: values.join("\n"), placeholder: "한 줄에 하나씩", spellcheck: false, oninput: (e) => { onChange(parseLines(e.target.value)); save(); } }), hint);
+      const charOptions = chars.map((c) => [c.chaId, c.name || "이름 없는 캐릭터"]);
+      const chatOptions = selectedChar?.chats?.map((c, i) => [c.id, c.name || `채팅 ${i + 1}`]) ?? [];
+      const chatId = st.risu64ChatId || chatOptions[0]?.[0] || "";
+      if (!st.risu64ChatId && chatId) st.risu64ChatId = chatId;
+      const childTargets = selectedChar ? (r.characterTargets[selectedChar.chaId] ?? []) : [];
+      const currentChatOff = chatId && r.chatOverrides[chatId] === false;
+      const filterCards = r.targetPresets.map((preset, i) => h("div", { class: "sp-mine" },
+        h("div", { class: "row tight" }, inp(preset, "name", { ph: `필터 ${i + 1}`, label: "필터 이름" }), check("전역 적용", preset, "enabled"), I("trash", "필터 삭제", async () => { if (!(await sure(`‘${preset.name || "필터"}’을(를) 삭제할까요?`))) return; r.targetPresets.splice(i, 1); for (const ids of Object.values(r.characterPresetIds)) { const at = ids.indexOf(preset.id); if (at >= 0) ids.splice(at, 1); } save(); paint(); })),
+        h("textarea", { rows: 3, value: preset.tokens.join("\n"), placeholder: "단어 또는 /정규식/gi를 한 줄씩", oninput: (e) => { preset.tokens = parseLines(e.target.value); save(); } })));
+      const charPresetChecks = selectedChar ? r.targetPresets.map((preset) => {
+        const ids = r.characterPresetIds[selectedChar.chaId] ??= [];
+        const active = ids.includes(preset.id);
+        return h("label", { class: "ck" }, h("input", { type: "checkbox", checked: active, onchange: (e) => { const list = r.characterPresetIds[selectedChar.chaId] ??= []; const at = list.indexOf(preset.id); if (e.target.checked && at < 0) list.push(preset.id); else if (!e.target.checked && at >= 0) list.splice(at, 1); save(); } }), `${preset.name || "필터"} 캐릭터 적용`);
+      }) : [];
+      return [
+        card("Risu64 요청 후킹", h("p", { class: "mu small" }, "요청 직전에 지정한 프롬프트 텍스트를 변환하고, 응답을 받은 뒤 태그를 복원합니다. 스트리밍 중에도 태그가 완성되면 복원된 텍스트를 보여 줍니다."),
+          check("사용", r, "enabled"),
+          h("div", { class: "row tight" }, check("메인 요청", r, "applyToMain"), check("보조 요청", r, "applyToAuxiliary")),
+          h("div", { class: "row tight" }, ...[["memory", "기억"], ["translate", "번역"], ["emotion", "감정"], ["otherAx", "기타 보조"]].map(([k, t]) => check(t, r.auxRoles, k))),
+          h("small", { class: "mu" }, "요청 후킹은 앱의 공통 LLM 경로에 적용돼요. 메인·보조 요청 종류별로 끌 수 있습니다.")),
+        card("변환 방식", h("div", { class: "row" }, select("모드", r, "mode", [["base64", "Base64"], ["hex", "HEX"], ["jamo", "한글 자모"], ["insert", "제로폭 삽입"], ["pipeline", "다중 변환 파이프라인"], ["auto", "언어별 자동"]]),
+            fld("Base64 반복", inp(r, "base64Rounds", { type: "number", label: "Base64 반복 횟수", then: () => { r.base64Rounds = Math.max(1, Math.min(4, Number(r.base64Rounds) || 1)); save(); } }), "1~4회")),
+          check("전체 텍스트 변환", r, "fullText"),
+          h("small", { class: "mu" }, "전체 변환은 입력 토큰이 크게 늘 수 있어요. 끄면 아래 대상 단어만 변환합니다."),
+          r.mode === "pipeline" ? fld("파이프라인 순서", h("input", { value: r.pipeline.join(", "), placeholder: "jamo, base64, hex", oninput: (e) => { r.pipeline = e.target.value.split(",").map((x) => x.trim()).filter((x) => ["base64", "hex", "jamo", "insert"].includes(x)).slice(0, 4); save(); } }), "jamo, base64, hex, insert 중 최대 4개") : null,
+          select("삽입 문자", r, "insertionType", [["zwsp", "제로폭 공백"], ["filler", "한글 채움 문자"], ["numbers", "숫자 123"], ["custom", "직접 지정"]]),
+          r.insertionType === "custom" ? fld("직접 지정 문자", inp(r, "customInsertion")) : null,
+          h("div", { class: "row tight" }, check("언어별 변환", { get auto() { return !r.unifyLanguages; }, set auto(v) { r.unifyLanguages = !v; } }, "auto", paint), check("언어 자동 감지", r, "autoLanguageDetect")),
+          !r.unifyLanguages ? h("div", { class: "row" }, ...[["korean", "한국어"], ["english", "영어"], ["japanese", "일본어"], ["chinese", "중국어"]].map(([k, t]) => select(t, r.languageProfiles, k, [["base64", "Base64"], ["hex", "HEX"], ["jamo", "한글 자모"], ["insert", "제로폭 삽입"]]))) : null),
+        card("대상 단어와 범위",
+          textList("전역 대상 단어", r.targets, (v) => { r.targets = v; }, "일반 단어 또는 /정규식/gi를 한 줄씩 입력해요."),
+          h("h4", {}, "필터 묶음"), h("p", { class: "mu small" }, "묶음은 전역 적용하거나 캐릭터별로 켤 수 있어요."), ...filterCards,
+          h("div", { class: "row tight" }, B("필터 묶음 추가", () => { r.targetPresets.push({ id: globalThis.crypto.randomUUID(), name: `필터 ${r.targetPresets.length + 1}`, tokens: [], enabled: false }); save(); paint(); }, "flat", "plus")),
+          h("div", { class: "row" }, select("캐릭터별 대상", { get id() { return st.risu64CharId; }, set id(v) { st.risu64CharId = v; st.risu64ChatId = ""; } }, "id", charOptions, paint),
+            selectedChar ? textList(`${selectedChar.name} 대상 단어`, childTargets, (v) => { r.characterTargets[selectedChar.chaId] = v; }, "전역 대상과 합쳐 적용돼요.", 4) : h("small", { class: "mu" }, "먼저 캐릭터를 만들면 캐릭터별 단어를 설정할 수 있어요.")),
+          selectedChar ? check("이 캐릭터의 단어 필터 켜기", { get enabled() { return r.characterEnabled[selectedChar.chaId] !== false; }, set enabled(v) { r.characterEnabled[selectedChar.chaId] = v; } }, "enabled") : null,
+          ...charPresetChecks,
+          h("div", { class: "row tight" }, ...[["characterDesc", "캐릭터 설정"], ["context", "대화 기록"], ["userInput", "현재 입력"], ["prequel", "선행 대화"], ["restructure", "재구성 입력"]].map(([k, t]) => check(t, r.scope, k))),
+          check("코드·템플릿·URL·대괄호 구문 보호", r, "preserveSyntax"),
+          textList("그대로 보낼 예외 문구", r.keepPlainText, (v) => { r.keepPlainText = v; }, "대상 단어와 겹쳐도 변환하지 않아요.", 3)),
+        card("지침과 프롬프트 훅", check("디코딩 지침 추가", r, "directiveEnabled"),
+          select("지침 위치", r, "directivePlacement", [["merge_system", "시스템 지침에 합치기"], ["top", "시스템 메시지 맨 앞"], ["bottom_user", "마지막 사용자 메시지 뒤"], ["none", "추가하지 않음"]]),
+          fld("직접 작성한 지침", h("textarea", { rows: 4, value: r.customDirective, placeholder: "비우면 자동 디코딩 지침을 사용해요", oninput: (e) => { r.customDirective = e.target.value; save(); } })),
+          check("선행 대화 삽입", r, "prequelEnabled"),
+          fld("선행 대화 내용", h("textarea", { rows: 4, value: r.prequelText, placeholder: "{{history}} · {{user_input}} 사용 가능", oninput: (e) => { r.prequelText = e.target.value; save(); } }), "최근 대화 최대 8개를 {{history}}에 넣어요."),
+          check("현재 입력 재구성", r, "restructureEnabled"),
+          fld("재구성 템플릿", h("textarea", { rows: 4, value: r.restructureTemplate, placeholder: "요청: {{user_input}}", oninput: (e) => { r.restructureTemplate = e.target.value; save(); } }), "{{user_input}} 자리에 현재 사용자 입력이 들어갑니다.")),
+        selectedChar && chatOptions.length ? card("현재 채팅 예외", select("채팅", { get id() { return st.risu64ChatId; }, set id(v) { st.risu64ChatId = v; } }, "id", chatOptions), check("이 채팅에서 Risu64 끄기", { get off() { return currentChatOff; }, set off(v) { if (v) r.chatOverrides[chatId] = false; else delete r.chatOverrides[chatId]; } }, "off")) : null,
+      ];
     },
     refs: () => {
       const off = new Set(readJson(LS_OFF, [])), mine = readJson(LS_REFS, []);

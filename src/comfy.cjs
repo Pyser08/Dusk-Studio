@@ -37,7 +37,7 @@ async function status() {
   const d = dir(), installed = fs.existsSync(path.join(d, "src", "server.py")) || !!bundled();
   return { dir: d, installed, dev: d === devDir(), bundled: !!bundled(), running: !!(await health()) && !(await stale()), starting: !!(child && child.exitCode === null), mode, prepared: prepared(), url: BASE, ui: BASE + "/?app=asset", platform: process.platform };
 }
-let child = null, llmBase64 = false, mode = "";
+let child = null, llmBase64 = false, llmRisu64 = null, mode = "";
 // 빠른 길: 준비 단계(uv sync·영상 도구·모델·폴더)는 처음 설치 때와 코드·패키지 목록이 바뀌었을 때만 돈다.
 // 한 번 끝까지 준비해서 서버가 떴으면 .venv 안에 표식을 남기고, 다음부터는 .venv의 python으로 launch.py를 바로 실행한다.
 const UV_VERSION = "0.11.8";
@@ -103,6 +103,12 @@ async function start() {
     }, 1000);
     setTimeout(() => clearInterval(timer), 120000);
   }
+  if (llmRisu64?.enabled) {
+    const timer = setInterval(async () => {
+      try { if (await health()) { clearInterval(timer); await setLlmRisu64(llmRisu64); } } catch {}
+    }, 1000);
+    setTimeout(() => clearInterval(timer), 120000);
+  }
   return { started: true, fast: mode === "fast", log: logFile() };
 }
 const log = (m) => { try { fs.mkdirSync(path.dirname(logFile()), { recursive: true }); fs.appendFileSync(logFile(), `[DUSK ${new Date().toISOString()}] ${m}\n`); } catch {} };
@@ -146,6 +152,12 @@ async function setLlmBase64(enabled) {
   await api("POST", "/api/config", { dusk_gemini_base64: llmBase64 });
   return { running: true, enabled: llmBase64 };
 }
+async function setLlmRisu64(config) {
+  llmRisu64 = config && typeof config === "object" ? structuredClone(config) : { enabled: false };
+  if (!(await health())) return { running: false };
+  await api("POST", "/api/config", { dusk_risu64: llmRisu64 });
+  return { running: true, enabled: !!llmRisu64.enabled };
+}
 // 끄기: 실행 스크립트와 그 아래 Python·ComfyUI까지 통째로
 function stop() {
   if (!child || child.exitCode !== null) return { stopped: false };
@@ -169,4 +181,4 @@ async function bytes(p) {
   if (!r.ok) throw new Error(`그림을 받지 못했어요 (${r.status})`);
   return new Uint8Array(await r.arrayBuffer());
 }
-module.exports = { status, install, start, autostart, stop, tail, api, bytes, setLlmBase64, BASE, PORT };
+module.exports = { status, install, start, autostart, stop, tail, api, bytes, setLlmBase64, setLlmRisu64, BASE, PORT };

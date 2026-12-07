@@ -47,6 +47,7 @@ on("comfy:stop", () => comfy.stop());
 on("comfy:tail", (n) => comfy.tail(n));
 on("comfy:api", (method, p, body) => comfy.api(String(method || "GET").toUpperCase(), p, body));
 on("comfy:llm-base64", (enabled) => comfy.setLlmBase64(enabled));
+on("comfy:llm-risu64", (config) => comfy.setLlmRisu64(config));
 on("comfy:bytes", (p) => comfy.bytes(p));
 // ---- 앱 자동 업데이트(GitHub 최신 릴리스) ----
 const upd = require("./updater.cjs");

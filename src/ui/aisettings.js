@@ -24,13 +24,41 @@ let cliRt = { url: null, token: "" };
 export const setCliRuntime = (r) => { cliRt = { url: r?.url ?? null, token: r?.token ?? "" }; };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+const DEFAULT_RISU64 = {
+  enabled: false, applyToMain: true, applyToAuxiliary: true,
+  auxRoles: { memory: true, translate: true, emotion: true, otherAx: true },
+  fullText: false, mode: "base64", base64Rounds: 1, pipeline: ["jamo", "base64", "hex"],
+  insertionType: "zwsp", customInsertion: ".", unifyLanguages: true, autoLanguageDetect: true,
+  languageProfiles: { korean: "jamo", english: "insert", japanese: "insert", chinese: "insert" },
+  targets: [], targetPresets: [], characterTargets: {}, characterPresetIds: {}, characterEnabled: {},
+  scope: { characterDesc: true, context: true, userInput: true, directive: false, prequel: true, restructure: false },
+  keepPlainText: [], preserveSyntax: true, directiveEnabled: true, directivePlacement: "merge_system", customDirective: "",
+  prequelEnabled: false, prequelText: "", restructureEnabled: false, restructureTemplate: "", chatOverrides: {},
+};
+export function normalizeRisu64(r = {}) {
+  return { ...DEFAULT_RISU64, ...r,
+    auxRoles: { ...DEFAULT_RISU64.auxRoles, ...(r.auxRoles ?? {}) },
+    languageProfiles: { ...DEFAULT_RISU64.languageProfiles, ...(r.languageProfiles ?? {}) },
+    characterTargets: { ...(r.characterTargets ?? {}) },
+    characterPresetIds: { ...(r.characterPresetIds ?? {}) },
+    characterEnabled: { ...(r.characterEnabled ?? {}) },
+    targets: Array.isArray(r.targets) ? r.targets : [],
+    targetPresets: Array.isArray(r.targetPresets) ? r.targetPresets : [],
+    keepPlainText: Array.isArray(r.keepPlainText) ? r.keepPlainText : [],
+    pipeline: Array.isArray(r.pipeline) ? r.pipeline : [...DEFAULT_RISU64.pipeline],
+    scope: { ...DEFAULT_RISU64.scope, ...(r.scope ?? {}) },
+    chatOverrides: { ...(r.chatOverrides ?? {}) },
+  };
+}
+
 // 예전 설정({format,url,model,key})을 새 모양으로
 export function normalizeAi(a = {}) {
   if (!a.conns) {
     const old = a.url ? [{ id: uid(), kind: "custom", name: "기존 연결", format: a.format === "google" ? "gemini" : a.format || "openai", baseUrl: a.url, key: a.key ?? "", fullUrl: true }] : [];
-    a = { conns: old, main: { conn: old[0]?.id ?? "", model: a.model ?? "" }, sub: { conn: "", model: "" }, maxContext: a.maxContext, maxResponse: a.maxResponse, geminiBase64: !!a.geminiBase64, risu64Enabled: !!a.risu64Enabled, risu64Mode: a.risu64Mode ?? "base64" };
+    a = { conns: old, main: { conn: old[0]?.id ?? "", model: a.model ?? "" }, sub: { conn: "", model: "" }, maxContext: a.maxContext, maxResponse: a.maxResponse, geminiBase64: !!a.geminiBase64, risu64Enabled: !!a.risu64Enabled, risu64Mode: a.risu64Mode ?? "base64", risu64: a.risu64 };
   }
   a.conns ??= []; a.main ??= { conn: "", model: "" }; a.sub ??= { conn: "", model: "" }; a.models ??= {}; a.geminiBase64 ??= false; a.risu64Enabled ??= false; a.risu64Mode ??= "base64";
+  a.risu64 = normalizeRisu64(a.risu64 ?? { enabled: a.risu64Enabled, fullText: a.risu64Enabled, mode: a.risu64Mode });
   return a;
 }
 export const newConn = (kind) => { if (CLI[kind]) return { id: uid(), kind, name: CLI[kind].label, format: "openai", baseUrl: "", key: "" }; const k = kindOf(kind); if (kind === "vertex") return { id: uid(), kind, name: k.label, format: "openai", baseUrl: "", key: "", region: "global" }; return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };

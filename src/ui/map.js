@@ -15,6 +15,7 @@ import { PACKS } from "./packs.js";
 import { WORLDS, wnodeName, canAttach, templateOf } from "./worlds.js";
 import { stripRegion } from "./region.js";
 import { stripFields, migrateFields, fieldsBlock, hasFields, specsOf, titleOf } from "./wfields.js";
+import { relOf, relEnds, relText, hideOf, hideWrap, parseHide, whereText, regionsOf, nm as relNm } from "./relations.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
 export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]) && !String(trig[0].effect[0].code ?? "").startsWith("-- DUSK-BLOCKS");
@@ -40,10 +41,11 @@ const attrsTail = (t) => (String(t ?? "").match(/\{\{\/\/ dusk-attrs\}\}[\s\S]*?
 const NEVER = { t: "turn", min: 1, max: 0, auto: "attach" }; // 늘 거짓: 붙은 노드는 인물 글 안에서만 들어간다
 const isCmt = (l) => /^\{\{\/\/[^}]*\}\}$/.test(l.trim());
 const rawBody = (e) => (ruleOf(e) ? bodyOf(e.content) : String(e.content ?? ""));
+const relBody = (e) => stripAttr(rawBody(e)).split("\n").filter((l) => !isCmt(l)).join("\n").trim();
 export function attrText(e) { const noC = (x) => x.split("\n").filter((l) => !isCmt(l)).join("\n").trim();
   let t = stripAttr(rawBody(e)); if (hasFields(e)) { const own = noC(stripFields(t)), fb = noC(fieldsBlock(titleOf(e), plainNm(e), specsOf(e), e.extentions?.da_wfields)); t = [fb, own].filter(Boolean).join("\n"); } else t = noC(t); if (!t) return "";
   return t.startsWith("[") ? t : `[${wnodeName(e) ?? (e.extentions?.da_kind === "place" ? "장소" : "설정")} — ${plainNm(e) || "이름 없음"}]\n${t}`; }
-const attrsBlock = (name, list) => { const parts = list.map(attrText).filter(Boolean); return parts.length ? `{{// dusk-attrs}}\n[${name}의 속성 — 아래는 모두 ${name}에게 딸린 설정이다]\n${parts.join("\n\n")}\n{{// /dusk-attrs}}` : ""; };
+const attrsBlock = (name, parts) => { parts = parts.filter(Boolean); return parts.length ? `{{// dusk-attrs}}\n[${name}의 속성 — 아래는 모두 ${name}에게 딸린 설정이다]\n${parts.join("\n\n")}\n{{// /dusk-attrs}}` : ""; };
 function setBody(e, body) { const r = ruleOf(e); const c = r ? nativeContent(body, r, ridOf(e)) : body; if (c !== e.content) { e.content = c; return 1; } return 0; }
 function affUp(lore, e, fn) { const seen = new Set(); let fid = parentOf(e);
   while (fid && !seen.has(fid)) { seen.add(fid); const F = (lore ?? []).find((x) => folderIdOf(x) === fid); if (!F) break; const a = F.extentions?.da_folder?.aff; if (a) fn(a, fid); fid = parentOf(F); } }
@@ -70,24 +72,34 @@ export function syncAttach(lore) {
     const p = byRid.get(pr); if (!p || p === e || p.extentions?.da_kind !== "person" || folderIdOf(e)) { delete e.extentions.da_attach; n++; continue; }
     if ((parentOf(e) || null) !== (parentOf(p) || null)) { const pp = parentOf(p); delete e.extentions.da_parent; e.folder = ""; if (pp) { e.extentions.da_parent = pp; const F = (lore ?? []).find((x) => folderIdOf(x) === pp); if (F?.mode === "folder" && F.key && !F.extentions?.da_folder?.id) e.folder = F.key; } n++; }
     ensureRule(e); n += asAttr(lore, e); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(e); }
-  for (const e of lore ?? []) if (e?.extentions && !e.extentions.da_attach && (e.extentions.da_attach_cond || e.extentions.da_attach_aff || e.extentions.da_rule?.cond?.some((c) => c.auto === "attach") || /\{\{\/\/ dusk-attr\}\}/.test(rawBody(e)))) n += unAttr(lore, e);
-  for (const p of lore ?? []) { if (!p || folderIdOf(p)) continue; const rid = p.extentions?.da_rid, list = (rid && want.get(rid)) || [], rr = p.extentions?.da_rule;
+  // 관계 노드: 두 인물 양쪽 덩어리에 각자 시점으로 (이름으로 적혀 있으면 rid로 바꾼다)
+  const rels = new Map(), relSet = new Set(), byNm = (s) => (lore ?? []).find((x) => x.extentions?.da_kind === "person" && !folderIdOf(x) && (plainNm(x) === String(s).trim() || String(x.key ?? "").split(",").map((q) => q.trim()).includes(String(s).trim())));
+  for (const e of lore ?? []) { const r = relOf(e); if (!r || e.extentions.da_attach) continue;
+    for (const s of ["a", "b"]) if (r[s] && !byRid.has(r[s])) { const q = byNm(r[s]); if (q) { r[s] = ensureRule(q); byRid.set(r[s], q); n++; } }
+    const ends = relEnds(e, byRid); if (!ends) continue; relSet.add(e);
+    ensureRule(e); n += asAttr(lore, e); for (const [me, other] of [ends, [ends[1], ends[0]]]) { const rid = me.extentions.da_rid; if (!rels.has(rid)) rels.set(rid, []); rels.get(rid).push([e, other]); } }
+  for (const e of lore ?? []) if (e?.extentions && !e.extentions.da_attach && !relSet.has(e) && (e.extentions.da_attach_cond || e.extentions.da_attach_aff || e.extentions.da_rule?.cond?.some((c) => c.auto === "attach") || /\{\{\/\/ dusk-attr\}\}/.test(rawBody(e)))) n += unAttr(lore, e);
+  for (const p of lore ?? []) { if (!p || folderIdOf(p)) continue; const rid = p.extentions?.da_rid, list = (rid && want.get(rid)) || [], rl = (rid && rels.get(rid)) || [], rr = p.extentions?.da_rule;
     if (rr?.chain?.some((c) => c.auto === "attach")) { rr.chain = rr.chain.filter((c) => c.auto !== "attach"); if (!rr.chain.length) delete rr.chain; n++; } // 예전 방식(자동 연쇄) 걷기
-    const blk = list.length ? attrsBlock(plainNm(p) || "인물", list) : "", cur = attrsTail(rawBody(p));
+    const parts = p.extentions?.da_kind === "person" ? [...list.map((t) => hideWrap(attrText(t), hideOf(t), p)), ...rl.map(([e, o]) => hideWrap(relText(e, p, o, relBody(e)), hideOf(e), p)), whereText(p, lore)] : list.map(attrText);
+    const blk = attrsBlock(plainNm(p) || "인물", parts), cur = attrsTail(rawBody(p));
     if (blk === cur) continue; if (blk && !ruleOf(p)) ensureRule(p);
     const own = stripAttr(rawBody(p)).replace(/\s+$/, ""); n += setBody(p, blk ? (own ? own + "\n\n" + blk : blk) : own); }
   return n;
 }
 // AI가 본문에 남기는 표시를 앱 기능으로 바꾸고 지운다 (CBS 주석이라 리스에서는 원래 안 보임):
 //   {{// dusk:world=판타지.종족 또는 fantasy.race}} → 세계관 노드(본문의 "칸 이름: 값" 줄은 칸으로) · {{// dusk:attach=인물 이름}} → 그 인물에 붙이기
-const MARK = /\{\{\/\/\s*dusk:(world|attach)\s*=\s*([^}]*?)\s*\}\}\n?/g;
+const MARK = /\{\{\/\/\s*dusk:(world|attach|hide|at|rel)\s*=\s*([^}]*?)\s*\}\}\n?/g;
 export function syncMarkers(lore) {
   let n = 0;
   for (const e of lore ?? []) { if (folderIdOf(e) && !String(e.content ?? "").includes("dusk:")) continue; const c = String(e.content ?? ""); if (!c.includes("dusk:")) continue;
     const got = {}; const stripped = c.replace(MARK, (_, k, v) => { got[k] = v; return ""; }); if (stripped === c) continue;
     e.content = stripped; const x = (e.extentions ??= {}); n++;
     if (got.world) { const ref = worldRef(got.world); if (ref) { x.da_wnode = ref; delete x.da_wfields; migrateFields(e, ruledView(e), plainNm(e)); } }
-    if (got.attach && !folderIdOf(e)) x.da_attach = got.attach; }
+    if (got.attach && !folderIdOf(e)) x.da_attach = got.attach;
+    if (got.hide !== undefined && !folderIdOf(e)) { const c = parseHide(got.hide); if (c) x.da_hide = c; else delete x.da_hide; }
+    if (got.at && !folderIdOf(e)) { const f = regionsOf(lore).find((g) => relNm(g) === got.at.trim()); if (f) x.da_at = folderIdOf(f); }
+    if (got.rel && !folderIdOf(e)) { const [a, b, type] = got.rel.split(/\s*(?:↔|<->|,|，)\s*/); if (a && b) { x.da_rel = { ...(x.da_rel ?? {}), a, b }; if (type) x.da_rel.type = type; x.da_kind = "setting"; } } }
   return n;
 }
 // "fantasy.race" · "판타지.종족" · "종족"(이름이 하나뿐이면) → 틀 id
@@ -164,7 +176,7 @@ export function mapModel(o, k) {
   lore.forEach((x, i) => { const fid = folderIdOf(x); if (fid) folders.set(fid, { id: "f:" + fid, fid, i, name: NAME(x).replace(/^\[(소속|장소)\]\s*/, ""), parent: parentOf(x), x, kids: [], subs: [], kind: x.extentions?.da_folder?.kind || (x.extentions?.da_folder?.aff || /^\[소속\]/.test(x.comment ?? "") ? "aff" : "group") }); });
   lore.forEach((x, i) => {
     if (folderIdOf(x) || isBlockStore(x)) return;
-    const rule = ruleOf(x), n = { id: "l" + i, t: "lore", i, aff: personAff(x), kind: x.extentions?.da_kind || (x.extentions?.da_place ? "place" : ""), name: NAME(x).replace(/^\[장소\]\s*/, ""), x, rule, attach: x.extentions?.da_attach || null, parent: parentOf(x), state: x.enabled === false ? "off" : (rule ? !(rule.cond ?? []).length : x.alwaysActive) ? "always" : "idle", group: rule?.group?.trim() || "", keys: (x.key ?? "").split(",").map((s) => s.trim()).filter(Boolean) };
+    const rule = ruleOf(x), n = { id: "l" + i, t: "lore", i, aff: personAff(x), kind: x.extentions?.da_kind || (x.extentions?.da_place ? "place" : ""), name: NAME(x).replace(/^\[(장소|관계)\]\s*/, ""), x, rule, attach: x.extentions?.da_attach || null, parent: parentOf(x), state: x.enabled === false ? "off" : (rule ? !(rule.cond ?? []).length : x.alwaysActive) ? "always" : "idle", group: rule?.group?.trim() || "", keys: (x.key ?? "").split(",").map((s) => s.trim()).filter(Boolean) };
     nodes.push(n); const rid = ridOf(x); if (rid) byRid.set(rid, n);
     const io = varsIn(x.content); for (const s of rule?.set ?? []) if (s.name) io.w.push(String(s.name).trim()); for (const c of rule?.cond ?? []) if (c.t === "var" && c.name) io.r.push(String(c.name).trim());
     for (const a of uniq(io.r)) { v(a).r.push(n.id); edges.push({ kind: "read", from: "v:" + a, to: n.id }); }
@@ -175,6 +187,8 @@ export function mapModel(o, k) {
   for (const n of nodes) for (const c of n.rule?.cond ?? []) if (!c.auto && (c.t === "with" || c.t === "without") && byRid.get(c.rid)) edges.push({ kind: c.t, from: byRid.get(c.rid).id, to: n.id });
   // 장소 → 소속·그룹 (da_place.links = 폴더 id)
   for (const n of nodes) for (const fid of n.x.extentions?.da_place?.links ?? []) if (folders.has(fid)) edges.push({ kind: "place", from: n.id, to: "f:" + fid });
+  // 관계 노드 → 두 인물 (분홍 점선)
+  for (const n of nodes) { const r = relOf(n.x); if (!r) continue; for (const s of [r.a, r.b]) { const t = byRid.get(s); if (t && t !== n) edges.push({ kind: "rel", from: n.id, to: t.id, label: s === r.a && r.type ? String(r.type) : "" }); } }
   // 폴더 나무: 부모가 없는(또는 없는 폴더를 가리키는) 것은 맨 위
   for (const f of folders.values()) { const p = folders.get(f.parent); if (p && p !== f) p.subs.push(f); }
   const top = [], free = [];
@@ -281,9 +295,9 @@ export function mapEl(ctx) {
     h("div", { class: "gd-body" + (n.desc ? "" : " empty") }, n.desc ? n.desc.slice(0, 120) + (n.desc.length > 120 ? "…" : "") : n.region ? "눌러서 이 지역의 지형·기후·분위기·다스리는 세력을 적어 주세요" : "눌러서 이 장소(소속)의 설명을 적어 주세요"),
     h("div", { class: "keys2" }, h("span", { class: "kl" }, "켜짐"), h("span", { class: "kn" }, "구성원이 나오면")));
   const loreNode = (n) => { if (n.gdesc) return gdescNode(n); const kc = n.kind || (n.rule ? "" : ""), links = linksOf(n), r = n.rule ?? {}, sets = (r.set ?? []).filter((x) => x.name), conds = (r.cond ?? []).filter((c) => c.t === "var" || c.t === "turn" || c.t === "text"), gim = gimText(n);
-    return h("div", { "data-key": keyOfNode(n), "data-id": n.id, "data-person": n.kind === "person" ? ridOf(n.x) : null, "data-att": n.attach || canAttach(n.x.extentions?.da_wnode) || (!n.x.extentions?.da_wnode && (n.kind === "setting" || n.kind === "place")) ? "1" : null, "data-dock": n.attach, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2${n.attach ? " docked" : ""} s-${n.state}${picked.has(keyOfNode(n)) ? " picked" : ""}${mk[n.name] ? " m-" + mk[n.name] : ""}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}`, title: [STATE[n.state], ctx.why?.get(n.i)].filter(Boolean).join("\n"), onclick: (e) => { if (e.target.closest(".ref")) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) return togglePick(keyOfNode(n)); setPick([]); ctx.pick(n); } },
+    return h("div", { "data-key": keyOfNode(n), "data-id": n.id, "data-person": n.kind === "person" ? ridOf(n.x) : null, "data-att": relOf(n.x) ? null : n.attach || canAttach(n.x.extentions?.da_wnode) || (!n.x.extentions?.da_wnode && (n.kind === "setting" || n.kind === "place")) ? "1" : null, "data-dock": n.attach, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2${n.attach ? " docked" : ""} s-${n.state}${picked.has(keyOfNode(n)) ? " picked" : ""}${mk[n.name] ? " m-" + mk[n.name] : ""}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}`, title: [STATE[n.state], ctx.why?.get(n.i)].filter(Boolean).join("\n"), onclick: (e) => { if (e.target.closest(".ref")) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) return togglePick(keyOfNode(n)); setPick([]); ctx.pick(n); } },
       h("span", { class: "pt", title: "끌어서 다른 로어북에 놓으면 연쇄 (이게 켜지면 그것도 켜짐)", "data-tip": "끌어서 잇기", onpointerdown: (e) => startLink(e, n) }),
-      h("div", { class: "hd" }, n.x.comment || n.x.key ? h("b", { class: "ell" }, n.name) : h("b", { class: "ell noname" }, "이름을 적어 주세요"), n.state === "active" ? h("i", { class: "ondot", title: "이번에 켜짐" }) : null, mk[n.name] ? h("span", { class: "pm" }, MK[mk[n.name]]) : null, kc ? h("span", { class: "kb kb-" + kc, title: wnodeName(n.x) ? `세계관 노드 (${KB[kc]})` : null }, wnodeName(n.x) ?? KB[kc]) : h("span", { class: "kb kb-lore" }, "로어북")),
+      h("div", { class: "hd" }, n.x.comment || n.x.key ? h("b", { class: "ell" }, n.name) : h("b", { class: "ell noname" }, "이름을 적어 주세요"), n.state === "active" ? h("i", { class: "ondot", title: "이번에 켜짐" }) : null, mk[n.name] ? h("span", { class: "pm" }, MK[mk[n.name]]) : null, kc ? h("span", { class: "kb kb-" + kc, title: relOf(n.x) ? "두 인물 사이의 관계" : wnodeName(n.x) ? `세계관 노드 (${KB[kc]})` : null }, relOf(n.x) ? "관계" : wnodeName(n.x) ?? KB[kc]) : h("span", { class: "kb kb-lore" }, "로어북"), hideOf(n.x) ? h("span", { class: "pm hidek", title: "숨은 속성: 조건이 맞을 때만 들어가요" }, "🔒") : null),
       h("div", { class: "keys2" }, h("span", { class: "kl" }, "키"), n.state === "always" ? h("span", { class: "kn" }, "언제나 활성화") : n.keys.length ? [...n.keys.slice(0, 4).map((x) => h("span", { class: "kc" }, x)), n.keys.length > 4 ? h("span", { class: "kn" }, `+${n.keys.length - 4}`) : null] : h("span", { class: "kn" }, n.state === "off" ? "꺼 둠" : "없음")),
       affChip(n),
       links.length ? h("div", { class: "lks" }, links.slice(0, 4).map(([d, id, nm, note]) => h("div", { class: "lk2" }, h("span", { class: "dir" }, d), ref(id, nm || "?", d === "소속" ? "g" : "l"), h("span", { class: "note" }, note))), links.length > 4 ? h("div", { class: "lk2 more" }, `외 ${links.length - 4}개`) : null) : null,
@@ -446,7 +460,7 @@ export function mapEl(ctx) {
         d = `M${ax} ${ay}C${ax} ${ay - lift},${bx} ${by - lift},${bx} ${by}`; lx = (ax + bx) / 2; ly = Math.min(ay, by) - lift * 0.75;
       }
       const hot = sel && (e.from === sel || e.to === sel);
-      svg.append(mk("path", { d, "data-a": e.from, "data-b": e.to, class: `w ${e.kind}${hot ? " hot" : sel ? " off" : " faint"}`, "marker-end": e.kind === "chain" || e.kind === "call" ? "url(#ah)" : e.kind === "place" ? "" : "url(#ahm)", ...(e.both ? { "marker-start": "url(#ah)" } : {}) }));
+      svg.append(mk("path", { d, "data-a": e.from, "data-b": e.to, class: `w ${e.kind}${hot ? " hot" : sel ? " off" : " faint"}`, "marker-end": e.kind === "chain" || e.kind === "call" ? "url(#ah)" : e.kind === "place" || e.kind === "rel" ? "" : "url(#ahm)", ...(e.both ? { "marker-start": "url(#ah)" } : {}) }));
       if (e.kind === "chain") { const last = svg.lastChild, mid = last.getPointAtLength(last.getTotalLength() / 2); lx = mid.x; ly = mid.y; const hit = mk("path", { d, class: "hit" }); hit.addEventListener("click", (ev) => { ev.stopPropagation(); popEdge(e, lx, ly); }); svg.append(hit); mids.set(e.from + ">" + e.to, [lx, ly]); }
       if (e.label) { const t = mk("text", { x: lx, y: ly - 8, class: "wl" }); t.textContent = e.label; svg.append(t); }
     }
@@ -585,12 +599,14 @@ export function mapEl(ctx) {
     const lore = [...picked].filter((q) => q.startsWith("n:") || q.startsWith("f:"));
     const allPicked = [...picked].filter((q) => !q.startsWith("L:"));
     if (allPicked.length > 1 && lore.length <= 1) return ctx.menu(cx, cy, [{ t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, allPicked) }]);
-    if (lore.length > 1) return ctx.menu(cx, cy, [{ t: `${lore.length}개를 그룹으로 묶기…`, icon: "folder", sub: groupList }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, allPicked) }, "-", ...NK.map(([n, t]) => ({ t: `종류를 ${t}(으)로`, on: () => ctx.act("kind", { keys: lore, kind: n }) })), "-", { t: "켜기", on: () => ctx.act("enable", { keys: lore, on: true }) }, { t: "끄기", on: () => ctx.act("enable", { keys: lore, on: false }) }, "-", { t: `${lore.length}개 지우기`, icon: "trash", bad: true, on: () => ctx.act("remove", { keys: lore }) }]);
+    const pp = lore.map((q) => M.nodes.find((x) => keyOfNode(x) === q)).filter((x) => x?.kind === "person"), relItem = lore.length === 2 && pp.length === 2 ? [{ t: `${pp[0].name} ↔ ${pp[1].name} 관계 만들기`, icon: "plus", on: () => ctx.act("relation", { a: lore[0], b: lore[1] }) }, "-"] : [];
+    if (lore.length > 1) return ctx.menu(cx, cy, [...relItem, { t: `${lore.length}개를 그룹으로 묶기…`, icon: "folder", sub: groupList }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, allPicked) }, "-", ...NK.map(([n, t]) => ({ t: `종류를 ${t}(으)로`, on: () => ctx.act("kind", { keys: lore, kind: n }) })), "-", { t: "켜기", on: () => ctx.act("enable", { keys: lore, on: true }) }, { t: "끄기", on: () => ctx.act("enable", { keys: lore, on: false }) }, "-", { t: `${lore.length}개 지우기`, icon: "trash", bad: true, on: () => ctx.act("remove", { keys: lore }) }]);
     const here = at(cx, cy), inGroup = here.p.startsWith("f:") ? M.folders.get(here.p) ?? [...M.folders.values()].find((f) => "f:" + f.fid === here.p) : null;
     const make = [...NK.map(([n, t]) => ({ t: `${t} 노드 만들기`, icon: "plus", on: () => ctx.act("node", { kind: n, at: here }) })), ...worldItems(cx, cy, here), "-", ...GK.map(([g, t]) => ({ t: `${t} 만들기`, icon: "folder", on: () => ctx.act("newgroup", { kind: g, at: here }) }))];
     if (nd && k?.startsWith("g:")) { const f = M.folders.get(k.slice(2)), n = f?.kids.find((x) => x.gdesc); if (n) return ctx.menu(cx, cy, [{ t: n.region ? "지역 설명 고치기" : "장소 설명 고치기", icon: "edit", on: () => ctx.pick(n) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }]); }
     if (nd && k?.startsWith("n:")) { const n = M.nodes.find((x) => keyOfNode(x) === k); const plinks = new Set(n.x.extentions?.da_place?.links ?? []), placeItem = n.kind === "place" && M.folders.size ? [{ t: "그룹에 연결 (소속)…", icon: "folder", sub: () => [...M.folders.values()].map((f) => ({ t: (plinks.has(f.fid) ? "✓ " : "") + f.name, on: () => ctx.act("placelink", { key: k, fid: f.fid }) })) }] : [];
-      return ctx.menu(cx, cy, [{ t: "열기", icon: "edit", on: () => ctx.pick(n) }, ...placeItem, { t: "이름 바꾸기", on: () => ctx.act("rename", { key: k }) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }, { t: "복제", icon: "copy", on: () => ctx.act("dup", { key: k }) }, { t: "기믹 (판정·피로도·시간대·단계 공개…)", icon: "bolt", sub: () => [{ t: "판정 (주사위)…", on: () => ctx.act("check", { key: k }) }, { t: "반복 피로도…", on: () => ctx.act("fatigue", { key: k }) }, { t: "시간대에만 켜기…", on: () => ctx.act("timewin", { key: k }) }, { t: "단계적 공개…", on: () => ctx.act("reveal", { key: k }) }, n.kind === "place" ? { t: "이어진 장소…", on: () => ctx.act("links", { key: k }) } : null] }, { t: `확률… (${n.rule?.prob ?? 100}${isNaN(Number(n.rule?.prob ?? 100)) ? "" : "%"})`, on: () => ctx.act("prob", { key: k }) }, n.kind === "person" || n.x.extentions?.da_aff ? { t: n.aff ? `호감도: $${n.aff.var}…` : "호감도: 꺼짐…", sub: () => [{ t: "이 인물 이름으로 ($aff_이름)", on: () => ctx.act("affmode", { key: k, mode: "name" }) }, { t: "봇 본인 (HUD와 같은 $aff)", on: () => ctx.act("affmode", { key: k, mode: "self" }) }, { t: "끄기", on: () => ctx.act("affmode", { key: k, mode: "off" }) }] } : null, "-", ...NK.filter(([q]) => q !== n.kind).map(([q, t]) => ({ t: `종류를 ${t}(으)로`, on: () => ctx.act("kind", { keys: [k], kind: q }) })), "-", { t: n.state === "off" ? "켜기" : "끄기", on: () => ctx.act("enable", { keys: [k], on: n.state === "off" }) }, n.parent && M.folders.has(n.parent) ? { t: "그룹에서 빼기", on: () => ctx.act("out", { key: k }) } : null, "-", { t: "지우기", icon: "trash", bad: true, on: () => ctx.act("remove", { keys: [k] }) }]); }
+      const others = n.kind === "person" ? M.nodes.filter((x) => x.kind === "person" && x !== n) : [], relMenu = others.length ? [{ t: "관계 만들기…", icon: "plus", sub: () => others.map((x) => ({ t: x.name || "이름 없음", on: () => ctx.act("relation", { a: k, b: keyOfNode(x) }) })) }] : [];
+      return ctx.menu(cx, cy, [{ t: "열기", icon: "edit", on: () => ctx.pick(n) }, ...relMenu, ...placeItem, { t: "이름 바꾸기", on: () => ctx.act("rename", { key: k }) }, { t: "색 바꾸기…", icon: "brush", on: () => colorPop(cx, cy, [k]) }, { t: "복제", icon: "copy", on: () => ctx.act("dup", { key: k }) }, { t: "기믹 (판정·피로도·시간대·단계 공개…)", icon: "bolt", sub: () => [{ t: "판정 (주사위)…", on: () => ctx.act("check", { key: k }) }, { t: "반복 피로도…", on: () => ctx.act("fatigue", { key: k }) }, { t: "시간대에만 켜기…", on: () => ctx.act("timewin", { key: k }) }, { t: "단계적 공개…", on: () => ctx.act("reveal", { key: k }) }, n.kind === "place" ? { t: "이어진 장소…", on: () => ctx.act("links", { key: k }) } : null] }, { t: `확률… (${n.rule?.prob ?? 100}${isNaN(Number(n.rule?.prob ?? 100)) ? "" : "%"})`, on: () => ctx.act("prob", { key: k }) }, n.kind === "person" || n.x.extentions?.da_aff ? { t: n.aff ? `호감도: $${n.aff.var}…` : "호감도: 꺼짐…", sub: () => [{ t: "이 인물 이름으로 ($aff_이름)", on: () => ctx.act("affmode", { key: k, mode: "name" }) }, { t: "봇 본인 (HUD와 같은 $aff)", on: () => ctx.act("affmode", { key: k, mode: "self" }) }, { t: "끄기", on: () => ctx.act("affmode", { key: k, mode: "off" }) }] } : null, "-", ...NK.filter(([q]) => q !== n.kind).map(([q, t]) => ({ t: `종류를 ${t}(으)로`, on: () => ctx.act("kind", { keys: [k], kind: q }) })), "-", { t: n.state === "off" ? "켜기" : "끄기", on: () => ctx.act("enable", { keys: [k], on: n.state === "off" }) }, n.parent && M.folders.has(n.parent) ? { t: "그룹에서 빼기", on: () => ctx.act("out", { key: k }) } : null, "-", { t: "지우기", icon: "trash", bad: true, on: () => ctx.act("remove", { keys: [k] }) }]); }
     if (nd && k?.startsWith("b:")) { const n = M.blocks.find((x) => x.id === k); const ids = [...picked].filter((q) => q.startsWith("b:")).map((q) => q.slice(2)); if (ids.length > 1) return ctx.menu(cx, cy, [{ t: `블럭 ${ids.length}개 지우기`, icon: "trash", bad: true, on: () => ctx.act("blk:remove", { ids }) }]); return blockMenu(cx, cy, n); }
     if (nd && k?.startsWith("t:")) { const n = M.toggles.find((x) => x.id === k); return ctx.menu(cx, cy, [{ t: "열기", icon: "edit", on: () => ctx.pick(n) }, ...(n.tg.pack ? [{ t: `꾸러미 '${PACK_NAME[n.tg.pack] ?? n.tg.pack}' 고치기…`, on: () => ctx.act("blk:packedit", { pack: n.tg.pack }) }, { t: "꾸러미 통째로 지우기", icon: "trash", bad: true, on: () => ctx.act("blk:packremove", { pack: n.tg.pack }) }] : [{ t: "토글 지우기", icon: "trash", bad: true, on: () => ctx.act("blk:tremove", { key: n.key }) }])]); }
     const sy = e.target.closest(".sysn .sec[data-when]"); if (sy) { const w = sy.dataset.when; return ctx.menu(cx, cy, [{ t: "여기에 블럭 만들기", icon: "plus", on: () => ctx.act("blk:new", { part: { when: w === "tag" ? { t: "tag", name: "" } : { t: w } } }) }, "-", { t: "토글 만들기…", on: () => ctx.act("blk:tnew", { kind: "check" }) }]); }

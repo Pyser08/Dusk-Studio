@@ -290,7 +290,7 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 .addr{font-size:11.5px;color:var(--mu);text-align:left;padding:2px 8px}.addr:hover{color:var(--ac)}
 .pkrows{display:flex;flex-direction:column;gap:4px;padding:0 10px}
 .glowref{border-color:var(--ac)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 22%,transparent)!important}
-.wires{z-index:2}.wires .w.faint{opacity:.32}.wires .w.off{opacity:.07}.wires .w.place{stroke:#c2410c;stroke-dasharray:3 4;stroke-width:1.4}.wires .w.read,.wires .w.write{stroke:#d9466b}.wires .w.read{stroke-dasharray:4 3}
+.wires{z-index:2}.wires .w.faint{opacity:.32}.wires .w.off{opacity:.07}.wires .w.place{stroke:#c2410c;stroke-dasharray:3 4;stroke-width:1.4}.wires .w.rel{stroke:#db2777;stroke-dasharray:6 4;stroke-width:1.6}.wires .w.read,.wires .w.write{stroke:#d9466b}.wires .w.read{stroke-dasharray:4 3}
 .map.focus .nd.ln2:not(.sel):not(.near),.map.focus .nd.sysn:not(.sel){opacity:.35}
 .kb-var{color:#d9466b;background:#d9466b12;box-shadow:inset 0 0 0 1px #d9466b33;margin-right:4px}.ln2 .affv{display:block;padding:0 11px 6px;font-size:11.5px;color:#d9466b}
 /* 판 뒤 큰 칸 상자 없애기: 제목 글자만, 폴더 상자는 옅게 */
@@ -373,3 +373,7 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 /* 인물의 속성(붙은 노드) */
 .attrs{margin:6px 0}.attr-list{display:flex;flex-wrap:wrap;gap:6px}.attr-chip{display:inline-flex;align-items:center;border:1px solid var(--ln);border-radius:999px;overflow:hidden}.attr-chip>button{border:0;background:none;padding:4px 10px;cursor:pointer}.attr-chip>button.x{padding:4px 8px;border-left:1px solid var(--ln);color:var(--mu)}.attr-chip>button:hover{background:var(--hv,rgba(127,127,127,.12))}
 .attr-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px dashed var(--ln);border-radius:10px;padding:8px 10px;margin-bottom:6px}.attr-note>span{flex:1;min-width:200px}
+
+/* 관계 노드·숨은 속성·현재 위치 */
+.rel-bar{display:grid;grid-template-columns:minmax(110px,auto) 1fr auto auto;align-items:center;gap:8px;margin:4px 0}.rel-bar input[type=range]{width:100%}
+.rel-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pm.hidek{font-size:11px}

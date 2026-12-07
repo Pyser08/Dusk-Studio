@@ -37,6 +37,7 @@
       "src/cli.cjs",
       "src/updater.cjs",
       "src/comfy.cjs",
+      "src/vertex.cjs",
       "out/**",
       "package.json",
       "LICENSE",

@@ -26,3 +26,11 @@ console.log("vertex 설정 ok");
   assert.equal(cli.duskGeminiBase64, false); assert.equal(cli.duskRisu64.enabled, false);
   assert.equal(a.geminiBase64, true); assert.equal(a.risu64.enabled, true);
   console.log("base64는 에이전트 연결에서 꺼짐 ok"); }
+// 설치판에 빠진 파일이 없게: src/*.cjs가 require하는 ./파일은 package.json build.files에 다 있어야 한다 (ו-1에서 vertex.cjs가 빠졌었다)
+{ const fs = await import("node:fs"), path = await import("node:path"), root = path.resolve(import.meta.dirname, "..");
+  const files = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).build.files;
+  const need = new Set(["src/main.cjs"]), seen = new Set();
+  while (need.size) { const f = [...need][0]; need.delete(f); if (seen.has(f)) continue; seen.add(f);
+    for (const m of fs.readFileSync(path.join(root, f), "utf8").matchAll(/require\("\.\/([^"]+\.cjs)"\)/g)) need.add("src/" + m[1]); }
+  const miss = [...seen].filter((f) => !files.includes(f)); assert.deepEqual(miss, [], "설치판 files에 빠짐: " + miss.join(", "));
+  console.log("설치판 files ok"); }

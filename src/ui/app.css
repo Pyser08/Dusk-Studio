@@ -379,3 +379,9 @@ body.drawer .rb-root .rb-toast{background:#fff!important;color:#24222b!important
 /* 인물의 속성(붙은 노드) */
 .attrs{margin:6px 0}.attr-list{display:flex;flex-wrap:wrap;gap:6px}.attr-chip{display:inline-flex;align-items:center;border:1px solid var(--ln);border-radius:999px;overflow:hidden}.attr-chip>button{border:0;background:none;padding:4px 10px;cursor:pointer}.attr-chip>button.x{padding:4px 8px;border-left:1px solid var(--ln);color:var(--mu)}.attr-chip>button:hover{background:var(--hv,rgba(127,127,127,.12))}
 .attr-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px dashed var(--ln);border-radius:10px;padding:8px 10px;margin-bottom:6px}.attr-note>span{flex:1;min-width:200px}
+
+.cjobs{position:fixed;left:16px;bottom:16px;z-index:35;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 32px))}
+.cjob{position:relative;display:flex;gap:10px;align-items:flex-start;padding:10px 34px 10px 10px;background:var(--pane);border:1px solid var(--ln);border-radius:14px;box-shadow:0 8px 28px #0002}
+.cjob img,.cjob .cj-ph{width:64px;height:64px;flex:none;border-radius:10px;object-fit:cover;background:var(--soft)}.cjob.on .cj-ph{animation:pulse 1.2s infinite}
+.cj-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.cj-t span{font-size:13px}.cj-t small.bad{color:#c0392b}.cj-t progress{width:100%;height:6px}.cjob>.i{position:absolute;top:6px;right:6px}
+.cbatch{display:inline-flex;gap:6px;align-items:center}.cbatch .cnum{width:52px;padding:4px 6px}

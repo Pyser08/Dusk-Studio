@@ -51,7 +51,9 @@ export function personPanel(x, rv, dirty, opt = {}) {
     return h("div", { class: "rp-line" }, h("span", { class: "mu small" }, "복장 노드"), h("div", { class: "sp-chips" }, ...fits.map((n) => { const rid = n.extentions.da_rid, on = (p.wear ?? []).includes(rid);
       return h("button", { type: "button", class: on ? "on" : "", "aria-pressed": String(on), title: cmdName(outfitOfNode(n).name) || "이름 없음", onclick: () => { p.wear = on ? p.wear.filter((r) => r !== rid) : [...(p.wear ?? []), rid]; sync(); paintO(); } }, String(n.comment ?? "").trim() || "복장"); })));
   }
-  function comfyBtn() { const b = h("button", { type: "button", class: "b flat", title: "복장마다 기본 씬을 Dusk Comfy(로컬 ComfyUI)에 맡겨요", onclick: async () => { b.disabled = true; try { const r = await opt.toComfy(); dirty(); toast(`Dusk Comfy에 ${r.total}장을 맡겼어요. 다 되면 추가 에셋에 '${r.who}.복장.씬' 이름으로 들어가요.`); } catch (e) { fail(e); } finally { b.disabled = false; } } }, "로컬로 일괄 생성"); return b; }
+  function comfyBtn() { const n = h("input", { type: "number", min: 1, max: 20, value: 1, class: "cnum", title: "씬(조합)마다 몇 장 그릴까요", "aria-label": "씬마다 장 수" });
+    const b = h("button", { type: "button", class: "b flat", title: "복장마다 SD 스튜디오의 씬을 Dusk Comfy(로컬 ComfyUI)에 맡겨요. 프롬프트·네거티브·시드·크기는 SD 스튜디오 설정을 따라요", onclick: async () => { b.disabled = true; try { const r = await opt.toComfy({ count: Math.max(1, Math.min(20, +n.value || 1)) }); dirty(); toast(`Dusk Comfy에 ${r.total}장을 맡겼어요${r.capped ? "(너무 많아 앞의 2000장만)" : ""}. 그린 그림은 SD 스튜디오에 쌓이고, 다 되면 씬마다 한 장씩 봇에 들어가요.`); } catch (e) { fail(e); } finally { b.disabled = false; } } }, "로컬로 일괄 생성");
+    return h("span", { class: "cbatch" }, b, n, h("small", { class: "mu" }, "장씩")); }
   const paintO = () => wrapO.replaceChildren(outfitCard());
 
   return h("div", { class: "rp person" },

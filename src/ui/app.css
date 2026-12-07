@@ -399,3 +399,12 @@ dialog.lcheck{width:min(640px,92vw)}.lc-list{display:flex;flex-direction:column;
 /* 관계 노드·숨은 속성·현재 위치 */
 .rel-bar{display:grid;grid-template-columns:minmax(110px,auto) 1fr auto auto;align-items:center;gap:8px;margin:4px 0}.rel-bar input[type=range]{width:100%}
 .rel-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pm.hidek{font-size:11px}
+/* 많이 줄인 지도(60% 미만): 노드는 이름만, 화면에서 11px쯤 되게 키운다. 상자 이름은 머리 칸(44px) 안에서 조금 더 크게 */
+.map.far .nd{display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.map.far .nd>:not(.hd):not(.nm):not(.rz){display:none}
+.map.far .nd .kb{display:none}
+.map.far .nd .hd b,.map.far .nd .nm{font-size:var(--farfs);line-height:1.12;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:clip}
+.map.far .fb>.fh b{font-size:min(40px,calc(var(--farfs)*1.3));line-height:1}
+.map.far .fb>.fh b{flex-shrink:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.map.far .fb>.fh .cnt{display:none}
+.map.far .fb>.fh .fkind{font-size:min(24px,calc(var(--farfs)*.75));overflow:hidden;white-space:nowrap;min-width:0}
+.map.far .nd.var .nm{font-size:calc(var(--farfs)*.8);word-break:break-all}

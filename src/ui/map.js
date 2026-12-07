@@ -239,6 +239,8 @@ export function setParent(o, k, i, fid) {
   return true;
 }
 export const GRID = 22;
+// '전체 보기'에서 비워 둘 위·아래 (위: 지도 도구 줄, 아래: 범례·AI 입력창이 지도를 덮는다)
+const FIT_T = 56, FIT_B = 128;
 // 겹침 풀기 (순수): fixed(방금 옮기거나 키운 것)는 그대로 두고, 겹치는 것을 아래(dir "y") 또는 오른쪽(dir "x")으로 민다.
 // items: [{ key, x, y, w, h }] → 바뀐 것만 { key: {x, y} }
 export function resolveOverlaps(items, fixed = [], dir = "y", gap = GRID) {
@@ -420,9 +422,10 @@ export function mapEl(ctx) {
       h("span", { class: "mthint" }, "노드 위 점을 끌면 연쇄 · 노드를 누르면 오른쪽에서 고쳐요")),
     h("div", { class: "zoom" }, h("button", { "aria-label": "축소", onclick: (e) => { e.stopPropagation(); zoomBy(1 / 1.2); } }, "−"), h("button", { "aria-label": "원래 크기", onclick: (e) => { e.stopPropagation(); vp.x = vp.y = 0; vp.z = 1; apply(); } }, Math.round(vp.z * 100) + "%"), h("button", { "aria-label": "확대", onclick: (e) => { e.stopPropagation(); zoomBy(1.2); } }, "+"), h("button", { class: "fit", onclick: (e) => { e.stopPropagation(); fit(); } }, "전체 보기")));
   // 화면에 다 들어오게: 판 크기를 재서 배율을 맞춘다(키우지는 않는다)
-  const fit = () => { const r = el.getBoundingClientRect(); let w = 0, hh = 0; for (const x of inner.querySelectorAll("[data-key]")) { if (x.parentElement.closest("[data-box]")) continue; w = Math.max(w, x.offsetLeft + x.offsetWidth); hh = Math.max(hh, x.offsetTop + x.offsetHeight); } w = w || inner.scrollWidth; hh = hh || inner.scrollHeight; vp.z = Math.max(0.25, Math.min(1, (r.width - 20) / w, (r.height - 20) / hh)); vp.x = Math.max(10, (r.width - w * vp.z) / 2); vp.y = 10; apply(); requestAnimationFrame(wire); };
-  const apply = () => { inner.style.transform = `translate(${vp.x}px,${vp.y}px) scale(${vp.z})`; el.style.backgroundSize = `${GRID * vp.z}px ${GRID * vp.z}px`; el.style.backgroundPosition = `${vp.x}px ${vp.y}px`; const z = el.querySelector(".zoom button:nth-child(2)"); if (z) z.textContent = Math.round(vp.z * 100) + "%"; };
-  const zoomBy = (f, cx, cy) => { const r = el.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const z = Math.min(2.5, Math.max(0.25, vp.z * f)); vp.x = cx - ((cx - vp.x) * z) / vp.z; vp.y = cy - ((cy - vp.y) * z) / vp.z; vp.z = z; apply(); };
+  const fit = () => { const r = el.getBoundingClientRect(); let w = 0, hh = 0; for (const x of inner.querySelectorAll("[data-key]")) { if (x.parentElement.closest("[data-box]")) continue; w = Math.max(w, x.offsetLeft + x.offsetWidth); hh = Math.max(hh, x.offsetTop + x.offsetHeight); } w = w || inner.scrollWidth; hh = hh || inner.scrollHeight; vp.z = Math.max(0.2, Math.min(1, (r.width - 20) / w, (r.height - 20 - FIT_T - FIT_B) / hh)); vp.x = Math.max(10, (r.width - w * vp.z) / 2); vp.y = 10 + FIT_T; apply(); requestAnimationFrame(wire); };
+  // 많이 줄이면(60% 미만) 노드는 이름만 크게 보인다 — 화면에서 글자가 늘 11px쯤 되게
+  const apply = () => { inner.style.transform = `translate(${vp.x}px,${vp.y}px) scale(${vp.z})`; el.classList.toggle("far", vp.z < 0.6); el.style.setProperty("--farfs", Math.min(56, 11 / vp.z) + "px"); el.style.backgroundSize = `${GRID * vp.z}px ${GRID * vp.z}px`; el.style.backgroundPosition = `${vp.x}px ${vp.y}px`; const z = el.querySelector(".zoom button:nth-child(2)"); if (z) z.textContent = Math.round(vp.z * 100) + "%"; };
+  const zoomBy = (f, cx, cy) => { const r = el.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const z = Math.min(2.5, Math.max(0.2, vp.z * f)); vp.x = cx - ((cx - vp.x) * z) / vp.z; vp.y = cy - ((cy - vp.y) * z) / vp.z; vp.z = z; apply(); };
   // 마우스 휠은 한 칸이 120 단위(wheelDelta)이고 가로 움직임이 없다 → 확대·축소. 트랙패드는 잘게 오고 가로도 온다 → 이동.
   // 트랙패드 핀치는 브라우저가 ctrlKey를 붙여 보낸다 → 확대·축소.
   const isMouseWheel = (e) => e.deltaMode === 1 || (e.deltaX === 0 && e.wheelDeltaY && Math.abs(e.wheelDeltaY) % 120 === 0);
@@ -562,7 +565,35 @@ export function mapEl(ctx) {
       for (const c of cs) { const m = mv[c.dataset.key]; if (!m) continue; Object.assign(L[c.dataset.key], m); c.style.left = m.x + "px"; c.style.top = m.y + "px"; changed = true; } };
     for (const b of [...inner.querySelectorAll("[data-box]")].reverse()) { if (!b.classList.contains("shut")) settle(b, "y"); if (b.classList.contains("shut")) continue; const v = L[b.dataset.key]; let mw = 0, mh = 0; for (const c of kids(b)) { const q = L[c.dataset.key]; if (!q) continue; mw = Math.max(mw, q.x + (c.offsetWidth || q.w) + GRID / 2); mh = Math.max(mh, q.y + (c.offsetHeight || q.h) + GRID / 2); } if (mw > v.w || mh > v.h) { v.w = Math.max(v.w, snap(mw + GRID / 2)); v.h = Math.max(v.h, snap(mh + GRID / 2)); b.style.width = v.w + "px"; b.style.height = v.h + "px"; changed = true; } }
     settle(inner, "x"); ctx.fixed = null; ctx.moved = null;
+    if (ctx.pack) { ctx.pack = false; packAll(); return freeLayout(); } // 한 화면 배치 뒤 자리만 다시 입힌다
     if (changed) ctx.saveLayout?.();
+    // ---- 한 화면 배치 (예제를 열 때) ----
+    // 그려진 실제 크기를 재서, 상자 안은 순서대로 빈틈없이 쌓고(스카이라인) 상자마다 가로세로 비율을 고르며,
+    // 판 전체는 지도 창 비율에 맞춰 '전체 보기' 한 번에 다 들어오게 한다. 인물+붙은 노드는 한 덩어리.
+    function packAll() {
+      const gap = GRID + 4, HEAD = 2 * GRID, PAD = GRID + 2, NW = 11 * GRID, r = el.getBoundingClientRect(), VW = Math.max(300, r.width - 20), VH = Math.max(200, r.height - 20 - FIT_T - FIT_B);
+      const itemOf = (box, c) => { if (c.dataset.box !== undefined && !c.classList.contains("shut")) return { key: c.dataset.key, box: true, kids: kids(c).filter((x) => L[x.dataset.key] && !x.classList.contains("ghost") && !isDocked(c, x)).map((x) => itemOf(c, x)) };
+        const ds = c.dataset.person ? docksOf(box, c) : []; return { key: c.dataset.key, w: c.offsetWidth + (ds.length ? Math.max(...ds.map((d) => d.offsetWidth)) : 0), h: Math.max(c.offsetHeight, ds.reduce((t, d) => t + d.offsetHeight + 4, 0)) }; };
+      const sky = (items, W) => { let segs = [{ x: 0, w: 1e9, y: 0 }], R = 0, H = 0; const pos = [];
+        for (const it of items) { let best = null;
+          for (const s of segs) { const x = s.x; if (x > 0 && x + it.w > W) continue; let y = 0; for (const t of segs) if (t.x < x + it.w && t.x + t.w > x) y = Math.max(y, t.y); if (!best || y < best.y || (y === best.y && x < best.x)) best = { x, y }; }
+          pos.push(best); const x0 = best.x, x1 = x0 + it.w + gap, nx = [];
+          for (const t of segs) { if (t.x + t.w <= x0 || t.x >= x1) { nx.push(t); continue; } if (t.x < x0) nx.push({ x: t.x, w: x0 - t.x, y: t.y }); if (t.x + t.w > x1) nx.push({ x: x1, w: t.x + t.w - x1, y: t.y }); }
+          nx.push({ x: x0, w: x1 - x0, y: best.y + it.h + gap }); segs = nx.sort((a, b) => a.x - b.x); R = Math.max(R, x0 + it.w); H = Math.max(H, best.y + it.h); }
+        return { pos, w: R, h: H }; };
+      const shape = (it, A) => { if (!it.box) return it; const ks = it.kids.map((k) => shape(k, A)), mw = Math.max(NW, ...ks.map((k) => k.w)); let best = null;
+        for (let n = 1; n <= 10; n++) { const s = sky(ks, Math.max(mw, n * (NW + gap) - gap)), w = s.w + 2 * PAD, hh = s.h + HEAD + PAD, sc = Math.max(w, hh * A); if (!best || sc < best.sc) best = { sc, s, w, hh }; }
+        return { ...it, ks, s: best.s, w: Math.max(NW + 2 * PAD, best.w), h: best.hh }; };
+      const top = kids(inner).filter((x) => L[x.dataset.key] && !x.classList.contains("ghost") && !isDocked(inner, x)).map((x) => itemOf(inner, x));
+      let best = null;
+      for (const A of [0.8, 1.2, 1.7, 2.4, 3.4]) { const ks0 = top.map((t) => shape(t, A)), area = ks0.reduce((t, k) => t + (k.w + gap) * (k.h + gap), 0), mw = Math.max(...ks0.map((k) => k.w));
+        for (const ks of [ks0, [...ks0].sort((a, b) => b.h - a.h)]) for (let f = 0.6; f <= 1.8; f += 0.05) { const W = Math.max(mw, Math.sqrt(area * VW / VH) * f), s = sky(ks, W), z = Math.min(VW / (s.w + GRID), VH / (s.h + GRID)); if (!best || z > best.z) best = { z, ks, s }; } }
+      if (!best) return;
+      const put = (ks, s, ox, oy) => ks.forEach((k, i) => { const v = L[k.key]; if (!v) return; v.x = ox + s.pos[i].x; v.y = oy + s.pos[i].y; if (k.box) { v.w = k.w; v.h = k.h; put(k.ks, k.s, PAD, HEAD); } });
+      put(best.ks, best.s, GRID, GRID);
+      for (const x of inner.querySelectorAll("[data-key]")) { const v = L[x.dataset.key]; if (!v) continue; x.style.left = v.x + "px"; x.style.top = v.y + "px"; if (x.dataset.box !== undefined) { x.style.width = v.w + "px"; x.style.height = v.h + "px"; } }
+      ctx.saveLayout?.(); ctx.packed = true;
+    }
   }
   // 끌기·크기: 노드는 몸통, 상자는 머리(폴더 머리·열 제목), 크기는 오른쪽 아래 모서리
   inner.addEventListener("pointerdown", (e) => {
@@ -673,7 +704,9 @@ export function mapEl(ctx) {
   el.addEventListener("click", (e) => { if (el.classList.contains("dragging")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 방금 만들거나 고른 블럭이 화면 밖이면 그쪽으로 옮겨 보여 준다
   const reveal = (key) => { const x = key && inner.querySelector(`[data-key="${CSS.escape(key)}"]`); if (!x) return; const r = el.getBoundingClientRect(), q = x.getBoundingClientRect(), pad = 30; if (q.left >= r.left + pad && q.right <= r.right - pad && q.top >= r.top + pad && q.bottom <= r.bottom - pad) return; vp.x += r.left + r.width / 2 - (q.left + q.width / 2); vp.y += r.top + Math.min(r.height / 2, q.height / 2 + 80) - (q.top + q.height / 2) + (q.height > r.height - 2 * pad ? 0 : 0); apply(); };
-  requestAnimationFrame(() => { freeLayout(); requestAnimationFrame(() => { if (ctx.focus) { reveal(ctx.focus); const fx = inner.querySelector(`[data-key="${CSS.escape(ctx.focus)}"]`); if (fx) { fx.classList.add("flash"); setTimeout(() => fx.classList.remove("flash"), 1600); } ctx.clearFocus?.(); } wire(); const al = ctx.afterLink; if (al) { const e = M.edges.find((x) => x.kind === "chain" && ((x.from === al.from && x.to === al.to) || (x.from === al.to && x.to === al.from))), m = e && mids.get(e.from + ">" + e.to); if (m) popEdge(e, m[0], m[1]); else ctx.afterLink = null; } }); });
+  // 안내(튜토리얼)에서 한 곳을 보여 줄 때: 그것이 지도 창에 다 들어오게 확대(최대 100%)한 뒤 가운데로
+  const zoomTo = (key) => { const x = inner.querySelector(`[data-key="${CSS.escape(key)}"]`); if (!x) return; const r = el.getBoundingClientRect(), w = x.offsetWidth + 60, hh = x.offsetHeight + 60; vp.z = Math.max(0.25, Math.min(1, (r.width - 40) / w, (r.height - 40 - FIT_T - FIT_B) / hh)); apply(); const q = x.getBoundingClientRect(); vp.x += r.left + r.width / 2 - (q.left + q.width / 2); vp.y += r.top + FIT_T + (r.height - FIT_T - FIT_B) / 2 - (q.top + q.height / 2); apply(); };
+  requestAnimationFrame(() => { freeLayout(); requestAnimationFrame(() => { if (ctx.packed) { ctx.packed = false; fit(); } if (ctx.focus) { if (ctx.focusFit) zoomTo(ctx.focus); reveal(ctx.focus); const fx = inner.querySelector(`[data-key="${CSS.escape(ctx.focus)}"]`); if (fx) { fx.classList.add("flash"); setTimeout(() => fx.classList.remove("flash"), 1600); } ctx.clearFocus?.(); } wire(); const al = ctx.afterLink; if (al) { const e = M.edges.find((x) => x.kind === "chain" && ((x.from === al.from && x.to === al.to) || (x.from === al.to && x.to === al.from))), m = e && mids.get(e.from + ">" + e.to); if (m) popEdge(e, m[0], m[1]); else ctx.afterLink = null; } }); });
   el.rewire = wire;
   el.addEventListener("mouseover", (e) => { const r = e.target.closest?.(".ref"); for (const x of inner.querySelectorAll(".glowref")) x.classList.remove("glowref"); if (r) inner.querySelector(`[data-id="${CSS.escape(r.dataset.ref)}"]`)?.classList.add("glowref"); });
   inner.addEventListener("click", (e) => { const r = e.target.closest(".ref"); if (!r) return; e.stopPropagation(); const id = r.dataset.ref, n = M.nodes.find((x) => x.id === id); if (n) return ctx.pick(n); if (id.startsWith("v:")) return ctx.pick({ id, t: "var" }); });

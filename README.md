@@ -8,7 +8,7 @@
 
 > **다음 세션은 `HANDOFF.md`부터** — 지금 상태·vendor 규칙·남은 일.
 
-> **견본 봇** `samples/` — 기능을 거의 다 쓴 로어북 122개짜리 「등불섬 연대기」(charx·json·SD 스튜디오 백업). 여는 법과 기능별 위치는 `samples/README.md`.
+> **견본 봇** `samples/` — 기능을 거의 다 쓴 로어북 122개짜리 「등불섬 연대기」(charx·json·SD 스튜디오 백업). 앱 홈 › **예제**에서 바로 열 수 있고(로어북 100개 시험 봇도 같이, 둘 다 예제 튜토리얼이 붙음), 여는 법과 기능별 위치는 `samples/README.md`.
 
 - `vendor/risubard` — RisuBard 엔진 원본(`risubard.commit`). **고치지 않아요.** `build-engine.mjs`가 화면 없이 묶고 저장소(`src/engine/storage.ts`)만 바꿔 끼워요.
 - `vendor/atelier` — Dusk Atelier v2.2.44(`atelier.commit`) + 로어북 엔진 2.4.0 변경을 patch로 옮긴 것(목록은 `HANDOFF.md`). AI 제작 컨트롤러·SDStudio·Dusk 규칙 엔진을 써요.

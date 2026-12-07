@@ -29,7 +29,8 @@ export const touring = () => !!live;
 
 export function startTour(k, { force = false } = {}) {
   if (live || (!force && tourDone(k))) return;
-  const steps = TOURS[k].filter((s) => s.at());
+  // before가 있는 단계(예제 안내: 노드로 옮기기·미리보기 열기)는 그때 가서 대상을 찾는다
+  const steps = (TOURS[k] ?? []).filter((s) => s.before || s.at());
   if (!steps.length) return;
   let i = 0;
   const ring = h("div", { class: "tour-ring", "aria-hidden": "true" });
@@ -40,7 +41,7 @@ export function startTour(k, { force = false } = {}) {
   const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); end(); } else if (e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); go(1); } else if (e.key === "ArrowLeft") go(-1); };
   function place() {
     const el = steps[i].at(); if (!el) return go(1);
-    el.scrollIntoView?.({ block: "nearest" });
+    if (!el.closest(".map")) el.scrollIntoView?.({ block: "nearest" });
     const r = el.getBoundingClientRect(), pad = 6;
     Object.assign(ring.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
     const bw = Math.min(340, innerWidth - 24), bh = box.offsetHeight || 160;
@@ -48,8 +49,10 @@ export function startTour(k, { force = false } = {}) {
     const left = Math.min(Math.max(12, r.left), innerWidth - bw - 12);
     Object.assign(box.style, { left: left + "px", top: top + "px", width: bw + "px" });
   }
-  function paint() {
-    const s = steps[i], last = i === steps.length - 1;
+  let turn = 0;
+  async function paint() {
+    const me = ++turn, s = steps[i], last = i === steps.length - 1;
+    if (s.before) { box.replaceChildren(h("small", { class: "mu" }, `${i + 1} / ${steps.length}`), h("b", {}, s.t)); try { await s.before(); } catch {} for (let n = 0; n < 30 && !s.at() && me === turn; n++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 250)); if (me !== turn || !live) return; if (!s.at()) return go(1); }
     box.replaceChildren(h("small", { class: "mu" }, `${i + 1} / ${steps.length}`), h("b", {}, s.t), h("p", {}, s.d),
       h("div", { class: "row tight" }, h("button", { type: "button", class: "b flat", onclick: end }, "건너뛰기"), h("span", { class: "grow" }),
         i ? h("button", { type: "button", class: "b flat", onclick: () => go(-1) }, "이전") : null,

@@ -4,10 +4,23 @@
 import { addFragments, removeFragments, pickFragments, renderFragments, getFragment, listFragments } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 import TERMS from "./appterms.gen.js";
 import BLOCKDOC from "../mcp/blockdoc.cjs";
+import { WORLDS, canAttach } from "./worlds.js";
+import { specsOf } from "./wfields.js";
 
 const sec = (n) => { const a = TERMS.indexOf(`## ${n}.`), b = TERMS.indexOf(`## ${n + 1}.`, a + 1); return a < 0 ? "" : TERMS.slice(a, b > a ? b : undefined).trim(); };
-export const appTermsText = () => "[앱 용어 — 사용자는 아래 '사용자의 말'로 요청한다. 데이터로 옮겨 작업하고, 답·설명(why)은 앱의 말로 쓴다. 필드 이름(globalLore 등)으로 설명하지 마라. 기믹 말은 terms.gimmick, 블럭·꾸러미 말은 terms.blocks, 복장·에셋 이미지 말은 terms.assets 조각에]\n\n" + [1, 2, 3, 6].map(sec).join("\n\n");
+export const appTermsText = () => "[앱 용어 — 사용자는 아래 '사용자의 말'로 요청한다. 데이터로 옮겨 작업하고, 답·설명(why)은 앱의 말로 쓴다. 필드 이름(globalLore 등)으로 설명하지 마라. 기믹 말은 terms.gimmick, 블럭·꾸러미 말은 terms.blocks, 복장·에셋 이미지 말은 terms.assets, 세계관·지역·인물에 붙이기 말은 terms.worlds 조각에]\n\n" + [1, 2, 3, 6].map(sec).join("\n\n");
+// 앱 고유 기능을 AI가 '필요할 때만' 적극적으로 쓰게: 표시 줄(CBS 주석)로 쓰면 앱이 저장할 때 기능으로 바꾸고 지운다(src/ui/map.js syncMarkers)
+export const APP_FEATURES = `[앱 고유 기능 — 필요한 상황에서만 적극적으로 써라. 의미 없이 붙이지 마라]
+- 세계관 노드: 종족·마법 체계·능력·문파·왕국처럼 세계관 설정 하나를 정리하는 로어북을 새로 만들거나 크게 다시 쓸 때, 맞는 노드 틀이 있으면 본문 맨 앞에 {{// dusk:world=틀}}(예: {{// dusk:world=판타지.종족}})을 쓰고 아래에 "칸 이름: 값" 줄로 적어라. 앱이 칸으로 바꾸고 지도에 틀 이름을 보여 준다. 고르는 칸은 보기 중 하나(여러 개는 쉼표), 막대는 0~100 또는 "넉넉함 쪽", 별은 1~5. 틀 목록·칸은 terms.worlds 조각. 맞는 틀이 없거나 한두 줄 메모·지시문이면 쓰지 마라.
+- 인물에 붙이기: 한 인물에게만 딸린 설정(그 인물의 능력·직업·클래스·종족·가진 유물·습관·추억·단골 장소)이면 {{// dusk:attach=인물 이름}}을 써라. 그 인물이 나오면 같이 켜지고 지도에서 인물 옆에 붙는다. 여러 인물이 함께 쓰는 설정(종족 전체 설명, 공용 장소)이나 늘 켜지는 지시문에는 붙이지 마라.
+- 지역 그룹: 장소가 여럿이고 넓은 지역(대륙·나라·도시)으로 묶일 때만. 안의 장소가 켜지면 지역 설명도 켜진다. 외부 에이전트는 propose_changes의 group_kind:'region'으로 만든다.
+- 표시 줄은 리스에서 안 보이는 주석이고 앱이 읽은 뒤 지운다. 같은 뜻을 본문에 또 쓰지 마라. 설명(why)은 "종족 노드로 만들고 리아에게 붙였어요"처럼 앱의 말로.`;
+const few = (a) => (a.length > 3 ? a.slice(0, 3).join("/") + "/…" : a.join("/"));
+const SHOW = { pick: (s) => `[${few(s.args)}]`, tier: (s) => `[${s.args[0]}→${s.args.at(-1)}]`, multi: (s) => `[여러: ${few(s.args)}]`, bar: (s) => `[${s.args[0]}~${s.args[1]}]`, stars: () => "[1~5]", num: (s) => `[숫자 ${s.args[0] ?? ""}]`, tags: () => "[쉼표 목록]" };
+export const worldsCatalog = () => "[세계관 노드 틀 — {{// dusk:world=세계관.틀}}(예: 판타지.종족) 뒤에 \"칸 이름: 값\" 줄로. *는 인물에 붙일 수 있음, (그룹)은 소속·지역 그룹 틀. [가/나/…]는 보기, [낮은~높은]은 막대 0~100]\n" + WORLDS.map((w) => `${w.name}: ` + w.nodes.map((t) => { const sp = specsOf({ extentions: { da_wnode: w.id + "." + t.id } }); return `${t.name}${canAttach(w.id + "." + t.id) ? "*" : ""}${t.base.startsWith("g:") ? "(그룹)" : ""}${sp.length ? "{" + sp.map((s) => s.label + (SHOW[s.type]?.(s) ?? "")).join(", ") + "}" : ""}`; }).join(" ")).join("\n");
 addFragments([
+  { id: "core.app-features", title: "앱 고유 기능 쓰는 때", always: true, text: () => APP_FEATURES },
+  { id: "terms.worlds", title: "세계관 노드 틀 목록", tasks: ["lorebook", "workshop"], hit: /세계관|종족|마법|능력|이능|문파|무공|직업|클래스|지역|대륙|왕국|세력|몬스터|유물|종교|단서|용의자|위협|노드 틀|붙여|붙이/, text: worldsCatalog },
   { id: "core.app-terms", title: "앱 용어", always: true, text: appTermsText },
   { id: "terms.gimmick", title: "앱 용어: 기믹", hit: /기믹|게이지|덱|판정|주사위|피로도|시간대|시계|상태 흐름|날씨|이어진 장소|장소 이동|단계적 공개|업적|엔딩|호감도/, text: () => sec(4) },
   { id: "terms.blocks", title: "앱 용어: 블럭·꾸러미", tasks: ["block"], hit: /블럭|자동 규칙|꾸러미|팔레트|상태창|상태 태그|선택지|연출 감독|문체|소지품|퀘스트|NPC|출력 검사|토글|보낼 때|대답 뒤|턴 시작|턴 끝/, text: () => sec(5) },

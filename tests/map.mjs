@@ -377,3 +377,30 @@ test("세계관 노드 칸 종류: 고르기·여러 개·막대·별·등급·�
   const bad = []; for (const w of WORLDS) for (const t of w.nodes) for (const s of specsOf({ extentions: { da_wnode: w.id + "." + t.id } })) { if (!["text", "pick", "multi", "bar", "stars", "tier", "num", "tags"].includes(s.type)) bad.push(w.id + "." + t.id + ":" + s.label); if (["pick", "multi", "tier"].includes(s.type) && s.args.length < 2) bad.push("args " + s.label); if (s.type === "bar" && s.args.length !== 2) bad.push("bar " + s.label); }
   assert.deepEqual(bad, []);
 });
+
+test("AI 표시: {{// dusk:world=…}}는 세계관 노드(칸 값 읽기), {{// dusk:attach=이름}}은 인물에 붙이기", async () => {
+  const { newNode, newGroup } = await import("../src/ui/mapedit.js");
+  const { syncRules, worldRef } = await import("../src/ui/map.js");
+  const { parseValue, parseSpec } = await import("../src/ui/wfields.js");
+  assert.equal(worldRef("판타지.종족"), "fantasy.race"); assert.equal(worldRef("종족"), "fantasy.race"); assert.equal(worldRef("이름"), null);
+  assert.equal(parseValue(parseSpec("위험도|stars"), "★★★★☆"), 4); assert.deepEqual(parseValue(parseSpec("계열|multi:불,물,빛"), "불, 빛"), ["불", "빛"]);
+  assert.equal(parseValue(parseSpec("벌이|bar:빠듯함,넉넉함"), "넉넉함 쪽"), 75); assert.equal(parseValue(parseSpec("등급|tier:F,E,S"), "S급"), "S");
+  const o = { globalLore: [], triggerscript: [] }, L = o.globalLore, g = newGroup(o, k, "group", { name: "인물들" });
+  const pi = newNode(o, k, "person", { parent: g, name: "리아" }); L[pi].key = "리아";
+  const ei = newNode(o, k, "setting", { name: "엘프" });
+  ruledView(L[ei]).content = "{{// dusk:world=판타지.종족}}\n{{// dusk:attach=리아}}\n숲의 종족.\n종족 이름: 엘프\n수명: 700년\n체격: 작음 쪽\n사는 곳: 숲, 산";
+  syncRules(o, k); const e = L[ei];
+  assert.equal(e.extentions.da_wnode, "fantasy.race"); assert.equal(e.extentions.da_attach, L[pi].extentions.da_rid); assert.equal(e.extentions.da_parent, g, "인물과 같은 그룹으로");
+  assert.deepEqual(e.extentions.da_wfields, { "종족 이름": "엘프", "체격": 25, "수명": "700", "사는 곳": ["숲", "산"] });
+  assert.ok(!/dusk:/.test(e.content)); assert.match(ruledView(e).content, /^숲의 종족\./); assert.match(ruledView(e).content, /수명: 700년/);
+  assert.ok(L[pi].extentions.da_rule.chain.some((c) => c.auto === "attach"));
+});
+
+test("AI 안내: 앱 고유 기능 조각은 늘, 세계관 틀 목록은 관련 요청에", async () => {
+  const { pickFragments, worldsCatalog, APP_FEATURES } = await import("../src/ui/fragments.js");
+  const ids = (t, task) => pickFragments({ text: t, task }).map((p) => p.id);
+  assert.ok(ids("안녕").includes("core.app-features")); assert.ok(!ids("안녕").includes("terms.worlds")); assert.ok(ids("엘프 종족 설정 만들어 줘").includes("terms.worlds"));
+  assert.match(APP_FEATURES, /필요한 상황에서만/); assert.match(APP_FEATURES, /dusk:attach=/);
+  const c = worldsCatalog(); assert.match(c, /종족\*\{종족 이름/); assert.match(c, /왕국·세력\(그룹\)/);
+  assert.match(c, /여는 시간\[24시간\/낮 장사/);
+});

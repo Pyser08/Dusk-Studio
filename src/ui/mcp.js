@@ -1,5 +1,6 @@
 // 외부 에이전트(MCP) 도구를 앱 안에서 실행한다. 메인 프로세스가 mcp:call로 보내면 여기서 처리해 mcp:reply로 돌려준다.
 // 수정은 buildProposal로 '수정안'만 만들고, 적용은 사용자가 검토 화면에서 누른다.
+import { wnodeName } from "./worlds.js";
 import { ruleOf, ridOf, folderIdOf, parentOf, bodyOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { setParent, syncRules, userLua, ruledView } from "./map.js";
 import { newNode, newGroup, applyKind, rename, removeItems, kindOf } from "./mapedit.js";
@@ -21,8 +22,8 @@ export function summarize(o, k, kind) {
   const path = (e) => { const out = []; let p = folders.get(parentOf(e)), n = 0; while (p && n++ < 20) { out.unshift(plain(p)); p = folders.get(parentOf(p)); } return out.join(" / "); };
   return {
     kind, name: o.name, fields: Object.fromEntries(FIELDS[kind].filter((f) => (Array.isArray(o[f]) ? o[f].length : o[f])).map((f) => [f, Array.isArray(o[f]) ? `${o[f].length}개` : `${String(o[f]).length}자`])),
-    groups: [...folders.values()].map((e) => ({ name: plain(e), kind: e.extentions?.da_folder?.kind || (e.extentions?.da_folder?.aff ? "aff" : "group"), path: path(e) })),
-    lorebook: lore.filter((e) => !folderIdOf(e) && !e.extentions?.da_blocks).map((e) => { const r = ruleOf(e); return { name: plain(e), kind: kindOf(e) || undefined, keys: e.key || undefined, group: path(e) || undefined, on: e.enabled === false ? false : undefined, always: e.alwaysActive || (r && !(r.cond ?? []).some((c) => c.t === "keys")) || undefined, chain: (r?.chain ?? []).map((c) => `${plain(byRid.get(c.rid))}${c.prob != null && c.prob !== 100 ? " " + c.prob + "%" : ""}`).filter(Boolean), chars: String(r ? bodyOf(e.content) : e.content ?? "").length }; }).map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)))),
+    groups: [...folders.values()].map((e) => ({ name: plain(e), kind: e.extentions?.da_folder?.kind || (e.extentions?.da_folder?.aff ? "aff" : "group"), world: wnodeName(e) || undefined, path: path(e) })),
+    lorebook: lore.filter((e) => !folderIdOf(e) && !e.extentions?.da_blocks).map((e) => { const r = ruleOf(e); return { name: plain(e), kind: kindOf(e) || undefined, keys: e.key || undefined, group: path(e) || undefined, on: e.enabled === false ? false : undefined, always: e.alwaysActive || (r && !(r.cond ?? []).some((c) => c.t === "keys")) || undefined, world: wnodeName(e) || undefined, attached_to: e.extentions?.da_attach ? plain(byRid.get(e.extentions.da_attach)) || undefined : undefined, chain: (r?.chain ?? []).filter((c) => !c.auto).map((c) => `${plain(byRid.get(c.rid))}${c.prob != null && c.prob !== 100 ? " " + c.prob + "%" : ""}`).filter(Boolean), chars: String(r ? bodyOf(e.content) : e.content ?? "").length }; }).map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)))),
     regex: (o[k.regex] ?? []).map((x) => ({ name: x.comment || "(이름 없음)", when: x.type, in: String(x.in ?? "").slice(0, 80) })),
     lua: [...luaCode(o[k.trig]).matchAll(/function\s+([\w.:]+)\s*\(/g)].map((m) => m[1]),
     variables: String(o.defaultVariables ?? "").split("\n").filter((l) => l.includes("=")),
@@ -49,7 +50,7 @@ export function buildProposal(o, k, kind, { summary = "", changes = [] }) {
       else if (c.kind && c.kind !== kindOf(lore()[i])) applyKind(lore()[i], c.kind);
       if (c.new_name) rename(m, k, i, c.new_name); const e = lore()[i];
       if (c.keys != null) e.key = String(c.keys); if (c.content != null) ruledView(e).content = String(c.content); if (c.enabled != null) e.enabled = !!c.enabled;
-      if (c.group != null) { let fid = null; if (c.group) { const g = lore().find((x) => folderIdOf(x) && plain(x) === c.group); fid = g ? folderIdOf(g) : newGroup(m, k, "group", { name: c.group }); } setParent(m, k, lore().indexOf(e), fid); }
+      if (c.group != null) { let fid = null; if (c.group) { const g = lore().find((x) => folderIdOf(x) && plain(x) === c.group); fid = g ? folderIdOf(g) : newGroup(m, k, ["aff", "region", "setting", "system"].includes(c.group_kind) ? c.group_kind : "group", { name: c.group }); } setParent(m, k, lore().indexOf(e), fid); }
       note(c.new_name || c.name);
     } else if (c.type === "regex") { changed.add(k.regex); const L = m[k.regex], i = L.findIndex((x) => x.comment === c.name);
       if (c.op === "remove") { if (i < 0) throw new Error(`없는 정규식: ${c.name}`); L.splice(i, 1); note(c.name); continue; }

@@ -12,9 +12,9 @@ import { newId } from "../../vendor/atelier/src/engine/util.js";
 import { syncBlocks, isBlockStore, blocksOf, isBlockTrigger } from "./blockstore.js";
 import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, getAt } from "./blockedit.js";
 import { PACKS } from "./packs.js";
-import { WORLDS, wnodeName, canAttach } from "./worlds.js";
+import { WORLDS, wnodeName, canAttach, templateOf } from "./worlds.js";
 import { stripRegion } from "./region.js";
-import { stripFields } from "./wfields.js";
+import { stripFields, migrateFields } from "./wfields.js";
 const PACK_NAME = Object.fromEntries(PACKS.map((p) => [p.id, p.name]));
 // 맨 앞 트리거가 사용자가 쓴 Lua인가 (Dusk가 만든 로어북 규칙 Lua는 빼고)
 export const userLua = (trig) => trig?.[0]?.effect?.[0]?.type === "triggerlua" && !isLoreTrigger(trig[0]) && !String(trig[0].effect[0].code ?? "").startsWith("-- DUSK-BLOCKS");
@@ -28,16 +28,37 @@ export function ensureRule(e) {
   return x.da_rid;
 }
 // 인물에 붙은 노드(da_attach = 인물 rid): 인물이 켜지면 같이 켜지게 인물 규칙에 자동 연쇄(auto: "attach")를 단다. 지도에는 선 대신 인물 옆에 붙여 보여 준다
+// da_attach에 인물 이름이 적혀 있으면(AI가 쓴 것) 그 인물의 rid로 바꾼다. 붙은 노드는 인물과 같은 그룹에 둔다(옆에 붙여 보이게)
+const plainNm = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim();
 export function syncAttach(lore) {
   let n = 0; const byRid = new Map(); for (const e of lore ?? []) { const r = e?.extentions?.da_rid; if (r) byRid.set(r, e); }
   const want = new Map(); // 인물 rid → [붙은 rid]
-  for (const e of lore ?? []) { const pr = e?.extentions?.da_attach; if (!pr) continue; const p = byRid.get(pr); if (!p || p === e || p.extentions?.da_kind !== "person") { delete e.extentions.da_attach; n++; continue; } const me = ensureRule(e); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(me); }
+  for (const e of lore ?? []) { let pr = e?.extentions?.da_attach; if (!pr) continue;
+    if (!byRid.has(pr)) { const byName = (lore ?? []).find((x) => x !== e && x.extentions?.da_kind === "person" && !folderIdOf(x) && (plainNm(x) === String(pr).trim() || String(x.key ?? "").split(",").map((q) => q.trim()).includes(String(pr).trim()))); if (byName) { pr = e.extentions.da_attach = ensureRule(byName); byRid.set(pr, byName); n++; } }
+    const p = byRid.get(pr); if (!p || p === e || p.extentions?.da_kind !== "person" || folderIdOf(e)) { delete e.extentions.da_attach; n++; continue; }
+    if ((parentOf(e) || null) !== (parentOf(p) || null)) { const pp = parentOf(p); delete e.extentions.da_parent; e.folder = ""; if (pp) { e.extentions.da_parent = pp; const F = (lore ?? []).find((x) => folderIdOf(x) === pp); if (F?.mode === "folder" && F.key && !F.extentions?.da_folder?.id) e.folder = F.key; } n++; }
+    const me = ensureRule(e); if (!want.has(pr)) want.set(pr, []); want.get(pr).push(me); }
   for (const e of lore ?? []) { const rid = e?.extentions?.da_rid, r = e?.extentions?.da_rule, w = want.get(rid) ?? [];
     if (!w.length && !(r?.chain ?? []).some((c) => c.auto === "attach")) continue; if (w.length) ensureRule(e); const rr = e.extentions.da_rule;
     const cur = (rr.chain ?? []).filter((c) => c.auto === "attach").map((c) => c.rid).sort().join(","), nx = [...w].sort().join(","); if (cur === nx) continue;
     rr.chain = [...(rr.chain ?? []).filter((c) => c.auto !== "attach"), ...w.map((rid2) => ({ rid: rid2, prob: 100, auto: "attach" }))]; if (!rr.chain.length) delete rr.chain; n++; }
   return n;
 }
+// AI가 본문에 남기는 표시를 앱 기능으로 바꾸고 지운다 (CBS 주석이라 리스에서는 원래 안 보임):
+//   {{// dusk:world=판타지.종족 또는 fantasy.race}} → 세계관 노드(본문의 "칸 이름: 값" 줄은 칸으로) · {{// dusk:attach=인물 이름}} → 그 인물에 붙이기
+const MARK = /\{\{\/\/\s*dusk:(world|attach)\s*=\s*([^}]*?)\s*\}\}\n?/g;
+export function syncMarkers(lore) {
+  let n = 0;
+  for (const e of lore ?? []) { if (folderIdOf(e) && !String(e.content ?? "").includes("dusk:")) continue; const c = String(e.content ?? ""); if (!c.includes("dusk:")) continue;
+    const got = {}; const stripped = c.replace(MARK, (_, k, v) => { got[k] = v; return ""; }); if (stripped === c) continue;
+    e.content = stripped; const x = (e.extentions ??= {}); n++;
+    if (got.world) { const ref = worldRef(got.world); if (ref) { x.da_wnode = ref; delete x.da_wfields; migrateFields(e, ruledView(e), plainNm(e)); } }
+    if (got.attach && !folderIdOf(e)) x.da_attach = got.attach; }
+  return n;
+}
+// "fantasy.race" · "판타지.종족" · "종족"(이름이 하나뿐이면) → 틀 id
+export function worldRef(t) { t = String(t ?? "").trim(); if (templateOf(t)) return t; const [a, b] = t.includes(".") ? t.split(".") : [null, t];
+  const hits = []; for (const w of WORLDS) { if (a && w.id !== a && w.name !== a) continue; for (const n of w.nodes) if (n.id === b || n.name === b) hits.push(w.id + "." + n.id); } return hits.length === 1 ? hits[0] : null; }
 // 편집 칸에서는 본문만 보여 주고, 고치면 다시 감싼다. '언제나 활성화'는 규칙의 조건을 비우는 것(빈 조건 = 매 턴 켜짐)
 export function ruledView(e) {
   return {
@@ -77,7 +98,7 @@ export function syncOff(lore) {
   }
   return n;
 }
-export function syncRules(o, k) { const fixed = syncRegions(o[k.lore]) + syncAttach(o[k.lore]) + riskReach(o[k.lore]) + syncOff(o[k.lore]) + (syncBlocks(o, k) ? 1 : 0); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
+export function syncRules(o, k) { const fixed = syncMarkers(o[k.lore]) + syncRegions(o[k.lore]) + syncAttach(o[k.lore]) + riskReach(o[k.lore]) + syncOff(o[k.lore]) + (syncBlocks(o, k) ? 1 : 0); const r = syncLoreTrigger(o[k.trig] ?? [], o[k.lore] ?? []); if (r.changed) o[k.trig] = r.triggers; return r.changed || fixed > 0; }
 export const chainOf = (a, b) => (ruleOf(a)?.chain ?? []).find((c) => c.rid === ridOf(b)) ?? null;
 // dir: { ab: 확률|null, ba: 확률|null } — null이면 그 방향을 없앤다
 export function setChain(o, k, ai, bi, dir) {
@@ -226,7 +247,7 @@ export function mapEl(ctx) {
     h("div", { class: "gd-body" + (n.desc ? "" : " empty") }, n.desc ? n.desc.slice(0, 120) + (n.desc.length > 120 ? "…" : "") : n.region ? "눌러서 이 지역의 지형·기후·분위기·다스리는 세력을 적어 주세요" : "눌러서 이 장소(소속)의 설명을 적어 주세요"),
     h("div", { class: "keys2" }, h("span", { class: "kl" }, "켜짐"), h("span", { class: "kn" }, "구성원이 나오면")));
   const loreNode = (n) => { if (n.gdesc) return gdescNode(n); const kc = n.kind || (n.rule ? "" : ""), links = linksOf(n), r = n.rule ?? {}, sets = (r.set ?? []).filter((x) => x.name), conds = (r.cond ?? []).filter((c) => c.t === "var" || c.t === "turn" || c.t === "text"), gim = gimText(n);
-    return h("div", { "data-key": keyOfNode(n), "data-id": n.id, "data-person": n.kind === "person" ? ridOf(n.x) : null, "data-att": n.attach || canAttach(n.x.extentions?.da_wnode) ? "1" : null, "data-dock": n.attach, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2${n.attach ? " docked" : ""} s-${n.state}${picked.has(keyOfNode(n)) ? " picked" : ""}${mk[n.name] ? " m-" + mk[n.name] : ""}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}`, title: [STATE[n.state], ctx.why?.get(n.i)].filter(Boolean).join("\n"), onclick: (e) => { if (e.target.closest(".ref")) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) return togglePick(keyOfNode(n)); setPick([]); ctx.pick(n); } },
+    return h("div", { "data-key": keyOfNode(n), "data-id": n.id, "data-person": n.kind === "person" ? ridOf(n.x) : null, "data-att": n.attach || canAttach(n.x.extentions?.da_wnode) || (!n.x.extentions?.da_wnode && (n.kind === "setting" || n.kind === "place")) ? "1" : null, "data-dock": n.attach, role: "button", tabIndex: 0, style: nodeColor(n) ? `--nc:${nodeColor(n)}` : null, class: `nd ln2${n.attach ? " docked" : ""} s-${n.state}${picked.has(keyOfNode(n)) ? " picked" : ""}${mk[n.name] ? " m-" + mk[n.name] : ""}${n.id === sel ? " sel" : ""}${near.has(n.id) ? " near" : ""}`, title: [STATE[n.state], ctx.why?.get(n.i)].filter(Boolean).join("\n"), onclick: (e) => { if (e.target.closest(".ref")) return; e.stopPropagation(); if (e.shiftKey || e.metaKey || e.ctrlKey) return togglePick(keyOfNode(n)); setPick([]); ctx.pick(n); } },
       h("span", { class: "pt", title: "끌어서 다른 로어북에 놓으면 연쇄 (이게 켜지면 그것도 켜짐)", "data-tip": "끌어서 잇기", onpointerdown: (e) => startLink(e, n) }),
       h("div", { class: "hd" }, n.x.comment || n.x.key ? h("b", { class: "ell" }, n.name) : h("b", { class: "ell noname" }, "이름을 적어 주세요"), n.state === "active" ? h("i", { class: "ondot", title: "이번에 켜짐" }) : null, mk[n.name] ? h("span", { class: "pm" }, MK[mk[n.name]]) : null, kc ? h("span", { class: "kb kb-" + kc, title: wnodeName(n.x) ? `세계관 노드 (${KB[kc]})` : null }, wnodeName(n.x) ?? KB[kc]) : h("span", { class: "kb kb-lore" }, "로어북")),
       h("div", { class: "keys2" }, h("span", { class: "kl" }, "키"), n.state === "always" ? h("span", { class: "kn" }, "언제나 활성화") : n.keys.length ? [...n.keys.slice(0, 4).map((x) => h("span", { class: "kc" }, x)), n.keys.length > 4 ? h("span", { class: "kn" }, `+${n.keys.length - 4}`) : null] : h("span", { class: "kn" }, n.state === "off" ? "꺼 둠" : "없음")),

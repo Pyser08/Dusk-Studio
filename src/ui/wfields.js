@@ -67,14 +67,27 @@ export function splitLegacy(text, fields) {
   for (const k of Object.keys(vals)) vals[k] = vals[k].trim();
   return { vals, rest: rest.join("\n").replace(/^\n+|\n+$/g, "") };
 }
+// 글로 적힌 값 → 칸 값 (예전 본문·AI가 쓴 "위험도: 4", "계열: 불, 물", "벌이: 70"). 못 읽으면 undefined
+export function parseValue(s, text) {
+  const t = v(text); if (!t) return undefined; const num = Number((t.match(/-?\d+(\.\d+)?/) ?? [])[0]);
+  switch (s.type) {
+    case "pick": case "tier": return s.args.find((a) => a === t) ?? s.args.find((a) => t.startsWith(a)) ?? s.args.find((a) => t.includes(a));
+    case "multi": { const got = s.args.filter((a) => t.split(/[,，、/·]\s*|\s+/).includes(a) || t.includes(a)); return got.length ? got : undefined; }
+    case "tags": return t.split(/[,，、]/).map(v).filter(Boolean);
+    case "stars": { const st = (t.match(/★/g) ?? []).length; const n = st || num; return n >= 1 && n <= 5 ? Math.round(n) : undefined; }
+    case "bar": { if (Number.isFinite(num) && num >= 0 && num <= 100) return Math.round(num); const bare = (x) => String(x ?? "").replace(/^아주\s*/, ""), lo = bare(s.args[0]), hi = bare(s.args[1]), very = /아주|매우|극/.test(t); if (hi && t.includes(hi)) return very ? 95 : 75; if (lo && t.includes(lo)) return very ? 5 : 25; if (/중간|보통/.test(t)) return 50; return undefined; }
+    case "num": return Number.isFinite(num) ? String(num) : undefined;
+    default: return t;
+  }
+}
 // 칸 값이 아직 없으면 본문에서 옮긴다 → 바뀌었으면 true. view: { content } (사람이 쓴 글이 보이는 쪽)
-// 고르는 칸(막대·별·고르기)은 옮기지 않고 글 칸만 옮긴다(예전 본문 값은 글이라서)
+// 고르는 칸(막대·별·고르기)은 글을 읽어 값으로 바꾼다. 못 읽은 값은 "칸 이름: 값" 줄로 본문에 남긴다
 export function migrateFields(e, view, name) {
   const specs = specsOf(e); if (!specs.length || e.extentions.da_wfields) return false;
-  const textLabels = specs.filter((s) => s.type === "text" || s.type === "num").map((s) => s.label);
-  const own = stripFields(view.content), { vals, rest } = splitLegacy(own, textLabels);
-  e.extentions.da_wfields = Object.fromEntries(Object.entries(vals).filter(([, x]) => x));
-  view.content = withFields(rest, titleOf(e), name, specs, e.extentions.da_wfields);
+  const own = stripFields(view.content), { vals, rest } = splitLegacy(own, specs.map((s) => s.label)), out = {}, keep = [];
+  for (const s of specs) { if (!v(vals[s.label])) continue; const x = parseValue(s, vals[s.label]); if (x !== undefined && !(Array.isArray(x) && !x.length)) out[s.label] = x; else keep.push(`${s.label}: ${v(vals[s.label])}`); } // 못 읽은 값은 버리지 않고 본문에 남긴다
+  e.extentions.da_wfields = out;
+  view.content = withFields([rest, ...keep].filter(Boolean).join("\n"), titleOf(e), name, specs, e.extentions.da_wfields);
   return true;
 }
 // 프롬프트 칸에는 사람이 쓴 글만, 저장할 때 칸 글을 붙인다

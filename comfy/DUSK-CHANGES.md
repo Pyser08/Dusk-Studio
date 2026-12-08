@@ -48,3 +48,6 @@
 - 작업을 `data/dusk/batches.json`에 남겨 서버를 껐다 켜도 남은 것을 이어 그린다(끝난 작업은 최근 30개만).
 - `modes/asset_mode.py`: `apply_dusk_overrides`가 요청의 `dusk_negative`(앞에 덧붙임)·`dusk_seed`([SEED] 블록 교체)를 적용한다. 이 값이 없는 원래 요청은 그대로다.
 - 시험: `tests/test_dusk_bridge.py`.
+
+## FFmpeg 받는 곳 (2026-12-08)
+- `ensure_video_tools.py`: gyan.dev/ffmpeg/builds/packages에서 8.1.2가 지워져 처음 실행 때 404로 멈추던 것을, gyan이 같은 빌드를 영구 보관하는 GitHub 저장소(GyanD/codexffmpeg 릴리스 8.1.2)에서 받게 바꿨다. essentials·full 두 파일 모두 SHA-256이 기존 값과 같은 것을 확인했다.

@@ -1,7 +1,7 @@
 (function(){
 var NAV=[["처음이라면",[["guide/start","처음 사용자 가이드"]]],
 ["AI 연결",[["guide/connect","AI 연결하기"]]],
-["만들기",[["guide/make","봇 만들기 · 고치기"],["guide/map","지도와 노드"],["guide/check","확인 도구"],["guide/examples","예제와 튜토리얼"]]],
+["만들기",[["guide/make","봇 만들기 · 고치기"],["guide/kinds","모듈 · 페르소나 · 플러그인"],["guide/map","지도와 노드"],["guide/check","확인 도구"],["guide/examples","예제와 튜토리얼"]]],
 ["그림",[["guide/art","SD 스튜디오 · Dusk Comfy"]]],
 ["도움말",[["guide/update","내보내기 · 업데이트"],["guide/faq","자주 묻는 질문"]]]];
 var de=document.documentElement;try{var sv=localStorage.getItem("ds-theme");if(sv=="light"||sv=="dark")de.setAttribute("data-theme",sv)}catch(e){}
@@ -14,7 +14,7 @@ if(side){var h="";NAV.forEach(function(g){h+="<h4>"+g[0]+"</h4>";g[1].forEach(fu
 side.addEventListener("click",function(e){if(e.target.tagName=="A")b.classList.remove("open")})}
 var thm=top.querySelector(".thm");function themeNow(){return de.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}function ic(){thm.textContent=themeNow()=="dark"?"🌙":"☀️";thm.title=themeNow()=="dark"?"라이트로 바꾸기":"다크로 바꾸기"}ic();
 thm.onclick=function(){var n=themeNow()=="dark"?"light":"dark";de.setAttribute("data-theme",n);try{localStorage.setItem("ds-theme",n)}catch(e){}ic();window.dispatchEvent(new Event("ds-theme"))};
-var IMG={"guide/start":"rune-wave","guide/connect":"rune-thinking","guide/make":"rune-smile","guide/map":"rune-cheer","guide/check":"rune-surprised","guide/examples":"rune-wink","guide/art":"rune-cheer","guide/update":"rune-bow","guide/faq":"rune-sorry"};
+var IMG={"guide/start":"rune-wave","guide/connect":"rune-thinking","guide/make":"rune-smile","guide/kinds":"rune-basic","guide/map":"rune-cheer","guide/check":"rune-surprised","guide/examples":"rune-wink","guide/art":"rune-cheer","guide/update":"rune-bow","guide/faq":"rune-sorry"};
 var mh=document.querySelector("main"),h1=mh&&mh.querySelector("h1");if(h1&&!mh.querySelector(".phero")){var ph=document.createElement("div");ph.className="phero";var ey=h1.previousElementSibling,ld=h1.nextElementSibling;mh.insertBefore(ph,ey&&ey.classList.contains("eyebrow")?ey:h1);if(ey&&ey.classList.contains("eyebrow"))ph.appendChild(ey);ph.appendChild(h1);if(ld&&ld.classList.contains("lead"))ph.appendChild(ld);if(IMG[cur2()]){var im=document.createElement("img");im.src=root+"assets/img/"+IMG[cur2()]+".webp";im.alt="";ph.appendChild(im)}}
 function cur2(){return document.body.getAttribute("data-page")||""}
 if(!document.querySelector(".side"))top.querySelector(".menu").style.display="none";

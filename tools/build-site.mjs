@@ -1,14 +1,14 @@
 // Dusk Studio 안내서(GitHub Pages, docs/site) 만들기: 페이지 내용은 여기 한 곳에 두고 같은 틀로 찍는다.
 // 모양·검색·목차는 Dusk Atelier 안내서와 같은 assets(site.css·site.js·widgets.js)를 쓴다. 실행: node tools/build-site.mjs
 import fs from "node:fs"; import path from "node:path";
-const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208";
+const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208b";
 const REL = "https://github.com/Pyser08/Dusk-Studio/releases/latest/download/";
 const note = (ico, html, cls = "note") => `<div class="${cls}"><span class="ico">${ico}</span><div>${html}</div></div>`;
 const tip = (ico, html) => note(ico, html, "tip");
 const shot = (f, cap) => `<img class="shot" src="../assets/img/${f}" alt="${cap}" loading="lazy"><span class="cap2">${cap}</span>`;
 const check = (key, title, items) => `<div class="demo"><h4>체크리스트 · ${title}</h4><p class="cap">누르면 체크돼요. 이 기기의 브라우저에 진행이 저장돼요.</p><ul class="check" data-key="${key}">${items.map((x) => `<li><div>${x}</div></li>`).join("")}</ul><div class="meter"><i></i></div><small class="meter-l" style="color:var(--mute)"></small></div>`;
 const qa = (q, a) => `<details class="qa"><summary>${q}</summary><div>${a}</div></details>`;
-const ORDER = ["start", "connect", "make", "map", "check", "examples", "art", "update", "faq"];
+const ORDER = ["start", "connect", "make", "kinds", "map", "check", "examples", "art", "update", "faq"];
 const P = {};
 P.start = { t: "처음 사용자 가이드", ey: "처음이라면", lead: "내려받고, 켜고, AI를 연결해 첫 봇을 만들기까지예요.", body: `
 <h2 id="what">Dusk Studio는</h2>
@@ -56,7 +56,21 @@ ${shot("01-map.jpg", "지도 보기")}
 <p><kbd>⌘K</kbd> / <kbd>Ctrl K</kbd>로 기능·노드를 이름으로 찾아 바로 실행해요. 머리줄 화살표로 <b>되돌리기 / 다시 하기</b>.</p>
 <h2 id="code">코드 칸</h2>
 <p>Lua·정규식·HTML 칸은 코드 편집기예요. 코드 속 변수·로어북 이름을 누르면 지도에서 그 노드를 보여 줘요.</p>` };
-P.map = { t: "지도와 노드", ey: "만들기", lead: "노드 하나가 로어북 하나. 끌어다 붙이고, 이어서 만들어요.", body: `
+P.kinds = { t: "모듈 · 페르소나 · 플러그인", ey: "만들기", lead: "봇 말고도 리스에서 쓰는 모듈(.risum), 페르소나, 플러그인(.js)을 만들어요.", body: `
+<h2 id="module">모듈</h2>
+${shot("08-module.jpg", "날씨 모듈 — 시험 봇에 켜고 ‘AI가 받는 글’로 확인")}
+<p>여러 봇에 같이 끼우는 로어북·정규식·Lua 묶음이에요. 홈 입력칸 왼쪽에서 <b>모듈</b>을 고르고 “호감도 상태창”, “날씨 시스템”처럼 적으면 AI가 모듈로 초안을 만들어요. 비워 두고 보내거나 <b>빈 모듈</b>을 누르면 빈 모듈이 생겨요.</p>
+<ul><li>지도·노드·그룹·블럭·AI에게 시키기는 봇과 똑같이 써요. 모듈에는 첫 메시지가 없고, 대신 <b>커스텀 토글</b>(사용자가 켜고 끄는 선택지)이 있어요.</li><li><b>미리보기 · AI가 받는 글</b>은 이 모듈이 켜진 <b>시험 봇</b>으로 보여 줘요. 안 켜져 있으면 미리보기 안의 <b>모든 봇에서 켜기</b>를 누르세요. 카드 보기 위쪽 체크로 끄고 켜요.</li><li>봇 쪽에서는 카드 보기 이름 아래 칩으로 그 봇에만 모듈을 켜요.</li><li>내보내기는 <b>더 보기 › risum 내보내기</b>, 가져오기는 홈 <b>파일 가져오기</b>에서 <code>.risum</code>을 골라요.</li></ul>
+<h2 id="persona">페르소나</h2>
+${shot("09-persona.jpg", "콘셉트 한 줄로 ‘AI로 채우기’")}
+<p>시험 대화에서 ‘나’로 쓰는 인물이에요. 홈 <b>페르소나</b>로 만들고, 칸(이름·나이·성격·말투…)을 채우면 페르소나 글이 저절로 조립돼요.</p>
+<ul><li><b>AI로 채우기</b>: 콘셉트를 한 줄 적고 누르면, 칸이 다 비었을 땐 초안을 통째로, 일부 채웠으면 빈 칸만 채워요. 이미 적은 칸은 안 건드려요.</li><li><b>이 페르소나로 시험하기</b>를 켜면 시험 대화가 이 인물로 진행돼요.</li><li>양식에 없는 내용은 아래 원문 칸에 그대로 적어도 돼요.</li></ul>
+<h2 id="plugin">플러그인</h2>
+${shot("10-plugin.jpg", "플러그인 — 머리말·코드·검사")}
+<p>리스 플러그인(API 3.0) <code>.js</code>를 만들어요. 위 칸(표시 이름·영문 이름·버전)을 고치면 코드 맨 위 머리말이 같이 바뀌어요.</p>
+<ul><li>코드를 고치면 바로 <b>검사</b>해서 머리말 누락·문법 오류를 알려 줘요.</li><li><b>내려받기 (.js)</b> 뒤 리스 <b>설정 › 플러그인</b>에서 그 파일을 가져와요.</li><li>새 플러그인에는 Dusk 기능과 주고받는 <b>DA Interop</b> 스니펫이 들어 있어요. 필요 없으면 지워도 돼요.</li></ul>
+${tip("🔍", "<kbd>⌘K</kbd>로 모듈·페르소나·플러그인도 이름으로 찾아 바로 열어요. 홈의 <b>내 작품</b>에서 종류별로 거를 수 있어요.")}` };
+P.map ={ t: "지도와 노드", ey: "만들기", lead: "노드 하나가 로어북 하나. 끌어다 붙이고, 이어서 만들어요.", body: `
 <h2 id="node">노드</h2>
 <p>노드를 누르면 오른쪽 패널에서 고쳐요. 패널 가장자리를 끌면 폭이 바뀌고, 두 번 누르면 기본 폭으로 돌아가요.</p>
 <h2 id="group">그룹: 세계관 · 지역 · 소속</h2>
@@ -96,7 +110,7 @@ ${check("comfy", "처음 켜기", ["<b>설정 › 로컬 그림</b>에서 <b>설
 ${tip("⚠️", "남은 자리가 모자라거나 경로에 한글·띄어쓰기가 있으면 미리 경고해요. Windows는 <code>D:\\DuskComfy</code>처럼 짧은 영문 경로를 권해요.")}
 <h2 id="batch">일괄 생성</h2><p>인물 로어북 복장 카드의 <b>로컬로 일괄 생성</b>을 누르면 복장마다 기본 씬을 Dusk Comfy에 맡겨요. 다 그려지면 봇의 추가 에셋에 <code>인물.복장.씬</code> 이름으로 들어가요.</p>` };
 P.update = { t: "내보내기 · 업데이트", ey: "도움말", lead: "리스로 보내고, 새 판을 받아요.", body: `
-<h2 id="export">내보내기</h2><p>머리줄 <b>더 보기 › charx / PNG / JSON 내보내기</b>. 리스·포켓리스에서 <b>가져오기</b>로 그대로 열려요. 지도·블럭 같은 Dusk 데이터도 봇 안에 들어가서, 다시 가져와도 살아 있어요.</p>
+<h2 id="export">내보내기</h2><p>봇은 머리줄 <b>더 보기 › charx / PNG / JSON 내보내기</b>, 모듈은 <b>risum 내보내기</b>, 플러그인은 화면의 <b>내려받기 (.js)</b>. 리스·포켓리스에서 <b>가져오기</b>로 그대로 열려요. 지도·블럭 같은 Dusk 데이터도 봇 안에 들어가서, 다시 가져와도 살아 있어요.</p>
 <h2 id="update">자동 업데이트</h2><p>새 판이 나오면 앱이 알려 주고, 누르면 받아서 설치해요. 직접 확인은 <b>더 보기 › 업데이트 확인</b>.</p>
 ${tip("ℵ", "ℵ-1(알레프) 판에는 업데이트 기능이 없어요. 그 판이면 릴리스에서 한 번만 새로 받으세요.")}
 <h2 id="data">데이터</h2><ul><li>봇·설정은 이 컴퓨터의 앱 데이터 폴더에만 있어요.</li><li>Vertex·Copilot·구독 CLI 요청은 이 컴퓨터 안 중계(127.0.0.1)를 한 번 거쳐요.</li><li>Dusk Comfy는 이 컴퓨터(127.0.0.1)에서만 열려요.</li></ul>` };
@@ -108,7 +122,8 @@ ${qa("Vertex AI가 안 돼요", "ו-1 설치판에는 Vertex 중계 파일이 �
 ${qa("Copilot 로그인 코드가 만료됐대요", "코드는 15분쯤 유효해요. <b>GitHub로 로그인</b>을 다시 눌러 새 코드를 받으세요.")}
 ${qa("Dusk Comfy 첫 실행이 너무 오래 걸려요", "처음엔 Python·ComfyUI·모델(수 GB)을 받아요. <b>설정 › 로컬 그림 › 실행 로그</b>로 진행을 보세요. 디스크가 모자라면 <b>위치 바꾸기…</b>로 다른 드라이브로 옮길 수 있어요.")}
 ${qa("macOS에서 ‘손상되었거나 열 수 없음’이 떠요", `서명하지 않은 베타라서예요. 터미널에서 <code>xattr -cr "/Applications/Dusk Studio.app"</code> 후 다시 여세요.`)}
-${qa("모듈·페르소나·플러그인은 어디 있어요?", "베타에서는 만들기를 잠시 꺼 뒀어요.")}` };
+${qa("모듈·페르소나·플러그인은 어디 있어요?", "ו-4부터 홈에 <b>빈 모듈</b>·<b>페르소나</b>·<b>플러그인</b>으로 나와요. <a href=\"kinds.html\">모듈 · 페르소나 · 플러그인</a>을 보세요.")}
+${qa("모듈 미리보기가 비어 있어요", "모듈은 봇에 켜야 보여요. 미리보기 안의 <b>모든 봇에서 켜기</b>를 누르거나, 봇 카드 보기에서 그 모듈 칩을 켜세요.")}` };
 const wrap = (k, p) => { const i = ORDER.indexOf(k), prev = ORDER[i - 1], next = ORDER[i + 1];
   const pager = `<div class="pager">${prev ? `<a href="${prev}.html"><small>← 이전</small>${P[prev].t}</a>` : `<a href="../index.html"><small>← 처음으로</small>안내서 허브</a>`}${next ? `<a class="n" href="${next}.html"><small>다음 →</small>${P[next].t}</a>` : ""}</div>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${p.t} · Dusk Studio</title><link rel="icon" href="../assets/img/rune-logo.webp"><link rel="stylesheet" href="../assets/site.css?v=${V}"></head>
@@ -128,9 +143,9 @@ fs.writeFileSync(path.join(out, "index.html"), `<!doctype html><html lang="ko"><
 <div class="hub">
 <div class="ban"><img src="assets/img/04-example-map.jpg" alt="Dusk Studio 지도 화면"><div class="ttl"><b>Dusk Studio</b><span>리스 봇을 지도처럼 만들어요</span></div><img class="rn" src="assets/img/rune-wave.webp" alt=""></div>
 <div class="sbox"><button class="sin" data-open-search>🔍 무엇이 궁금하세요? <kbd>Ctrl K</kbd></button></div>
-<div class="pop"><button data-q="Copilot">🐙 Copilot</button><button data-q="Gemini">✨ Gemini</button><button data-q="최대 컨텍스트">📏 최대 컨텍스트</button><button data-q="설치 위치">📁 Comfy 설치 위치</button><button data-q="예제">📖 예제</button></div>
+<div class="pop"><button data-q="Copilot">🐙 Copilot</button><button data-q="Gemini">✨ Gemini</button><button data-q="최대 컨텍스트">📏 최대 컨텍스트</button><button data-q="설치 위치">📁 Comfy 설치 위치</button><button data-q="예제">📖 예제</button><button data-q="모듈">🧩 모듈</button></div>
 <p class="sub">로어북 하나가 노드 하나. 끌어다 붙여 만들고, 리스와 같은 엔진으로 바로 시험하는 데스크톱 앱이에요.</p>
-<div class="bento"><a class="bt big" href="guide/start.html"><img src="assets/img/rune-cheer.webp" alt=""><b>처음 사용자 가이드</b><span>내려받기 → 켜기 → AI 연결 → 첫 봇. 체크리스트를 따라 하면 끝나요.</span><span class="go2">시작하기 →</span></a>${bt("connect", "🔌", "switch", ["구독", "Copilot", "API 키"])}${bt("examples", "📖", "story", ["예제 2개", "단계 안내"])}${bt("map", "🗺️", "manage", ["인물", "연쇄", "블럭"])}${bt("check", "🔍", "memory", ["미리보기", "모순 검사"])}${bt("make", "✍️", "look", ["말로 시키기", "⌘K"])}${bt("art", "🎨", "image", ["SD", "Dusk Comfy", "설치 위치"])}${bt("update", "⬆️", "cocoa", ["내보내기", "자동 업데이트"])}${bt("faq", "❓", "faq", ["막혔을 때"])}</div>
+<div class="bento"><a class="bt big" href="guide/start.html"><img src="assets/img/rune-cheer.webp" alt=""><b>처음 사용자 가이드</b><span>내려받기 → 켜기 → AI 연결 → 첫 봇. 체크리스트를 따라 하면 끝나요.</span><span class="go2">시작하기 →</span></a>${bt("connect", "🔌", "switch", ["구독", "Copilot", "API 키"])}${bt("examples", "📖", "story", ["예제 2개", "단계 안내"])}${bt("map", "🗺️", "manage", ["인물", "연쇄", "블럭"])}${bt("kinds", "🧩", "switch", ["모듈", "페르소나", "플러그인"])}${bt("check", "🔍", "memory", ["미리보기", "모순 검사"])}${bt("make", "✍️", "look", ["말로 시키기", "⌘K"])}${bt("art", "🎨", "image", ["SD", "Dusk Comfy", "설치 위치"])}${bt("update", "⬆️", "cocoa", ["내보내기", "자동 업데이트"])}${bt("faq", "❓", "faq", ["막혔을 때"])}</div>
 <footer>AGPL-3.0 · <a href="https://github.com/Pyser08/Dusk-Studio">GitHub</a> · <a href="https://github.com/Pyser08/Dusk-Studio/releases/latest">최신 릴리스</a></footer>
 </div>
 <script src="assets/site.js?v=${V}"></script></body></html>

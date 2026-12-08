@@ -415,3 +415,10 @@ img.rune{display:block;flex:none;object-fit:contain;user-select:none;pointer-eve
 .empty-shelf{text-align:center;padding:28px 0}
 .tour-hd{display:flex;align-items:center;gap:10px;margin-bottom:4px}.tour-hd>div{display:flex;flex-direction:column;min-width:0}
 dialog.with-face img.rune{margin:0 auto 6px}dialog.with-face>h3{text-align:center}
+/* 페르소나 타일: 둥근 위쪽에 종류 표시가 잘리지 않게 아래로 */
+.tile.per .kindtag{top:auto;bottom:10px;left:50%;transform:translateX(-50%)}
+/* 플러그인 화면: '코드' 제목이 세로로 쪼개지지 않게 */
+.pl-bar>b{flex:none;white-space:nowrap}.pl-bar>small{flex:1 1 auto;min-width:0}.pl-bar>.grow{display:none}
+/* 페르소나 AI로 채우기 줄 */
+.pa-ai{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 14px}.pa-ai input{flex:1 1 320px;min-width:0}.pa-ai small{flex-basis:100%}
+.tile{align-content:start}

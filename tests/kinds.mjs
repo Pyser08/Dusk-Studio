@@ -67,6 +67,9 @@ try {
   ok("붙은 토글이 칩으로", await until(() => p.locator(`.rowb[data-id='b:${bid}'] .tchip`).count()));
   ok("토글 줄에 붙은 블럭 수", (await p.locator(".rowb.tgr .tuse").innerText()).includes("1"));
   await shot("kinds-toggle");
+  ok("블럭 색(무엇을 하나) + 범례", (await p.locator(".rowb[class*='bk-']").count()) > 0 && (await p.locator(".legend .bkdot").count()) > 0);
+  { for (let i = 0; i < 4; i++) await p.getByRole("button", { name: "축소" }).click(); const bg = await p.locator(`.rowb[data-id='b:${bid}']`).evaluate((e) => [e.closest(".map").classList.contains("far"), getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector("span") ?? e).display]);
+    ok("줄이면 블럭이 색 칸으로", bg[0] && bg[1] !== "rgba(0, 0, 0, 0)" && bg[2] === "none", bg); for (let i = 0; i < 4; i++) await p.getByRole("button", { name: "확대" }).click(); }
   await p.locator(`.rowb[data-id='b:${bid}'] .tchip .tx`).click();
   ok("× 로 토글 떼기", await until(async () => !(await ifOf())?.list?.some((c) => c.t === "toggle")), await ifOf());
   await btn("홈").click();

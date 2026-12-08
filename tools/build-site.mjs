@@ -1,7 +1,7 @@
 // Dusk Studio 안내서(GitHub Pages, docs/site) 만들기: 페이지 내용은 여기 한 곳에 두고 같은 틀로 찍는다.
 // 모양·검색·목차는 Dusk Atelier 안내서와 같은 assets(site.css·site.js·widgets.js)를 쓴다. 실행: node tools/build-site.mjs
 import fs from "node:fs"; import path from "node:path";
-const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208c";
+const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208d";
 const REL = "https://github.com/Pyser08/Dusk-Studio/releases/latest/download/";
 const note = (ico, html, cls = "note") => `<div class="${cls}"><span class="ico">${ico}</span><div>${html}</div></div>`;
 const tip = (ico, html) => note(ico, html, "tip");
@@ -86,6 +86,8 @@ ${shot("05-person-relations.jpg", "인물에 붙은 속성·관계 노드")}
 ${shot("11-toggle.jpg", "‘날씨 보기’ 토글이 붙은 블럭 — 토글이 켜졌을 때만 해요")}
 <p>토글은 사용자가 사이드바에서 켜고 끄는 칸이에요. <b>토글</b> 상자의 토글 줄을 끌어 <b>자동 규칙</b>의 블럭 줄에 놓으면 붙어요. 붙은 블럭은 그 토글이 켜졌을 때만 하고(고르기 토글은 첫 항목일 때, 블럭에서 바꿔요), 블럭 줄 머리에 토글 칩이 보여요.</p>
 <ul><li>칩의 <b>×</b>로 떼요. 블럭 메뉴 › <b>토글 붙이기</b>에서도 붙이고 떼요.</li><li>블럭을 고른 채 팔레트의 <b>토글 만들기</b>를 누르거나 블럭 줄 위에 놓으면, 새 토글을 만들고 바로 붙여요.</li><li>토글 줄 오른쪽에 붙은 블럭 수가 보여요.</li></ul>
+<h2 id="block-color">블럭 색</h2>
+<p>블럭은 주로 무엇을 하는지에 따라 색이 달라요: <b style="color:#3b7ddd">파랑</b> 프롬프트 넣기, <b style="color:#1f9d7a">초록</b> 변수 바꾸기, <b style="color:#8a94a6">회색</b> 태그 숨기기, <b style="color:#e08a2c">주황</b> 블럭 부르기, <b style="color:#e5484d">빨강</b> 아직 하기 없음, <b style="color:#9b6cf0">보라</b> 토글. 지도를 줄이면 글 대신 이 색 칸으로 보여서 멀리서도 어떤 블럭인지 알 수 있어요. 토글이 붙은 블럭은 보라 테두리가 둘러요. 아래 범례에도 나와요.</p>
 <h2 id="layout">정리</h2>
 <p><b>자동 정렬</b>로 다시 배치하고 <b>전체 보기</b>로 한 화면에 맞춰요. 많이 줄이면 노드 이름만 크게 보여요.</p>` };
 P.check = { t: "확인 도구", ey: "만들기", lead: "시험 문장 · 미리보기 · AI가 받는 글 · 모순 검사 · 시험 대화.", body: `

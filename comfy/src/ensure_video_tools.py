@@ -46,10 +46,12 @@ REALESRGAN_URL = (
 REALESRGAN_DIR = TOOLS_ROOT / "realesrgan-ncnn-vulkan"
 REALESRGAN_EXE = REALESRGAN_DIR / f"realesrgan-ncnn-vulkan{EXE_SUFFIX}"
 
+# gyan.dev/packages는 최신 몇 판만 남기고 지워서(8.1.2도 404), 같은 빌드를 영구 보관하는 gyan의 GitHub 저장소에서 받는다. SHA-256은 같다.
 FFMPEG_VERSION = "8.1.2"
 FFMPEG_ARCHIVE_NAME = f"ffmpeg-{FFMPEG_VERSION}-essentials_build.zip"
 FFMPEG_URL = (
-    "https://www.gyan.dev/ffmpeg/builds/packages/" + FFMPEG_ARCHIVE_NAME
+    "https://github.com/GyanD/codexffmpeg/releases/download/"
+    + FFMPEG_VERSION + "/" + FFMPEG_ARCHIVE_NAME
 )
 FFMPEG_SHA256 = (
     "db580001caa24ac104c8cb856cd113a87b0a443f7bdf47d8c12b1d740584a2ec"
@@ -72,7 +74,8 @@ FFPROBE_EXE = _resolve_tool("ffprobe", FFMPEG_DIR / "bin" / f"ffprobe{EXE_SUFFIX
 # 기본 AVIF/WebP 인코딩은 위 essentials 빌드를 계속 사용한다.
 FFMPEG_FULL_ARCHIVE_NAME = f"ffmpeg-{FFMPEG_VERSION}-full_build.7z"
 FFMPEG_FULL_URL = (
-    "https://www.gyan.dev/ffmpeg/builds/packages/" + FFMPEG_FULL_ARCHIVE_NAME
+    "https://github.com/GyanD/codexffmpeg/releases/download/"
+    + FFMPEG_VERSION + "/" + FFMPEG_FULL_ARCHIVE_NAME
 )
 FFMPEG_FULL_SHA256 = (
     "0fff188997a499b5382e0f66e845d4556c48c54f0113ebed4853d556dbdd7059"

@@ -14,7 +14,7 @@ const app = await pw._electron.launch({ executablePath: R("electron"), args: [ro
 const errs = []; let p;
 const btn = (t, where = "#app") => p.locator(where).getByRole("button", { name: t, exact: true }).first();
 const db = (f, arg) => p.evaluate(f, arg);
-const shot = async (n) => shots && p.screenshot({ path: path.join(shots, n + ".png") });
+const shot = async (n) => shots && (await p.evaluate(() => document.getElementById("toasts")?.replaceChildren()), await p.screenshot({ path: path.join(shots, n + ".png") }));
 try {
   p = await app.firstWindow(); p.setDefaultTimeout(10000); p.on("pageerror", (e) => errs.push(e.message)); await p.setViewportSize({ width: 1400, height: 880 });
   await until(() => p.evaluate(() => !!globalThis.__duskReady), 40000);
@@ -70,7 +70,9 @@ try {
   ok("블럭 색(무엇을 하나) + 범례", (await p.locator(".rowb[class*='bk-']").count()) > 0 && (await p.locator(".legend .bkdot").count()) > 0);
   { for (let i = 0; i < 4; i++) await p.getByRole("button", { name: "축소" }).click(); const bg = await p.locator(`.rowb[data-id='b:${bid}']`).evaluate((e) => [e.closest(".map").classList.contains("far"), getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector("span") ?? e).display]);
     ok("줄이면 블럭이 색 칸으로", bg[0] && bg[1] !== "rgba(0, 0, 0, 0)" && bg[2] === "none", bg); for (let i = 0; i < 4; i++) await p.getByRole("button", { name: "확대" }).click(); }
-  await p.locator(`.rowb[data-id='b:${bid}'] .tchip .tx`).click();
+  // 줌을 되돌린 뒤 줄이 화면 밖일 수 있어 보이는지와 상관없이 누른다(여기선 떼기 동작만 본다)
+  await until(() => p.locator(".map").evaluate((e) => !e.classList.contains("far")));
+  await p.locator(`.rowb[data-id='b:${bid}'] .tchip .tx`).evaluate((e) => e.click());
   ok("× 로 토글 떼기", await until(async () => !(await ifOf())?.list?.some((c) => c.t === "toggle")), await ifOf());
   await btn("홈").click();
   // 페르소나: AI로 채우기
@@ -80,6 +82,12 @@ try {
   await p.getByLabel("페르소나 콘셉트").fill("무뚝뚝한 우편배달부"); const n0 = got.length; await btn("AI로 채우기").click();
   ok("페르소나 AI로 채우기", await until(() => db(() => { const t = duskEngine.DBState.db.personas.at(-1).personaPrompt; return t.includes("* Name: Mira") && t.includes("* Sex: female") && t.includes("* Core traits: blunt"); })), await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt));
   ok("페르소나 요청에 콘셉트", got.slice(n0).some((b) => b.includes("우편배달부")));
+  ok("페르소나 카드 + 채운 칸 수", (await p.locator(".pa-card").count()) >= 6 && /채운 칸 [1-9]/.test(await p.locator(".pa-meter").innerText()), await p.locator(".pa-meter").innerText());
+  { const tr = p.getByRole("slider", { name: "다정함" }); await tr.focus(); for (let i = 0; i < 8; i++) await p.keyboard.press("ArrowRight");
+    ok("성향 막대 → 성격 칸 끝 한 줄", await until(() => db(() => /\* Tendencies: .*다정함/.test(duskEngine.DBState.db.personas.at(-1).personaPrompt))), await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt)); }
+  await p.locator(".pa-card .pg-grid").evaluate((e) => { document.activeElement?.blur(); e.closest(".pa-card").scrollIntoView({ block: "center" }); }); await shot("kinds-persona-gauge");
+  await p.getByRole("button", { name: "여성" }).click();
+  ok("성별 빠른 선택", await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt.includes("* Sex: 여성")));
   await p.locator("header").getByRole("button", { name: "더 보기" }).click();
   ok("페르소나 더 보기에 봇 내보내기 없음", !(await p.locator(".menu").innerText()).includes("charx"), await p.locator(".menu").innerText()); await p.keyboard.press("Escape");
   await shot("kinds-persona");

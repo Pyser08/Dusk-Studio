@@ -1,7 +1,7 @@
 // Dusk Studio 안내서(GitHub Pages, docs/site) 만들기: 페이지 내용은 여기 한 곳에 두고 같은 틀로 찍는다.
 // 모양·검색·목차는 Dusk Atelier 안내서와 같은 assets(site.css·site.js·widgets.js)를 쓴다. 실행: node tools/build-site.mjs
 import fs from "node:fs"; import path from "node:path";
-const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208d";
+const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208e";
 const REL = "https://github.com/Pyser08/Dusk-Studio/releases/latest/download/";
 const note = (ico, html, cls = "note") => `<div class="${cls}"><span class="ico">${ico}</span><div>${html}</div></div>`;
 const tip = (ico, html) => note(ico, html, "tip");
@@ -62,8 +62,10 @@ ${shot("08-module.jpg", "날씨 모듈 — 시험 봇에 켜고 ‘AI가 받는 
 <p>여러 봇에 같이 끼우는 로어북·정규식·Lua 묶음이에요. 홈 입력칸 왼쪽에서 <b>모듈</b>을 고르고 “호감도 상태창”, “날씨 시스템”처럼 적으면 AI가 모듈로 초안을 만들어요. 비워 두고 보내거나 <b>빈 모듈</b>을 누르면 빈 모듈이 생겨요.</p>
 <ul><li>지도·노드·그룹·블럭·꾸러미·시험 문장·모순 검사·AI에게 시키기는 봇과 똑같이 써요. 모듈이 지원하지 않는 첫 메시지·설명·대표 그림·표정·기본 변수 칸만 없어요.</li><li>모듈은 <b>시험 봇</b>에 켜서 확인해요. 지도 위쪽 <b>모든 봇에 켜기</b>(카드 보기에선 <b>모든 봇에서 켜기</b>)를 켜면 시험 문장·미리보기·AI가 받는 글·시험 대화가 그 봇으로 돌아가요. 꺼져 있으면 미리보기와 시험 칸에 켜기 버튼이 떠요.</li><li>모듈엔 기본 변수가 없어서, 꾸러미·게이지의 <b>시작값</b>은 <b>처음 값 넣기</b> 블럭(보낼 때, 한 번만)으로 들어가요.</li><li>봇 쪽에서는 카드 보기 이름 아래 칩으로 그 봇에만 모듈을 켜요.</li><li>내보내기는 <b>더 보기 › risum 내보내기</b>, 가져오기는 홈 <b>파일 가져오기</b>에서 <code>.risum</code>을 골라요.</li></ul>
 <h2 id="persona">페르소나</h2>
-${shot("09-persona.jpg", "콘셉트 한 줄로 ‘AI로 채우기’")}
-<p>시험 대화에서 ‘나’로 쓰는 인물이에요. 홈 <b>페르소나</b>로 만들고, 칸(이름·나이·성격·말투…)을 채우면 페르소나 글이 저절로 조립돼요.</p>
+${shot("09-persona.jpg", "섹션마다 카드 · 오른쪽 위에 채운 칸 수")}
+<p>시험 대화에서 ‘나’로 쓰는 인물이에요. 홈 <b>페르소나</b>로 만들고, 카드(기본 정보·외모·성격·배경·말투…)의 칸을 채우면 페르소나 글이 저절로 조립돼요. 빈 칸은 글에 넣지 않아요.</p>
+${shot("12-persona-gauge.jpg", "성향 막대 10개 — 인물 노드와 같은 막대예요")}
+<ul><li><b>채운 칸</b>: 이름 아래 막대와 카드마다 붙은 숫자로 얼마나 채웠는지 보여요.</li><li><b>성향</b>: 인물 노드와 같은 10가지 막대(관계 주도성·다정함…)를 끌거나 ←→ 키로 움직여요. 가운데(보통)에서 뚜렷하게 옮긴 것만 ‘성격’ 끝에 <code>* Tendencies:</code> 한 줄로 들어가요. 리스에서도 그냥 글로 읽혀요.</li><li><b>성별</b>은 옆의 여성·남성·기타를 눌러 바로 넣을 수 있어요. 칸마다 예시가 흐리게 보여요.</li><li><b>순결 · 성적 성향</b> 카드는 접혀 있어요(채우면 펼친 채로 보여요). 친밀한 장면에서만 참고하는 칸이에요.</li></ul>
 <ul><li><b>AI로 채우기</b>: 콘셉트를 한 줄 적고 누르면, 칸이 다 비었을 땐 초안을 통째로, 일부 채웠으면 빈 칸만 채워요. 이미 적은 칸은 안 건드려요.</li><li><b>이 페르소나로 시험하기</b>를 켜면 시험 대화가 이 인물로 진행돼요.</li><li>양식에 없는 내용은 아래 원문 칸에 그대로 적어도 돼요.</li></ul>
 <h2 id="plugin">플러그인</h2>
 ${shot("10-plugin.jpg", "플러그인 — 머리말·코드·검사")}

@@ -9,25 +9,28 @@ export const isPerson = (x) => x?.extentions?.da_kind === "person";
 // 프롬프트 칸에는 사람이 쓴 글만 보이고, 저장할 때 자동 글을 붙인다
 export const promptView = (x, rv) => ({ get content() { return stripBlock(rv.content); }, set content(t) { rv.content = withBlock(t, x.comment, x.extentions?.da_person); } });
 
+// 성향 막대 하나: axes[a]에 0~100을 넣고(지우기 키면 빼고) onSet()을 부른다. 페르소나 화면도 같이 쓴다
+export function axisGauge(axes, a, onSet) {
+  const val = () => (Number.isFinite(axes[a]) ? axes[a] : 50);
+  const fill = h("i"), dot = h("b"), num = h("small", { class: "pg-n" }), band = h("small", { class: "pg-band mu" });
+  const track = h("div", { class: "pg-track", role: "slider", tabIndex: 0, "aria-label": AXIS_LABEL[a], "aria-valuemin": 0, "aria-valuemax": 100 }, h("u"), fill, dot);
+  const paint = () => { const v = val(); fill.style.left = Math.min(v, 50) + "%"; fill.style.width = Math.abs(v - 50) + "%"; dot.style.left = v + "%"; num.textContent = Number.isFinite(axes[a]) ? String(v) : "보통"; band.textContent = peopleAxisBandDescription(a, v); track.setAttribute("aria-valuenow", String(v)); track.setAttribute("aria-valuetext", `${v} · ${band.textContent}`); };
+  const set = (v) => { axes[a] = Math.max(0, Math.min(100, Math.round(v))); paint(); onSet(); };
+  const at = (e) => { const r = track.getBoundingClientRect(); set(((e.clientX - r.left) / r.width) * 100); };
+  track.onpointerdown = (e) => { track.setPointerCapture(e.pointerId); track.focus(); at(e); track.onpointermove = at; };
+  track.onpointerup = track.onpointercancel = () => { track.onpointermove = null; };
+  track.onkeydown = (e) => { const d = { ArrowLeft: -5, ArrowRight: 5, ArrowDown: -1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); set(val() + d); } else if (e.key === "Home") set(0); else if (e.key === "End") set(100); else if (e.key === "Delete" || e.key === "Backspace") { delete axes[a]; paint(); onSet(); } };
+  paint();
+  return h("div", { class: "pgx" }, h("div", { class: "pg-l" }, h("small", { class: "mu" }, AXIS_ENDS[a][0]), h("span", {}, AXIS_LABEL[a], " ", num), h("small", { class: "mu" }, AXIS_ENDS[a][1])), track, band);
+}
+
 export function personPanel(x, rv, dirty, opt = {}) {
   const p = ensurePerson(x); p.axes ??= {};
   const sync = () => { (x.extentions ??= {}).da_person = p; rv.content = withBlock(stripBlock(rv.content), x.comment, p); dirty(); opt.onChange?.(); };
   const field = ([k, label, area, hint]) => h("label", { class: "f" }, h("span", {}, label), h(area ? "textarea" : "input", { value: p[k] ?? "", rows: area ? 2 : null, placeholder: hint ?? "", spellcheck: false, "aria-label": label, oninput: (e) => { p[k] = e.target.value; sync(); } }));
   const card = (title, sub, ...k) => h("section", { class: "rp-card" }, h("header", {}, h("b", {}, title), sub ? h("span", { class: "mu small" }, sub) : null), ...k);
 
-  const gauge = (a) => {
-    const val = () => (Number.isFinite(p.axes[a]) ? p.axes[a] : 50);
-    const fill = h("i"), dot = h("b"), num = h("small", { class: "pg-n" }), band = h("small", { class: "pg-band mu" });
-    const track = h("div", { class: "pg-track", role: "slider", tabIndex: 0, "aria-label": AXIS_LABEL[a], "aria-valuemin": 0, "aria-valuemax": 100 }, h("u"), fill, dot);
-    const paint = () => { const v = val(); fill.style.left = Math.min(v, 50) + "%"; fill.style.width = Math.abs(v - 50) + "%"; dot.style.left = v + "%"; num.textContent = Number.isFinite(p.axes[a]) ? String(v) : "보통"; band.textContent = peopleAxisBandDescription(a, v); track.setAttribute("aria-valuenow", String(v)); track.setAttribute("aria-valuetext", `${v} · ${band.textContent}`); };
-    const set = (v) => { p.axes[a] = Math.max(0, Math.min(100, Math.round(v))); paint(); sync(); };
-    const at = (e) => { const r = track.getBoundingClientRect(); set(((e.clientX - r.left) / r.width) * 100); };
-    track.onpointerdown = (e) => { track.setPointerCapture(e.pointerId); track.focus(); at(e); track.onpointermove = at; };
-    track.onpointerup = track.onpointercancel = () => { track.onpointermove = null; };
-    track.onkeydown = (e) => { const d = { ArrowLeft: -5, ArrowRight: 5, ArrowDown: -1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); set(val() + d); } else if (e.key === "Home") set(0); else if (e.key === "End") set(100); else if (e.key === "Delete" || e.key === "Backspace") { delete p.axes[a]; paint(); sync(); } };
-    paint();
-    return h("div", { class: "pgx" }, h("div", { class: "pg-l" }, h("small", { class: "mu" }, AXIS_ENDS[a][0]), h("span", {}, AXIS_LABEL[a], " ", num), h("small", { class: "mu" }, AXIS_ENDS[a][1])), track, band);
-  };
+  const gauge = (a) => axisGauge(p.axes, a, sync);
 
   // 옷차림: 부위마다 간단히(AI에게) + 삽화용 상세(그림용). 복장 프리셋으로 저장·갈아입기
   const wrapO = h("div");

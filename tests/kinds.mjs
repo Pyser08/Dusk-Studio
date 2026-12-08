@@ -13,7 +13,7 @@ const env = { ...process.env, DUSK_DATA: dd, DUSK_COMFY_NO_AUTOSTART: "1", DUSK_
 const app = await pw._electron.launch({ executablePath: R("electron"), args: [root], env, timeout: 60000 });
 const errs = []; let p;
 const btn = (t, where = "#app") => p.locator(where).getByRole("button", { name: t, exact: true }).first();
-const db = (f) => p.evaluate(f);
+const db = (f, arg) => p.evaluate(f, arg);
 const shot = async (n) => shots && p.screenshot({ path: path.join(shots, n + ".png") });
 try {
   p = await app.firstWindow(); p.setDefaultTimeout(10000); p.on("pageerror", (e) => errs.push(e.message)); await p.setViewportSize({ width: 1400, height: 880 });
@@ -41,6 +41,34 @@ try {
   await p.getByLabel("AI가 받는 글 문장").fill("비가 온다");
   ok("모듈 켜면 AI가 받는 글에 모듈 로어북", await until(() => p.locator(".pv").innerText().then((t) => t.includes("WEATHER_RULE") && t.includes("날씨 규칙"))), await p.locator(".pv").innerText().catch(() => ""));
   await shot("kinds-module-pv");
+  await p.locator(".pvh button[aria-label='미리보기 닫기']").click(); ok("미리보기 닫힘", await until(() => p.locator(".pvh").isHidden()));
+  // 모듈 지도: 시험 문장이 켜져 있고, 넣으면 모듈 로어북에 불
+  const probe = p.getByLabel("지도 시험 문장");
+  ok("모듈 지도 시험 문장 켜짐(모듈이 켜진 시험 봇)", await probe.isEnabled());
+  await probe.fill("비가 와"); ok("모듈 지도 시험 문장 → 불 켜짐", await until(() => p.locator(".mapbar").innerText().then((t) => t.includes("1개 켜짐"))), await p.locator(".mapbar").innerText());
+  await probe.fill("");
+  // 모듈 꾸러미: 기본 변수가 없으니 시작값은 '처음 값 넣기' 블럭으로
+  await p.getByRole("button", { name: "+ 꾸러미" }).click(); await p.locator(".menu").getByRole("menuitem", { name: "상태 태그" }).click(); await p.locator("dialog[open]").getByRole("button", { name: "넣기" }).click();
+  const mb = () => db(() => { const m = duskEngine.DBState.db.modules[0]; return { blocks: m.lorebook.find((e) => e.extentions?.da_blocks)?.extentions.da_blocks.blocks ?? [], dv: m.defaultVariables, trig: JSON.stringify(m.trigger) }; });
+  ok("모듈 꾸러미 시작값 → 처음 값 블럭(맨 앞)", await until(async () => { const r = await mb(); return r.blocks[0]?.name === "처음 값 넣기" && r.blocks[0].do.some((d) => d.t === "set" && d.op === "=") && r.dv === undefined; }), await mb());
+  ok("처음 값 블럭이 Lua로 들어감", await until(async () => (await mb()).trig.includes("da_init_status")), (await mb()).trig.slice(0, 300));
+  // 토글을 블럭에 붙이기: 토글 줄을 끌어 블럭 줄에 놓기 → 칩, ×로 떼기
+  await p.getByRole("button", { name: "+ 자동 규칙" }).click(); await p.locator(".menu").getByRole("menuitem").first().click();
+  await p.keyboard.press("Escape"); await p.mouse.click(1000, 300);   // 옆 패널 닫고 빈 곳: 고른 블럭 풀기
+  await p.locator(".bpal .pi").filter({ hasText: "토글 만들기 (켜기/끄기)" }).first().click();
+  await p.locator("dialog[open] input").fill("날씨 보기"); await p.locator("dialog[open]").getByRole("button", { name: "확인" }).click();
+  ok("토글 만들기", await until(() => p.locator(".rowb.tgr").count()), await p.locator(".bpal").innerText());
+  await p.keyboard.press("Escape"); await p.mouse.click(1000, 300); await p.getByRole("button", { name: "전체 보기" }).click(); await p.waitForTimeout(400);
+  const tgt = p.locator(".rowb[data-id^='b:']").filter({ hasNotText: "처음 값" }).first(), bid = (await tgt.getAttribute("data-id")).slice(2);
+  for (let i = 0; i < 4 && !((await p.locator(".rowb.tgr").first().isVisible()) && (await tgt.isVisible())); i++) { await p.getByRole("button", { name: "확대" }).click(); await p.waitForTimeout(300); }   // 많이 줄이면 줄 내용이 숨는다
+  { const a = await p.locator(".rowb.tgr").first().boundingBox(), b = await tgt.boundingBox(); await p.mouse.move(a.x + 20, a.y + 10); await p.mouse.down(); await p.mouse.move(a.x + 60, a.y + 30, { steps: 5 }); await p.mouse.move(b.x + 40, b.y + 8, { steps: 10 }); await p.mouse.up(); }
+  const ifOf = () => db((id) => duskEngine.DBState.db.modules[0].lorebook.find((e) => e.extentions?.da_blocks).extentions.da_blocks.blocks.find((b) => b.id === id)?.if, bid);
+  ok("토글 끌어 붙이기 → 조건", await until(async () => (await ifOf())?.list?.[0]?.t === "toggle"), await ifOf());
+  ok("붙은 토글이 칩으로", await until(() => p.locator(`.rowb[data-id='b:${bid}'] .tchip`).count()));
+  ok("토글 줄에 붙은 블럭 수", (await p.locator(".rowb.tgr .tuse").innerText()).includes("1"));
+  await shot("kinds-toggle");
+  await p.locator(`.rowb[data-id='b:${bid}'] .tchip .tx`).click();
+  ok("× 로 토글 떼기", await until(async () => !(await ifOf())?.list?.some((c) => c.t === "toggle")), await ifOf());
   await btn("홈").click();
   // 페르소나: AI로 채우기
   await btn("페르소나").click();

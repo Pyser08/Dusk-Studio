@@ -73,7 +73,7 @@ section h2 .add{font-size:13px;font-weight:400;padding:3px 8px}.chips{display:fl
 .zoom .fit{border-left:1px solid var(--ln);font-size:12.5px}
 
 /* ---- 미리보기 창 ---- */
-.pv{position:absolute;right:16px;bottom:84px;z-index:7;width:min(430px,44%);height:min(360px,52%);display:flex;flex-direction:column;background:var(--pane);border:1px solid var(--ln);border-radius:16px;box-shadow:var(--sh);overflow:hidden}.pv.big{width:min(680px,60%);height:min(640px,calc(100% - 110px))}
+.pv{position:absolute;right:56px;bottom:84px;z-index:7;width:min(430px,44%);height:min(360px,52%);display:flex;flex-direction:column;background:var(--pane);border:1px solid var(--ln);border-radius:16px;box-shadow:var(--sh);overflow:hidden}.pv.big{width:min(680px,60%);height:min(640px,calc(100% - 110px))}
 .board.beside~.pv{right:calc(var(--side) + 38px)}
 .pvh{display:flex;gap:8px;align-items:center;padding:8px 8px 8px 14px;border-bottom:1px solid var(--ln)}.pvh b{font-size:13px}.pvh .seg button{padding:2px 10px;font-size:12.5px}
 .pvb{flex:1;min-height:0;overflow:auto;padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px}.pvb>textarea{flex:none;font-size:12.5px!important}.pad{padding:14px}.pad0{margin:0}
@@ -422,3 +422,15 @@ dialog.with-face img.rune{margin:0 auto 6px}dialog.with-face>h3{text-align:cente
 /* 페르소나 AI로 채우기 줄 */
 .pa-ai{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 14px}.pa-ai input{flex:1 1 320px;min-width:0}.pa-ai small{flex-basis:100%}
 .tile{align-content:start}
+.modtest{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+/* 토글을 블럭에 붙이기 */
+.rowb .rt{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}.rowb .rt>b{min-width:0}
+.tchip{display:inline-flex;align-items:center;gap:4px;padding:1px 3px 1px 6px;border-radius:99px;background:color-mix(in srgb,#9b6cf0 14%,var(--pane));border:1px solid color-mix(in srgb,#9b6cf0 45%,var(--ln));font-size:10.5px!important;font-weight:600;color:var(--tx)!important;line-height:16px!important}
+.tchip .tsw{width:16px;height:9px}.tchip .tsw::after{width:5px;height:5px}.tchip.bad{border-color:#d9534f;background:color-mix(in srgb,#d9534f 12%,var(--pane))}
+.tchip .tx{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-size:11px;line-height:1;color:var(--mu);padding:0}.tchip .tx:hover{background:var(--sel);color:var(--tx)}
+.rowb.gated{border-left-color:#9b6cf0}
+.rowb.tgr{border-left-color:#9b6cf0;cursor:grab}.rowb.tgr:active{cursor:grabbing}.rowb.tgr .tuse{margin-left:auto;font-size:10.5px;color:#7c4ddb;font-weight:600}
+.att2 .thint{font-size:10.5px;padding:2px 2px 0}
+.pghost.g-toggle{--gc:#9b6cf0}
+.mapbar>.ck{white-space:nowrap;flex:none}.mapbar>b{flex:0 1 auto;min-width:60px}
+

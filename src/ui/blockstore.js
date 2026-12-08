@@ -60,3 +60,34 @@ export const TEST_BOT = {
   ],
   toggles: [{ key: "dusk_blk_memo", name: "블럭 시험 메모", kind: "check", def: "0" }]
 };
+
+// 모듈엔 '기본 변수'(defaultVariables)가 없다 → 시작값은 턴 시작 블럭으로 넣는다.
+// 표시 변수 da_init_<mark>가 비어 있을 때 한 번만 값을 넣고 표시를 남긴다(이미 진행 중인 채팅의 값은 안 건드림).
+export function initBlock(vals, { id, mark, name = "처음 값 넣기", pack } = {}) {
+  const flag = "da_init_" + String(mark ?? id).replace(/[^\w가-힣]/g, "_");
+  const set = Object.entries(vals ?? {}).filter(([k]) => String(k).trim()).map(([k, v]) => ({ t: "set", name: String(k).trim(), op: "=", val: String(v ?? "") }));
+  if (!set.length) return null;
+  return { id, name, on: true, ...(pack ? { pack } : {}), when: { t: "start" }, if: { mode: "all", list: [{ t: "var", name: flag, op: "없음", val: "" }] }, do: [...set, { t: "set", name: flag, op: "=", val: "1" }] };
+}
+
+// 토글을 블럭에 붙이기: 그 블럭은 토글이 켜졌을 때만(또는 꺼졌을 때만) 한다.
+// '만약'이 '또는'이면 기존 조건을 묶음 하나로 감싸서 '토글 그리고 (기존 조건 중 하나)'가 되게 한다.
+export const attachedToggles = (b) => (b?.if?.mode === "any" ? [] : b?.if?.list ?? []).filter((c) => c?.t === "toggle" && c.key);
+export function attachToggle(b, key, op = "on", val = "") {
+  if (!b || !key) return false;
+  const cur = b.if ?? { mode: "all", list: [] };
+  if (attachedToggles(b).some((c) => c.key === key)) return false;
+  const list = cur.mode === "any" && (cur.list ?? []).length ? [{ t: "group", mode: "any", list: cur.list }] : [...(cur.list ?? [])];
+  b.if = { mode: "all", list: [{ t: "toggle", key, op, val: String(val) }, ...list] };
+  return true;
+}
+export function detachToggle(b, key) {
+  if (!b?.if?.list) return false;
+  if (b.if.mode === "any") return false;
+  const n = b.if.list.length;
+  b.if.list = b.if.list.filter((c) => !(c?.t === "toggle" && c.key === key));
+  if (b.if.list.length === n) return false;
+  // 붙일 때 감싼 '또는' 묶음 하나만 남으면 다시 풀어 준다
+  if (b.if.list.length === 1 && b.if.list[0]?.t === "group" && b.if.list[0].mode === "any") b.if = { mode: "any", list: b.if.list[0].list };
+  return true;
+}

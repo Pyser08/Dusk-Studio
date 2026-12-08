@@ -127,7 +127,7 @@ const guideOf = (lore) => (lore ?? []).find((e) => e?.extentions?.da_assetguide)
 // 저장할 때: 지침 항목이 있으면 끝의 자동 글을 지금 인물·복장으로 맞춘다. 바뀌었으면 true
 export function syncAssets(o, k) {
   const lore = o[k.lore], g = guideOf(lore); if (!g) return false;
-  const v = ruledView(g), body = stripAssets(v.content), list = commandList(lore, o.additionalAssets), next = list ? body + "\n\n" + list : body;
+  const v = ruledView(g), body = stripAssets(v.content), list = commandList(lore, o.additionalAssets ?? o.assets), next = list ? body + "\n\n" + list : body;
   if (v.content === next) return false;
   v.content = next; return true;
 }

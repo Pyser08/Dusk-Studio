@@ -3,7 +3,7 @@
 import { h, B, I, ic, toast, ask, box } from "./lib.js";
 import { sizable } from "./sizer.js";
 import { PALETTE, GROUP_LABEL, searchPalette, newBlock, attach, newToggle, setAt, getAt, removeAt, moveAt, blockTitle, blockIssues, VAR_OP_TEXT, SET_TEXT } from "./blockedit.js";
-import { blocksOf, setBlocks } from "./blockstore.js";
+import { blocksOf, setBlocks, initBlock, attachToggle, detachToggle } from "./blockstore.js";
 import { PACKS, STATUS_DEFAULT, buildStatusPack, statusCfgOf, mergeDefaults, HUD_FROM_STATUS, buildHudPack, CHOICE_DEFAULT, buildChoicePack, setBgPart, bgField, DIRECTOR_DEFAULT, buildDirectorPack, STYLE_DEFAULT, buildStylePack, INV_DEFAULT, buildInventoryPack, QUEST_DEFAULT, buildQuestPack, NPC_DEFAULT, buildNpcPack, LINT_DEFAULT, buildLintPack } from "./packs.js";
 import { blockText } from "./blockedit.js";
 import { buildBlockLua } from "../../vendor/atelier/src/engine/blockslua.js";
@@ -26,8 +26,10 @@ const remember = (id) => ls.set(LS.recent, [id, ...ls.get(LS.recent, []).filter(
 export async function usePalette(env, item, target) {
   remember(item.id);
   const d = blocksOf(env.o, env.k), part = item.make({ toggles: d.toggles, tag: null });
-  if (part.toggle) return makeToggle(env, part.toggle.kind, target?.at);
-  const selId = env.sel?.startsWith("b:") ? env.sel.slice(2) : null, onto = target?.id ?? (!target && selId && !part.when ? selId : null);
+  const selId = env.sel?.startsWith("b:") ? env.sel.slice(2) : null;
+  // 토글 만들기: 블럭 줄 위에 놓거나, 블럭을 고른 채 누르면 만들고 그 블럭에 붙인다
+  if (part.toggle) return makeToggle(env, part.toggle.kind, target?.at, target?.id ?? (!target ? selId : null));
+  const onto = target?.id ?? (!target && selId && !part.when ? selId : null);
   if (onto) {
     edit(env, "블럭에 붙였어요", (data) => { const b = data.blocks.find((x) => x.id === onto); if (b) attach(b, part); });
     return env.select("b:" + onto);
@@ -37,21 +39,26 @@ export async function usePalette(env, item, target) {
   edit(env, "블럭을 만들었어요", (data) => data.blocks.push(b));
   place(env, "b:" + b.id, target?.at, BLK); env.select("b:" + b.id, true);
 }
-async function makeToggle(env, kind, at) {
+async function makeToggle(env, kind, at, onto) {
   const name = await ask(kind === "select" ? "토글 이름 (예: 난이도)" : "토글 이름 (예: 상태창 보기)"); if (!name?.trim()) return;
   let t;
-  edit(env, "토글을 만들었어요", (data) => { t = newToggle(kind, name.trim(), data.toggles); data.toggles.push(t); });
+  edit(env, onto ? "토글을 만들어 블럭에 붙였어요" : "토글을 만들었어요", (data) => { t = newToggle(kind, name.trim(), data.toggles); data.toggles.push(t); if (onto && kind !== "text") attachToggle(data.blocks.find((x) => x.id === onto), t.key, kind === "select" ? "is" : "on", kind === "select" ? "0" : ""); });
+  if (onto) return env.select("b:" + onto);
   place(env, "t:" + t.key, at, TGL); env.select("t:" + t.key, true);
 }
 
 // 지도 동작 blk:*
 export async function blockAct(env, name, a) {
   if (name === "new") { const b = newBlock(a.part, newId); edit(env, "블럭을 만들었어요", (data) => data.blocks.push(b)); place(env, "b:" + b.id, a.at, BLK); return env.select("b:" + b.id, true); }
-  if (name === "tnew") return makeToggle(env, a.kind, a.at);
+  if (name === "tnew") return makeToggle(env, a.kind, a.at, a.onto);
   if (name === "field") return edit(env, "", (data) => { const b = data.blocks.find((x) => x.id === a.id); if (!b) return; if (a.path.join(".") === "when.t") b.when = a.value === "tag" ? { t: "tag", name: "" } : { t: a.value }; else if (a.path.at(-1) === "p" && a.value !== "" && !isNaN(Number(a.value))) setAt(b, a.path, Number(a.value)); else setAt(b, a.path, a.value); });
   if (name === "on") return edit(env, "", (data) => { const b = data.blocks.find((x) => x.id === a.id); if (b) b.on = b.on === false; });
   if (name === "dup") { let c; edit(env, "복제했어요", (data) => { const i = data.blocks.findIndex((x) => x.id === a.id); if (i < 0) return; c = { ...clone(data.blocks[i]), id: newId(), name: (data.blocks[i].name || blockTitle(data.blocks[i])) + " 사본" }; data.blocks.splice(i + 1, 0, c); }); if (c) { const v = env.lay["b:" + a.id]; place(env, "b:" + c.id, v ? { x: v.x + C, y: v.y + v.h + C } : null, BLK); } return; }
   if (name === "remove") { const gone = new Set(a.ids); edit(env, gone.size > 1 ? `블럭 ${gone.size}개를 지웠어요` : "블럭을 지웠어요", (data) => { data.blocks = data.blocks.filter((x) => !gone.has(x.id)); for (const b of data.blocks) b.do = b.do.filter((x) => !(x.t === "call" && gone.has(x.id))); }); return env.select(null); }
+  if (name === "tattach") { const t = blocksOf(env.o, env.k).toggles.find((x) => x.key === a.key); if (!t) return; if (t.kind === "text") return toast("글 입력 토글은 블럭에 붙일 수 없어요. 블럭의 ‘만약’에서 값을 비교해요");
+    let ok = false; edit(env, "", (data) => { ok = attachToggle(data.blocks.find((x) => x.id === a.id), t.key, t.kind === "select" ? "is" : "on", t.kind === "select" ? "0" : ""); });
+    toast(!ok ? "이미 붙어 있어요" : t.kind === "select" ? `‘${t.name}’ 토글을 붙였어요. ‘${t.opts?.[0] ?? "첫 항목"}’을 골랐을 때만 해요 (블럭에서 바꿔요)` : `‘${t.name}’ 토글을 붙였어요. 토글이 켜졌을 때만 해요`); return; }
+  if (name === "tdetach") return edit(env, "토글을 뗐어요", (data) => { detachToggle(data.blocks.find((x) => x.id === a.id), a.key); });
   if (name === "tremove") { edit(env, "토글을 지웠어요", (data) => { data.toggles = data.toggles.filter((t) => t.key !== a.key); }); return env.select(null); }
   // 복사·붙여넣기: 앱 안 클립보드 + 시스템 클립보드(다른 봇·모듈에도 붙여 넣게). 붙이면 새 id, 같이 복사한 블럭끼리의 '부르기'는 새 id로 이어 준다
   if (name === "copy") { const d = blocksOf(env.o, env.k), list = d.blocks.filter((b) => a.ids.includes(b.id)), keys = new Set(list.flatMap((b) => JSON.stringify(b.if ?? {}).match(/"key":"([^"]+)"/g) ?? []).map((m) => m.slice(7, -1))), payload = { dusk_blocks: 1, blocks: clone(list), toggles: clone(d.toggles.filter((t) => keys.has(t.key))) }; CLIP = payload; try { await navigator.clipboard.writeText(JSON.stringify(payload)); } catch { /* 앱 안 클립보드만 */ } return toast(`블럭 ${list.length}개를 복사했어요`); }
@@ -156,6 +163,8 @@ export async function openPack(env, id) {
     const keys = new Set(P.toggles.map((t) => t.key)); data.toggles = [...data.toggles.filter((t) => t.pack !== id && !keys.has(t.key)), ...P.toggles];
     if (P.ui) data.ui = { ...data.ui, ...P.ui };
     if (P.defaults && env.kind !== "module") env.o.defaultVariables = mergeDefaults(env.o.defaultVariables, P.defaults);
+    // 모듈엔 기본 변수가 없어서 시작값을 턴 시작 블럭으로 넣는다(맨 앞: 다른 블럭보다 먼저 돈다)
+    if (P.defaults && env.kind === "module") { const ib = initBlock(P.defaults, { id: newId(), mark: id, name: "처음 값 넣기", pack: id }); if (ib) data.blocks.unshift(ib); }
     for (const [part, html] of Object.entries(P.bg ?? {})) env.o[bgField(env.kind)] = setBgPart(env.o[bgField(env.kind)], part, html);
   });
   const at = env.center?.() ?? { x: C, y: 2 * C }; P.blocks.forEach((b, i) => place(env, "b:" + b.id, { x: at.x, y: at.y + i * 5 * C }, BLK)); P.toggles.forEach((t, i) => place(env, "t:" + t.key, { x: at.x, y: at.y + (P.blocks.length + i) * 5 * C }, TGL));

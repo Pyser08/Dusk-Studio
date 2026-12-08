@@ -9,7 +9,7 @@ import { personAff } from "../../vendor/atelier/src/engine/lorerules.js";
 import { ruleOf, ridOf, folderIdOf, parentOf, defaultRule, nativeContent, bodyOf } from "../../vendor/atelier/src/engine/lorerules.js";
 import { syncLoreTrigger, isLoreTrigger } from "../../vendor/atelier/src/engine/lorelua.js";
 import { newId } from "../../vendor/atelier/src/engine/util.js";
-import { syncBlocks, isBlockStore, blocksOf, isBlockTrigger } from "./blockstore.js";
+import { syncBlocks, isBlockStore, blocksOf, isBlockTrigger, attachedToggles } from "./blockstore.js";
 import { sentence, blockTitle, blockLinks, blockText, VAR_OP_TEXT, SET_TEXT, getAt } from "./blockedit.js";
 import { PACKS } from "./packs.js";
 import { WORLDS, wnodeName, canAttach, templateOf } from "./worlds.js";
@@ -223,7 +223,10 @@ export function mapModel(o, k) {
   // 블럭 흐름: 블럭 노드(b:id)·토글 노드(t:키), 부르기 선(call)·토글 선(tog)·변수 선
   const BD = blocksOf(o, k), blocks = BD.blocks.map((b) => ({ id: "b:" + b.id, t: "block", bid: b.id, b, name: blockTitle(b), state: b.on === false ? "off" : "idle" }));
   const toggles = BD.toggles.map((t) => ({ id: "t:" + t.key, t: "btoggle", key: t.key, tg: t, name: t.name || t.key, state: "idle" }));
-  for (const n of blocks) { const L = blockLinks(n.b); for (const a of L.r) { v(a).r.push(n.id); edges.push({ kind: "read", from: "v:" + a, to: n.id }); } for (const a of L.w) { v(a).w.push(n.id); edges.push({ kind: "write", from: n.id, to: "v:" + a }); } for (const c of L.calls) if (blocks.some((x) => x.bid === c)) edges.push({ kind: "call", from: n.id, to: "b:" + c }); for (const t of L.togs) if (toggles.some((x) => x.key === t)) edges.push({ kind: "tog", from: "t:" + t, to: n.id }); }
+  const hid = (a) => /^\$?da_/.test(a);   // Dusk 내부 변수(처음 값 표시 등)는 지도에 안 그림
+  for (const n of blocks) { const L = blockLinks(n.b); for (const a of L.r) { if (hid(a)) continue; v(a).r.push(n.id); edges.push({ kind: "read", from: "v:" + a, to: n.id }); } for (const a of L.w) { if (hid(a)) continue; v(a).w.push(n.id); edges.push({ kind: "write", from: n.id, to: "v:" + a }); } for (const c of L.calls) if (blocks.some((x) => x.bid === c)) edges.push({ kind: "call", from: n.id, to: "b:" + c }); for (const t of L.togs) if (toggles.some((x) => x.key === t)) edges.push({ kind: "tog", from: "t:" + t, to: n.id }); }
+  // 모듈의 '처음 값 넣기' 블럭(기본 변수 대신)도 처음 값으로 보여 준다
+  for (const n of blocks) { const c = n.b.if?.list?.[0]; if (c?.t === "var" && /^da_init_/.test(c.name ?? "") && c.op === "없음") for (const d of n.b.do ?? []) if (d.t === "set" && d.op === "=" && !hid(d.name) && vars.has(d.name) && vars.get(d.name).init == null) vars.get(d.name).init = d.val; }
   return { nodes, folders, top, free, regex, act, blocks, toggles, bd: BD, vars: [...vars.values()].sort((a, b) => a.name.localeCompare(b.name)), edges, total: nodes.length };
 }
 
@@ -392,22 +395,36 @@ export function mapEl(ctx) {
     pop = h("div", { class: "epop fpop", role: "dialog", "aria-label": "칸 고치기", onclick: (e) => e.stopPropagation(), onpointerdown: (e) => e.stopPropagation() }, body);
     pop.style.left = a.left - r.left + "px"; pop.style.top = a.bottom - r.top + 4 + "px"; el.append(pop); pop.querySelector("select")?.focus();
   }
-  function blockMenu(cx, cy, n) { ctx.menu(cx, cy, [{ t: "열기", icon: "edit", on: () => ctx.pick(n) }, ...(n.b.pack ? [{ t: `꾸러미 '${PACK_NAME[n.b.pack] ?? n.b.pack}' 고치기…`, on: () => ctx.act("blk:packedit", { pack: n.b.pack }) }, { t: "꾸러미 통째로 지우기", icon: "trash", bad: true, on: () => ctx.act("blk:packremove", { pack: n.b.pack }) }, "-"] : []), { t: n.b.on === false ? "켜기" : "끄기", on: () => ctx.act("blk:on", { id: n.bid }) }, { t: "복제", icon: "copy", on: () => ctx.act("blk:dup", { id: n.bid }) }, { t: "Lua 보기", on: () => ctx.act("blk:lua", {}) }, "-", { t: "지우기", icon: "trash", bad: true, on: () => ctx.act("blk:remove", { ids: [n.bid] }) }]); }
+  // 블럭 메뉴 '토글 붙이기 ▸': 붙은 건 ✓(누르면 떼기), 없으면 새로 만들어 붙이기
+  const togSub = (n) => { const on = new Set(attachedToggles(n.b).map((c) => c.key)), list = M.bd.toggles.filter((t) => t.kind !== "text");
+    return { t: "토글 붙이기", icon: "plus", sub: () => [...list.map((t) => ({ t: (on.has(t.key) ? "✓ " : "") + t.name, on: () => ctx.act(on.has(t.key) ? "blk:tdetach" : "blk:tattach", { id: n.bid, key: t.key }) })), list.length ? "-" : null, { t: "새 토글 만들기…", icon: "plus", on: () => ctx.act("blk:tnew", { kind: "check", onto: n.bid }) }] }; };
+  function blockMenu(cx, cy, n) { ctx.menu(cx, cy, [{ t: "열기", icon: "edit", on: () => ctx.pick(n) }, ...(n.b.pack ? [{ t: `꾸러미 '${PACK_NAME[n.b.pack] ?? n.b.pack}' 고치기…`, on: () => ctx.act("blk:packedit", { pack: n.b.pack }) }, { t: "꾸러미 통째로 지우기", icon: "trash", bad: true, on: () => ctx.act("blk:packremove", { pack: n.b.pack }) }, "-"] : []), { t: n.b.on === false ? "켜기" : "끄기", on: () => ctx.act("blk:on", { id: n.bid }) }, togSub(n), { t: "복제", icon: "copy", on: () => ctx.act("blk:dup", { id: n.bid }) }, { t: "Lua 보기", on: () => ctx.act("blk:lua", {}) }, "-", { t: "지우기", icon: "trash", bad: true, on: () => ctx.act("blk:remove", { ids: [n.bid] }) }]); }
   // 꾸러미 상자: 꾸러미가 깐 블럭·토글을 이름 붙은 상자 하나로. 접으면(기본) 블럭 이름만, 펼치면 블럭 노드. 머리에 무엇을 하는지·켜고 끄기·설정
-  const rowOf = (n) => { const ran = didRun(n.b), bad = iss.get(n.bid); return h("div", { class: "rowb" + (n.b.on === false ? " off" : "") + (bad ? " bad" : "") + (ran ? " ran" : "") + (n.id === sel ? " sel" : ""), "data-id": n.id, title: [bad, whyText(n.b)].filter(Boolean).join("\n\n"), onclick: (e) => { e.stopPropagation(); ctx.pick(n); } }, h("b", {}, n.name), h("span", {}, blockText(n.b, bctx).split("\n").slice(1).join(" · ") || "하기를 붙이세요")); };
+  // 블럭에 붙은 토글: 줄 머리에 칩으로(누르면 그 토글, ×는 떼기). 블럭은 그 토글이 켜졌을 때만 한다
+  const tchips = (n) => attachedToggles(n.b).map((c) => { const t = M.bd.toggles.find((x) => x.key === c.key), nm = t?.name ?? c.key, st = c.op === "off" ? " 꺼짐" : c.op === "is" ? ": " + (t?.kind === "select" ? t.opts?.[Number(c.val)] ?? c.val : c.val) : "";
+    return h("span", { class: "tchip" + (t ? "" : " bad"), title: t ? `토글 ‘${nm}’${c.op === "off" ? "이 꺼졌을" : c.op === "is" ? "에서 그 항목을 골랐을" : "이 켜졌을"} 때만 해요` : "없는 토글이에요", onclick: (e) => { e.stopPropagation(); if (t) ctx.pick(M.toggles.find((x) => x.key === t.key)); } }, h("i", { class: "tsw" }), nm + st, h("button", { class: "tx", "aria-label": `토글 ‘${nm}’ 떼기`, onclick: (e) => { e.stopPropagation(); ctx.act("blk:tdetach", { id: n.bid, key: c.key }); } }, "×")); });
+  const noTog = (b) => (attachedToggles(b).length ? { ...b, if: { ...b.if, list: b.if.list.filter((c) => c?.t !== "toggle") } } : b);   // 칩으로 보인 토글은 문장에서 뺀다
+  const rowOf = (n) => { const ran = didRun(n.b), bad = iss.get(n.bid), tc = tchips(n); return h("div", { class: "rowb" + (n.b.on === false ? " off" : "") + (bad ? " bad" : "") + (ran ? " ran" : "") + (n.id === sel ? " sel" : "") + (tc.length ? " gated" : ""), "data-id": n.id, title: [bad, whyText(n.b)].filter(Boolean).join("\n\n"), onclick: (e) => { e.stopPropagation(); ctx.pick(n); } }, tc.length ? h("div", { class: "rt" }, h("b", {}, n.name), tc) : h("b", {}, n.name), h("span", {}, blockText(noTog(n.b), bctx).split("\n").slice(1).join(" · ") || "하기를 붙이세요")); };
+  // 토글 줄을 끌어 블럭 줄에 놓으면 붙는다
+  const tUses = (key) => M.blocks.filter((n) => attachedToggles(n.b).some((c) => c.key === key)).length;
+  const tDrag = (n) => (e) => { if (e.button !== 0) return; const row = e.currentTarget, sx = e.clientX, sy = e.clientY; let ghost = null;
+    const move = (ev) => { if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; if (!ghost) { ghost = h("div", { class: "pghost g-toggle" }, "토글 · " + n.name); document.body.append(ghost); row.dataset.dragged = "1"; } ghost.style.left = ev.clientX + 12 + "px"; ghost.style.top = ev.clientY + 8 + "px"; el.hiliteDrop(ev.clientX, ev.clientY, true); };
+    const up = (ev) => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!ghost) return; ghost.remove(); el.hiliteDrop(-1, -1); const t = el.dropTarget(ev.clientX, ev.clientY); if (t?.id) ctx.act("blk:tattach", { id: t.id, key: n.tg.key }); else ctx.toast?.("블럭 줄 위에 놓으면 붙어요"); setTimeout(() => delete row.dataset.dragged, 0); };
+    e.stopPropagation(); addEventListener("pointermove", move); addEventListener("pointerup", up); };
+  const tRow = (n, label) => { const u = tUses(n.tg.key); return h("div", { class: "rowb tgr", "data-id": n.id, title: "끌어서 블럭 줄에 놓으면 그 블럭에 붙어요 (토글이 켜졌을 때만 해요)", onpointerdown: tDrag(n), onclick: (e) => { e.stopPropagation(); if (e.currentTarget.dataset.dragged) return; ctx.pick(n); } }, h("div", { class: "rt" }, h("i", { class: "tsw" }), h("b", {}, label ?? n.name), u ? h("small", { class: "tuse" }, `블럭 ${u}개`) : null), h("span", {}, n.tg.kind === "select" ? (n.tg.opts ?? []).join(" / ") : n.tg.kind === "text" ? "글 입력" : "켜기 / 끄기")); };
   const SYS = [["start", "보낼 때", "사용자가 보낼 때마다 (다시 생성 때도)"], ["end", "대답 뒤", "AI 대답이 저장된 뒤"], ["tag", "태그가 나오면", "대답의 [이름+5] 같은 태그마다"]];
   const addMenu = (w) => (e) => { e.stopPropagation(); ctx.act("blk:new", { part: { when: w === "tag" ? { t: "tag", name: "" } : { t: w } } }); };
   const sysNodes = () => [h("div", { class: "nd sysn auto" + ("S:auto" === sel ? " sel" : ""), "data-key": "S:auto", "data-id": "S:auto" },
       h("div", { class: "hd" }, h("b", {}, "자동 규칙"), h("span", { class: "kb kb-rule" }, "블럭")), h("div", { class: "keys" }, "로어북과 상관없이 매 턴 도는 일 · 누르면 오른쪽에서 고쳐요"),
       SYS.map(([w, title, sub]) => { const bs = M.blocks.filter((n) => !n.b.pack && n.b.when.t === w); return h("div", { class: "att2 sec", "data-when": w }, h("div", { class: "ah" }, h("span", {}, title), h("small", { class: "mu", title: sub }, sub), h("button", { class: "addr", title: title + " 할 일 추가", onclick: addMenu(w) }, "+ 추가")), bs.map(rowOf)); })),
-    ...(M.toggles.some((n) => !n.tg.pack) ? [h("div", { class: "nd sysn", "data-key": "S:toggles", "data-id": "S:toggles" }, h("div", { class: "hd" }, h("b", {}, "토글"), h("span", { class: "kb kb-toggle" }, "토글")), h("div", { class: "keys" }, "사이드바에서 사용자가 켜고 끄는 칸"), h("div", { class: "att2" }, M.toggles.filter((n) => !n.tg.pack).map((n) => h("div", { class: "rowb", "data-id": n.id, onclick: (e) => { e.stopPropagation(); ctx.pick(n); } }, h("b", {}, n.name), h("span", {}, n.tg.kind === "select" ? (n.tg.opts ?? []).join(" / ") : n.tg.kind === "text" ? "글 입력" : "켜기 / 끄기")))))] : [])];
+    ...(M.toggles.some((n) => !n.tg.pack) ? [h("div", { class: "nd sysn", "data-key": "S:toggles", "data-id": "S:toggles" }, h("div", { class: "hd" }, h("b", {}, "토글"), h("span", { class: "kb kb-toggle" }, "토글")), h("div", { class: "keys" }, "사이드바에서 사용자가 켜고 끄는 칸"), h("div", { class: "att2" }, M.toggles.filter((n) => !n.tg.pack).map((n) => tRow(n)), h("small", { class: "mu thint" }, "끌어서 블럭에 붙여요")))] : [])];
   const packBoxes = () => { const ids = [...new Set([...M.blocks.map((n) => n.b.pack), ...M.toggles.map((n) => n.tg.pack)].filter(Boolean))], open = ctx.packOpen ?? new Set();
     return ids.map((id) => { const bs = M.blocks.filter((n) => n.b.pack === id), ts = M.toggles.filter((n) => n.tg.pack === id), on = bs.some((n) => n.b.on !== false), wide = open.has(id), meta = PACKS.find((p) => p.id === id) ?? { name: id, desc: "" };
       return h("div", { class: "fb pkb" + (wide ? "" : " shutpk") + (on ? "" : " off"), "data-id": "P:" + id, "data-key": "P:" + id, "data-box": "pack" },
         h("div", { class: "fh pkh" }, h("span", { class: "pkchip" }, "꾸러미"), h("b", {}, meta.name), h("button", { class: "bsw" + (on ? " on" : ""), role: "switch", "aria-checked": String(on), "aria-label": "꾸러미 켜기·끄기", onclick: (e) => { e.stopPropagation(); ctx.act("blk:packon", { pack: id, on: !on }); } })),
         h("div", { class: "pkd" }, meta.desc),
         h("div", { class: "pka" }, h("button", { class: "b pri small", onclick: (e) => { e.stopPropagation(); ctx.act("blk:packedit", { pack: id }); } }, "설정"), h("button", { class: "b flat small", onclick: (e) => { e.stopPropagation(); wide ? open.delete(id) : open.add(id); ctx.redraw(); } }, wide ? "접기 ▴" : `펼쳐서 블럭 보기 ▾ (${bs.length})`), h("button", { class: "b flat small bad", onclick: (e) => { e.stopPropagation(); ctx.act("blk:packremove", { pack: id }); } }, "지우기")),
-        wide ? h("div", { class: "pkrows" }, bs.map(rowOf), ts.map((n) => h("div", { class: "rowb", "data-id": n.id, onclick: (e) => { e.stopPropagation(); ctx.pick(n); } }, h("b", {}, "토글 · " + n.name)))) : h("div", { class: "pkm" }, bs.map((n) => h("span", { class: "mini" + (iss.get(n.bid) ? " bad" : "") + (didRun(n.b) ? " ran" : ""), "data-id": n.id, title: whyText(n.b) }, n.name)), ts.map((n) => h("span", { class: "mini tg", "data-id": n.id }, "토글 · " + n.name)))); }); };
+        wide ? h("div", { class: "pkrows" }, bs.map(rowOf), ts.map((n) => tRow(n, "토글 · " + n.name))) : h("div", { class: "pkm" }, bs.map((n) => h("span", { class: "mini" + (iss.get(n.bid) ? " bad" : "") + (didRun(n.b) ? " ran" : ""), "data-id": n.id, title: whyText(n.b) }, n.name)), ts.map((n) => h("span", { class: "mini tg", "data-id": n.id }, "토글 · " + n.name)))); }); };
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.classList.add("wires");
   const inner = h("div", { class: "mapin" }, svg,
     lane("world", "로어북", M.total, "book", [...M.top.map((f) => box(f)), ...M.free.map(node), ...sysNodes(), ...packBoxes(), ...Object.entries(mk).filter(([nm, m]) => m === "new" && !M.nodes.some((x) => x.name === nm) && !M.regex.some((x) => x.name === nm)).map(([nm]) => h("div", { class: "nd ghost m-new", "data-key": "g:" + nm }, h("span", { class: "dot" }), h("span", { class: "nm" }, nm), h("span", { class: "pm" }, "새로"), h("span", { class: "sub" }, "수정안을 적용하면 생겨요")))], "wide"),
@@ -549,7 +566,7 @@ export function mapEl(ctx) {
         const a = auto[k]; if (a && a.p === p && !v) v = { ...a };
         else { const sib = kids(x.parentElement.closest("[data-box]") ?? inner).filter((y) => y !== x).map((y) => L[y.dataset.key]).filter((q) => q && q.p === p); v = { x: GRID, y: snap(Math.max(GRID * 2, ...sib.map((q) => q.y + q.h + GRID))), w: v?.w ?? a?.w ?? 9 * GRID, h: v?.h ?? a?.h ?? 3 * GRID }; }
         v.p = p; L[k] = v; changed = true; }
-      x.style.left = v.x + "px"; x.style.top = v.y + "px"; x.style.width = v.w + "px"; if (x.classList.contains("ln2") || x.classList.contains("sysn")) { x.style.height = "auto"; x.style.minHeight = v.h + "px"; } else x.style.height = x.classList.contains("shut") ? 2 * GRID + "px" : v.h + "px"; }
+      x.style.left = v.x + "px"; x.style.top = v.y + "px"; x.style.width = (x.classList.contains("pkb") ? Math.max(v.w, 260) : v.w) + "px"; if (x.classList.contains("ln2") || x.classList.contains("sysn") || x.classList.contains("pkb")) { x.style.height = "auto"; x.style.minHeight = v.h + "px"; } else x.style.height = x.classList.contains("shut") ? 2 * GRID + "px" : v.h + "px"; }
     // 2) 상자 안에서 겹친 것은 밀어내고(방금 옮긴 것은 그대로), 상자는 안에 든 것이 다 들어가게 늘린다 (안쪽 상자부터)
     const fixed = ctx.fixed ?? [], sizeOf = (c) => { const q = L[c.dataset.key]; return { key: c.dataset.key, x: q.x, y: q.y, w: c.offsetWidth || q.w, h: c.offsetHeight || q.h }; };
     const moved = ctx.moved ?? [];
@@ -591,7 +608,7 @@ export function mapEl(ctx) {
       if (!best) return;
       const put = (ks, s, ox, oy) => ks.forEach((k, i) => { const v = L[k.key]; if (!v) return; v.x = ox + s.pos[i].x; v.y = oy + s.pos[i].y; if (k.box) { v.w = k.w; v.h = k.h; put(k.ks, k.s, PAD, HEAD); } });
       put(best.ks, best.s, GRID, GRID);
-      for (const x of inner.querySelectorAll("[data-key]")) { const v = L[x.dataset.key]; if (!v) continue; x.style.left = v.x + "px"; x.style.top = v.y + "px"; if (x.dataset.box !== undefined) { x.style.width = v.w + "px"; x.style.height = v.h + "px"; } }
+      for (const x of inner.querySelectorAll("[data-key]")) { const v = L[x.dataset.key]; if (!v) continue; x.style.left = v.x + "px"; x.style.top = v.y + "px"; if (x.dataset.box !== undefined) { x.style.width = (x.classList.contains("pkb") ? Math.max(v.w, 260) : v.w) + "px"; x.style.height = x.classList.contains("pkb") ? "auto" : v.h + "px"; if (x.classList.contains("pkb")) x.style.minHeight = v.h + "px"; } }
       ctx.saveLayout?.(); ctx.packed = true;
     }
   }
@@ -713,7 +730,7 @@ export function mapEl(ctx) {
   // 팔레트에서 끌어 놓기: 블럭 위면 { id }, 지도 위면 흐름 열 기준 자리 { at }
   // 팔레트에서 끌어 놓기: 블럭 줄 위면 그 블럭에 붙이기 { id }, 시스템 노드 위면 그 때의 새 블럭 { when }, 그 밖의 판이면 새 블럭 {}
   el.dropTarget = (cx, cy) => { const t = document.elementFromPoint(cx, cy); if (!t || !el.contains(t)) return null; const r = t.closest(".rowb[data-id^='b:']"); if (r) return { id: r.dataset.id.slice(2) }; const sec = t.closest(".sysn .sec[data-when]"); if (sec) return { when: sec.dataset.when }; return { at: null }; };
-  el.hiliteDrop = (cx, cy) => { for (const d of inner.querySelectorAll(".drop")) d.classList.remove("drop"); const t = document.elementFromPoint(cx, cy); const x = t?.closest(".rowb[data-id^='b:']") ?? t?.closest(".sysn .sec"); if (x && el.contains(x)) x.classList.add("drop"); };
+  el.hiliteDrop = (cx, cy, rowsOnly) => { for (const d of inner.querySelectorAll(".drop")) d.classList.remove("drop"); const t = document.elementFromPoint(cx, cy); const x = t?.closest(".rowb[data-id^='b:']") ?? (rowsOnly ? null : t?.closest(".sysn .sec")); if (x && el.contains(x)) x.classList.add("drop"); };
   el.center = () => null; el.centerAt = () => centerAt();
   // 팔레트(세계관 노드)에서 끌어 놓기: 놓은 자리(상자·좌표)와, 인물 옆이면 그 인물
   el.placeAt = (cx, cy) => { const t = document.elementFromPoint(cx, cy); if (!t || !el.contains(t)) return null; const pe = personNear(cx, cy); return { at: at(cx, cy), person: pe?.dataset.key ?? null }; };

@@ -409,3 +409,9 @@ dialog.lcheck{width:min(640px,92vw)}.lc-list{display:flex;flex-direction:column;
 .map.far .fb>.fh b{flex-shrink:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.map.far .fb>.fh .cnt{display:none}
 .map.far .fb>.fh .fkind{font-size:min(24px,calc(var(--farfs)*.75));overflow:hidden;white-space:nowrap;min-width:0}
 .map.far .nd.var .nm{font-size:calc(var(--farfs)*.8);word-break:break-all}
+/* 마스코트 루네: 빈 화면·오류 창·튜토리얼 말풍선에만 */
+img.rune{display:block;flex:none;object-fit:contain;user-select:none;pointer-events:none}
+.empty img.rune,.empty-shelf img.rune{margin:0 auto 10px}
+.empty-shelf{text-align:center;padding:28px 0}
+.tour-hd{display:flex;align-items:center;gap:10px;margin-bottom:4px}.tour-hd>div{display:flex;flex-direction:column;min-width:0}
+dialog.with-face img.rune{margin:0 auto 6px}dialog.with-face>h3{text-align:center}

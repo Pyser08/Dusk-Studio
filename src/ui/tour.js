@@ -1,5 +1,6 @@
 // 처음 쓰는 사람용 단계 안내: 화면의 한 곳을 밝히고 옆에 말풍선. 홈(첫 실행)·지도(처음 봇을 열 때) 두 묶음.
 // 본 묶음은 localStorage에 적어 두고, '더 보기 > 튜토리얼 다시 보기'로 언제든 다시 본다.
+import { face } from "./rune.js";
 import { h } from "./lib.js";
 
 const LS = (k) => "dusk.tour." + k;
@@ -53,7 +54,8 @@ export function startTour(k, { force = false } = {}) {
   async function paint() {
     const me = ++turn, s = steps[i], last = i === steps.length - 1;
     if (s.before) { box.replaceChildren(h("small", { class: "mu" }, `${i + 1} / ${steps.length}`), h("b", {}, s.t)); try { await s.before(); } catch {} for (let n = 0; n < 30 && !s.at() && me === turn; n++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 250)); if (me !== turn || !live) return; if (!s.at()) return go(1); }
-    box.replaceChildren(h("small", { class: "mu" }, `${i + 1} / ${steps.length}`), h("b", {}, s.t), h("p", {}, s.d),
+    // 루네가 말풍선으로 안내: 첫 단계 인사(웃음), 마지막 윙크, 단계마다 mood로 바꿀 수 있다
+    box.replaceChildren(h("div", { class: "tour-hd" }, face(s.mood ?? (i === 0 ? "smile" : last ? "wink" : "basic"), 44), h("div", {}, h("small", { class: "mu" }, `${i + 1} / ${steps.length}`), h("b", {}, s.t))), h("p", {}, s.d),
       h("div", { class: "row tight" }, h("button", { type: "button", class: "b flat", onclick: end }, "건너뛰기"), h("span", { class: "grow" }),
         i ? h("button", { type: "button", class: "b flat", onclick: () => go(-1) }, "이전") : null,
         h("button", { type: "button", class: "b pri", onclick: () => go(1) }, last ? "끝" : "다음")));

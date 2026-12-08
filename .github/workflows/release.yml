@@ -13,12 +13,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: RisuBard 엔진 원본(vendor/risubard.commit)의 의존성
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            comfy/src/settings_ui/package-lock.json
+      - name: RisuBard 엔진 원본(vendor/risubard.commit) 받기
         run: |
-          git clone https://github.com/rpaddict/RisuBard.git ../RisuBard
+          git clone --filter=blob:none https://github.com/rpaddict/RisuBard.git ../RisuBard
           git -C ../RisuBard checkout "$(cat vendor/risubard.commit)"
-          cd ../RisuBard && corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      # 빌드 캐시: RisuBard 의존성은 커밋이 같으면 그대로 다시 쓴다(pnpm install 건너뜀)
+      - name: RisuBard 의존성 캐시
+        id: rb
+        uses: actions/cache@v4
+        with:
+          path: ../RisuBard/node_modules
+          key: risubard-nm-${{ runner.os }}-${{ hashFiles('vendor/risubard.commit') }}
+      - name: RisuBard 의존성
+        if: steps.rb.outputs.cache-hit != 'true'
+        run: cd ../RisuBard && corepack enable && pnpm install --frozen-lockfile --ignore-scripts
       - run: npm ci
       - run: npm run build
       - name: Dusk Comfy 설정 화면(comfy/src/settings_ui) 빌드 — 설치판엔 결과(dist)만 넣는다
@@ -40,7 +54,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
+      # 빌드 캐시: Electron 본체·electron-builder 도구(NSIS·AppImage 등) 내려받은 것
+      - name: Electron·electron-builder 캐시
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: electron-${{ runner.os }}-
       - run: npm ci
       - uses: actions/download-artifact@v4
         with: { name: out, path: out }

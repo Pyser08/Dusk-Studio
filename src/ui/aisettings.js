@@ -4,8 +4,11 @@ import { KINDS, kindOf, baseUrlOf } from "../../vendor/atelier/src/engine/provid
 
 // 이 앱(RisuBard 요청기)이 보낼 수 있는 형식만
 // Vertex AI는 메인 프로세스 중계(서비스 계정 → 토큰)를 거쳐 OpenAI 호환으로 보낸다. 목록에선 Gemini Studio 바로 밑
-export const USABLE_API = Object.entries(KINDS).filter(([k, v]) => (["openai", "anthropic", "gemini"].includes(v.format) || k === "vertex") && k !== "copilot");
+// GitHub Copilot도 메인 프로세스 중계(GitHub 토큰 → Copilot 임시 토큰)를 거친다. 기본 API 주소 https://api.githubcopilot.com
+export const USABLE_API = Object.entries(KINDS).filter(([k, v]) => ["openai", "anthropic", "gemini"].includes(v.format) || k === "vertex");
 export const isVertex = (c) => c?.kind === "vertex";
+export const isCopilot = (c) => c?.kind === "copilot";
+const copilotBase = () => (cliRt.url ?? "http://127.0.0.1:9/v1").replace(/\/v1$/, "") + "/copilot";
 // 서비스 계정 JSON → 키 칸 값(메인 중계가 풀어 쓴다). 브라우저·노드 둘 다
 const b64u = (s) => { const b = new TextEncoder().encode(s); let x = ""; for (const c of b) x += String.fromCharCode(c); return btoa(x).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 export function vertexKey(json) {
@@ -125,6 +128,7 @@ const geminiBase = (u) => String(u).replace(/\/models(\/[^/?]*)?(\?.*)?$/, "").r
 export function requestUrl(c) {
   if (isCli(c)) return (cliRt.url ?? "http://127.0.0.1:9/v1") + "/chat/completions";
   if (isVertex(c)) return vertexBase(c) + "/chat/completions";
+  if (isCopilot(c)) return copilotBase() + "/chat/completions";
   if (c.format === "gemini") return geminiBase(c.fullUrl ? c.baseUrl : baseUrlOf(c));
   if (c.fullUrl) return c.baseUrl;
   const base = String(baseUrlOf(c)).replace(/\/+$/, "");
@@ -143,6 +147,7 @@ export function dbFields(a, which, F) {
 // 모델 목록 불러오기 (Dusk 프로바이더 models.js와 같은 규칙)
 export async function listModels(c) {
   if (isCli(c)) return CLI[c.kind].models;
+  if (isCopilot(c)) { if (!c.key) throw new Error("먼저 ‘GitHub로 로그인’을 눌러 주세요"); const r = await fetch(copilotBase() + "/models", { headers: { authorization: "Bearer " + c.key } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j?.error?.message || `모델 목록을 못 불러왔어요 (HTTP ${r.status})`); return [...new Set((j.data ?? []).map((m) => m.id))].sort(); }
   if (isVertex(c)) { const r = await fetch(vertexBase(c) + "/models", { headers: { authorization: "Bearer " + c.key } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j?.error?.message || `모델 목록을 못 불러왔어요 (HTTP ${r.status})`); return (j.data ?? []).map((m) => m.id).sort(); }
   const k = kindOf(c.kind); if (!k.models && c.kind !== "custom") throw new Error("이 공급자는 모델 목록을 불러올 수 없어요");
   const base = c.fullUrl ? String(c.baseUrl).replace(/\/(chat\/completions|messages|models)\/?$/, "") : String(baseUrlOf(c)).replace(/\/+$/, "");

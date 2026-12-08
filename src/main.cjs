@@ -38,6 +38,10 @@ const cliMod = require("./cli.cjs"), cli = cliMod.createCliServer();
 on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token }; });
 on("cli:state", async () => { await cli.ready; const [claude, codex] = await Promise.all([cliMod.status("claude-cli"), cliMod.status("codex-cli")]); return { url: cli.url, token: cli.token, claude, codex }; });
 on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ role: "user", content: "연결 시험이에요. '연결됨'이라고만 답해 주세요." }])).text);
+// ---- GitHub Copilot 로그인(기기 코드). 받은 GitHub 토큰은 화면이 암호화 저장소에 넣는다 ----
+const copilot = require("./copilot.cjs");
+on("copilot:login-start", async () => { const r = await copilot.loginStart(net.fetch.bind(net)); shell.openExternal(r.url); return r; });
+on("copilot:login-poll", (code) => copilot.loginPoll(code, net.fetch.bind(net)));
 // ---- Dusk Comfy(로컬 ComfyUI 에셋 생성, 앱에 함께 들어 있음) ----
 const comfy = require("./comfy.cjs");
 on("comfy:status", () => comfy.status());

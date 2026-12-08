@@ -1,0 +1,30 @@
+// GitHub Copilot 연결: 중계(copilot.cjs)가 GitHub 토큰 → Copilot 임시 토큰을 받아 계정 API 주소로 넘기는지, 기기 로그인, 앱 설정 칸
+import assert from "node:assert/strict"; import http from "node:http"; import { createRequire } from "node:module";
+const C = createRequire(import.meta.url)("../src/copilot.cjs");
+const calls = [];
+const fake = async (url, o = {}) => { calls.push({ url, h: o.headers ?? {}, body: o.body }); const J = (s, j) => new Response(JSON.stringify(j), { status: s, headers: { "content-type": "application/json" } });
+  if (url.endsWith("/copilot_internal/user")) return o.headers.authorization === "Bearer gho_ok" ? J(200, { endpoints: { api: "https://api.individual.githubcopilot.com" } }) : J(401, {});
+  if (url.endsWith("/copilot_internal/v2/token")) return J(200, { token: "tid=1;exp=x", refresh_in: 1500 });
+  if (url === "https://api.individual.githubcopilot.com/models") return J(200, { data: [{ id: "gpt-4.1", capabilities: { type: "chat" }, supported_endpoints: ["/chat/completions"] }, { id: "text-embedding-3", capabilities: { type: "embeddings" } }, { id: "gpt-5.5-codex", capabilities: { type: "chat" }, supported_endpoints: ["/responses"] }, { id: "claude-sonnet-4.5", capabilities: { type: "chat" } }] });
+  if (url === "https://api.individual.githubcopilot.com/chat/completions") return J(200, { choices: [{ message: { role: "assistant", content: "ok:" + JSON.parse(o.body).model } }] });
+  if (url === "https://github.com/login/device/code") return J(200, { device_code: "dc", user_code: "ABCD-1234", verification_uri: "https://github.com/login/device", interval: 5, expires_in: 900 });
+  if (url === "https://github.com/login/oauth/access_token") return JSON.parse(o.body).device_code === "dc" ? J(200, { error: "authorization_pending" }) : J(200, { access_token: "gho_new" });
+  return J(404, {}); };
+const srv = http.createServer((q, r) => C.handle(q, r, new URL(q.url, "http://x"), fake)); await new Promise((r) => srv.listen(0, "127.0.0.1", r)); const base = `http://127.0.0.1:${srv.address().port}/copilot`;
+let r = await fetch(base + "/models", { headers: { authorization: "Bearer gho_ok" } }); let j = await r.json();
+assert.equal(r.status, 200); assert.deepEqual(j.data.map((m) => m.id), ["gpt-4.1", "claude-sonnet-4.5"]);
+r = await fetch(base + "/chat/completions", { method: "POST", headers: { authorization: "Bearer gho_ok", "content-type": "application/json" }, body: JSON.stringify({ model: "gpt-4.1", messages: [] }) }); j = await r.json();
+assert.equal(j.choices[0].message.content, "ok:gpt-4.1");
+const chat = calls.find((c) => c.url.endsWith("/chat/completions")); assert.equal(chat.h.authorization, "Bearer tid=1;exp=x"); assert.equal(chat.h["Copilot-Integration-Id"], "vscode-chat");
+assert.equal(calls.filter((c) => c.url.endsWith("/v2/token")).length, 1, "임시 토큰은 캐시");
+r = await fetch(base + "/models", { headers: { authorization: "Bearer gho_bad" } }); j = await r.json(); assert.equal(r.status, 400); assert.match(j.error.message, /만료|로그인/);
+r = await fetch(base + "/models"); j = await r.json(); assert.match(j.error.message, /로그인/);
+srv.close();
+const L = await C.loginStart(fake); assert.equal(L.userCode, "ABCD-1234"); assert.deepEqual(await C.loginPoll("dc", fake), { pending: true }); assert.deepEqual(await C.loginPoll("dc2", fake), { token: "gho_new" });
+// 앱 설정: 연결 목록에 있고, 요청은 이 컴퓨터 안 중계 /copilot/chat/completions로 GitHub 토큰을 키로
+const A = await import("../src/ui/aisettings.js");
+assert.ok(A.USABLE.some(([k]) => k === "copilot"));
+const a = A.normalizeAi({ conns: [{ ...A.newConn("copilot"), id: "p", key: "gho_ok" }], main: { conn: "p", model: "gpt-4.1" } });
+const d = A.dbFields(a, "main", { OpenAICompatible: 1, Anthropic: 2, GoogleCloud: 3 });
+assert.match(d.forceReplaceUrl, /\/copilot\/chat\/completions$/); assert.equal(d.proxyKey, "gho_ok"); assert.equal(d.customAPIFormat, 1); assert.equal(d.customProxyRequestModel, "gpt-4.1");
+console.log("copilot ok");

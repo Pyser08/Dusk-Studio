@@ -1,7 +1,7 @@
 // 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 시험할 때의 나
 import { h, B, I, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
-import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, vertexKey, normalizeRisu64 } from "./aisettings.js";
+import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, isCopilot, vertexKey, normalizeRisu64 } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
@@ -51,13 +51,27 @@ export function openSettings(env, tab = "conn") {
     return [h("div", { class: "row" }, fld("이름", inp(c, "name")), fld("지역", inp(c, "region", { ph: "global", label: "지역" }), "예: global, us-central1, asia-northeast3")),
       fld("서비스 계정 JSON", ta, "Google Cloud 콘솔 › IAM › 서비스 계정 › 키 만들기(JSON). Vertex AI 사용자 권한이 있어야 해요"), msg];
   };
+  // GitHub Copilot: 키 대신 GitHub 기기 로그인(코드를 github.com/login/device에 입력). 받은 GitHub 토큰은 보안 저장소에만 둔다
+  const copilotFields = (c) => {
+    const msg = h("small", { class: c.key ? "mu" : "mu bad" }, c.key ? "GitHub 로그인됨" : "GitHub 로그인이 필요해요 (Copilot 구독 계정)");
+    const login = async () => {
+      const r = await globalThis.duskCli.copilotLogin(); let wait = r.interval * 1000; const end = Date.now() + r.expiresIn * 1000;
+      msg.classList.remove("bad"); msg.replaceChildren("브라우저에서 ", h("b", {}, r.userCode), " 를 입력하고 승인해 주세요 (github.com/login/device)");
+      navigator.clipboard?.writeText(r.userCode).then(() => toast(`코드 ${r.userCode}를 복사했어요`)).catch(() => {});
+      while (Date.now() < end) { await new Promise((ok) => setTimeout(ok, wait)); const x = await globalThis.duskCli.copilotPoll(r.deviceCode); if (x.token) { c.key = x.token; save(); toast("GitHub에 로그인했어요"); paint(); return; } if (x.slow) wait += 5000; }
+      throw new Error("시간이 지나 인증 코드가 만료됐어요. 다시 눌러 주세요.");
+    };
+    return [h("div", { class: "row" }, fld("이름", inp(c, "name")), fld("API 주소", h("input", { value: kindOf(c.kind).baseUrl, readonly: true, "aria-label": "API 주소" }), "계정이 기업·조직용이면 그 주소를 자동으로 써요")),
+      h("div", { class: "row tight" }, B(c.key ? "다시 로그인" : "GitHub로 로그인", login, c.key ? "flat" : "pri"), c.key ? B("로그아웃", () => { c.key = ""; save(); paint(); }, "flat") : null, msg),
+      h("p", { class: "mu small" }, "GitHub Copilot 구독(무료 포함)이 있는 계정이어야 해요. 모델마다 Copilot의 월 사용량이 차감돼요.")];
+  };
   const connCard = (c) => {
     if (isCli(c)) return cliCard(c);
     const k = kindOf(c.kind), models = st.models[c.id] ?? [], out = h("small", { class: "mu" }, models.length ? `모델 ${models.length}개 불러옴` : "");
     return card(null,
       h("div", { class: "sp-ct" }, h("b", {}, c.name), h("small", { class: "mu" }, `${k.label} · ${c.format}`), h("span", { class: "grow" }), I("trash", "연결 지우기", async () => { if (!(await sure(`‘${c.name}’ 연결을 지울까요? 저장한 키도 지워져요.`))) return; a.conns = a.conns.filter((x) => x !== c); for (const w of ["main", "sub"]) if (a[w].conn === c.id) a[w] = { conn: "", model: "" }; save(); paint(); })),
-      isVertex(c) ? vertexFields(c) : h("div", { class: "row" }, fld("이름", inp(c, "name")), fld(k.keyOptional ? "API 키 (없어도 돼요)" : "API 키", inp(c, "key", { type: "password", ph: "붙여 넣기", label: "API 키" }))),
-      !isVertex(c) && (!k.baseUrl || c.kind === "custom" || c.fullUrl) ? fld("주소", inp(c, "baseUrl", { ph: k.baseUrl || "https://…/v1", label: "주소" }), c.fullUrl ? "전체 요청 주소(예전 설정)" : "OpenAI 호환은 …/v1 까지") : null,
+      isVertex(c) ? vertexFields(c) : isCopilot(c) ? copilotFields(c) : h("div", { class: "row" }, fld("이름", inp(c, "name")), fld(k.keyOptional ? "API 키 (없어도 돼요)" : "API 키", inp(c, "key", { type: "password", ph: "붙여 넣기", label: "API 키" }))),
+      !isVertex(c) && !isCopilot(c) && (!k.baseUrl || c.kind === "custom" || c.fullUrl) ? fld("주소", inp(c, "baseUrl", { ph: k.baseUrl || "https://…/v1", label: "주소" }), c.fullUrl ? "전체 요청 주소(예전 설정)" : "OpenAI 호환은 …/v1 까지") : null,
       c.kind === "custom" ? fld("요청 형식", h("select", { onchange: (e) => { c.format = e.target.value; save(); paint(); } }, [["openai", "OpenAI 호환"], ["anthropic", "Anthropic"], ["gemini", "Gemini"]].map(([v, t]) => h("option", { value: v, selected: c.format === v }, t)))) : null,
       h("div", { class: "row tight" }, B(models.length ? "모델 다시 불러오기" : "모델 불러오기", async () => { out.textContent = "불러오는 중…"; try { st.models[c.id] = await listModels(c); save(); paint(); } catch (e) { out.textContent = ""; fail(e); } }, "flat", "undo"), out));
   };

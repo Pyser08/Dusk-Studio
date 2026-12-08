@@ -23,6 +23,7 @@ import { lint, usedLore } from "./insight.js";
 import { previewEl, hits } from "./preview.js";
 import { risuCss, RISU_TOOLS_CSS, risuMsgHtml, risuBody, risuBack, risuButton } from "./risuscreen.js";
 import { personaEl, pluginEl, newPersona, newPlugin } from "./works.js";
+import { personaMap } from "./personamap.js";
 import { summarize, readItems, buildProposal } from "./mcp.js";
 import { setChainDelay, setFatigue, setCheck, setTimeWindow, parseFlow, newFlow, newClock, newAchievement, newEnding, setPlaceLinks, placeNodes, readReveal, setReveal, setProb, newGauge, setDeck, directMembers, setAffMode, setChainPick, setAffPick, directSubAffs, shares, nameChanged, newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
 import { ridOf, folderIdOf, parentOf } from "../../vendor/atelier/src/engine/lorerules.js";
@@ -235,10 +236,17 @@ function drawBoard() { const o = cur(); if (!o || S.home) return; if (S.kind ===
 function bulk() { const L = [...S.pick].map((k) => cards().find((c) => c.t + c.i === k)).filter(Boolean), lores = L.filter((c) => c.t === "lore"), fol = (cur()[K().lore] ?? []).filter((x) => x.mode === "folder"); $.bulk.replaceChildren(h("b", {}, `${L.length}개 고름`), ...[lores.length ? B("켜기", () => change("켰어요", () => lores.forEach((c) => { c.obj.enabled = true; })), "flat") : null, lores.length ? B("끄기", () => change("껐어요", () => lores.forEach((c) => { c.obj.enabled = false; })), "flat") : null, lores.length ? B("언제나 활성화", () => change("바꿨어요", () => lores.forEach((c) => { c.obj.alwaysActive = true; })), "flat") : null, lores.length && fol.length ? B("폴더로", () => menu($.bulk, [{ key: "", comment: "폴더 밖" }, ...fol].map((x) => ({ t: x.comment, icon: "folder", on: () => change("폴더로 옮겼어요", () => lores.forEach((c) => { c.obj.folder = x.key; })) }))), "flat", "folder") : null, B("삭제", () => change(`카드 ${L.length}개를 지웠어요`, () => { for (const t of ["lore", "regex"]) { const del = new Set(L.filter((c) => c.t === t).map((c) => c.i)), a = listOf(t); if (del.size) a.splice(0, a.length, ...a.filter((_, i) => !del.has(i))); } S.pick.clear(); }), "flat bad", "trash"), I("x", "고르기 끝", () => { S.pick.clear(); drawBoard(); })].filter(Boolean)); }
 // ---- SD 스튜디오 서랍: 오른쪽 가장자리의 반투명 물방울을 누르면 밀려 나온다 ----
 // ---- 페르소나·플러그인 ----
-function drawPersona() { const p = cur(), i = S.i; $.board.replaceChildren(h("div", { class: "in narrow" }, personaEl({ p, dirty, redraw: drawBoard, avatar: p.icon ? img(p.icon) : h("span", { class: "ph" }, ic("user")), testing: db().selectedPersona === i,
-  setTesting: (on) => { if (on) { db().selectedPersona = i; per(); dirty(); } },
-  ai: async (messages) => { if (!ready(secrets.api)) { toast("먼저 AI를 연결해 주세요."); settings(); throw new Error("AI 연결이 필요해요"); } return callModel(api, messages, "model", 300, {}); },
-  pickImage: async () => { try { const [x] = await pick("image/*"); if (x) { const path = await E().saveAsset(new Uint8Array(await x.arrayBuffer()), "", x.name); change("그림을 바꿨어요", () => { p.icon = path; }); } } catch (e) { fail(e); } } }))); }
+// 페르소나: 지도(기본)와 카드 보기. 마지막 보기는 페르소나마다 기억
+const pView = (p) => localStorage.getItem("dusk.pview." + p.id) || "map";
+function drawPersona() { const p = cur(), i = S.i, view = pView(p);
+  const ctx = { p, dirty, redraw: drawBoard, avatar: p.icon ? img(p.icon) : h("span", { class: "ph" }, ic("user")), testing: db().selectedPersona === i,
+    setTesting: (on) => { if (on) { db().selectedPersona = i; per(); dirty(); } },
+    ai: async (messages) => { if (!ready(secrets.api)) { toast("먼저 AI를 연결해 주세요."); settings(); throw new Error("AI 연결이 필요해요"); } return callModel(api, messages, "model", 300, {}); },
+    pickImage: async () => { try { const [x] = await pick("image/*"); if (x) { const path = await E().saveAsset(new Uint8Array(await x.arrayBuffer()), "", x.name); change("그림을 바꿨어요", () => { p.icon = path; }); } } catch (e) { fail(e); } },
+    sel: S.pSel?.[p.id], setSel: (k) => { (S.pSel ??= {})[p.id] = k; } };
+  const sw = h("div", { class: "seg", role: "group", "aria-label": "보기" }, [["map", "지도", "섹션을 노드로 보고 눌러서 고치기"], ["cards", "카드", "모든 섹션을 카드로 한 번에 보기"]].map(([v, t, tip]) => h("button", { title: tip, class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { if (view === v) return; localStorage.setItem("dusk.pview." + p.id, v); drawBoard(); } }, t)));
+  if (view === "map") $.board.replaceChildren(h("div", { class: "mapwrap pmwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, p.name || "이름 없음"), sw, h("span", { class: "mu small" }, "보기만 지도예요 · 저장은 페르소나 글 하나"), h("span", { class: "grow" })), personaMap(ctx)));
+  else $.board.replaceChildren(h("div", { class: "in narrow" }, h("div", { class: "pa-vbar" }, sw), personaEl(ctx))); }
 function drawPlugin() { const pl = cur(); $.board.replaceChildren(h("div", { class: "in narrow" }, h("div", { class: "pl-title" }, h("span", { class: "plico" }, ic("plug")), h("div", {}, h("b", { class: "name" }, pl.displayName || pl.name), h("p", { class: "mu" }, "리스 플러그인(API 3.0). 만든 뒤 내려받아 리스 설정 > 플러그인에서 가져와요."))),
   pluginEl({ pl, dirty: () => { dirty(); const t = $.board.querySelector(".pl-title .name"); if (t) t.textContent = pl.displayName || pl.name; }, download: (name, text) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/javascript" })), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } }))); }
 // 코드 칸의 연결 → 지도에서 그 노드 보여 주기(편집 패널은 그대로 둔다)

@@ -32,23 +32,35 @@ const CHIPS = { sex: ["여성", "남성", "기타"] };
 const PERS = /^personality$/i, TEND = "Tendencies";
 const tendText = (axes) => AXES.filter((a) => Number.isFinite(axes[a]) && !(axes[a] > 40 && axes[a] <= 60)).map((a) => `${AXIS_LABEL[a]} — ${peopleAxisBandDescription(a, axes[a])}`).join("; ");
 
-// ctx: { p, dirty, redraw, avatar(el), pickImage(), testing, setTesting(on), ai?(messages) → 글 }
-export function personaEl(ctx) {
-  const p = ctx.p, tpl = p.da_template ?? DEFAULT_TEMPLATE;
-  // 성격 섹션 끝에 ‘성향’ 줄(막대 값)을 붙인다. 그냥 * Tendencies: 한 줄이라 리스·다른 앱에서도 글로 읽혀요
+// 페르소나 데이터: 양식 섹션(+성격 끝 ‘성향’ 줄), 칸 값, 꺼 둔 섹션. 꺼 둔 섹션은 글에서 빠지고 값은 p.da_hold에 남는다
+export function personaModel(p) {
+  const tpl = p.da_template ?? DEFAULT_TEMPLATE;
   const secs = parseTemplate(tpl).map((s) => PERS.test(s.title) && s.kind === "fields" && !s.fields.some((f) => f.label === TEND) ? { ...s, fields: [...s.fields, { label: TEND, ko: "성향", hint: "" }] } : s);
   const ps = secs.find((s) => PERS.test(s.title) && s.kind === "fields"), tk = ps ? fieldKey(ps.title, TEND) : null;
+  const off = p.da_off ?? {}, vals = { ...readValues(secs, p.personaPrompt ?? ""), ...(p.da_hold ?? {}) };
+  const keysOf = (s) => s.kind === "free" ? [freeKey(s.title)] : s.kind === "fields" ? s.fields.filter((f) => f.label !== TEND).map((f) => fieldKey(s.title, f.label)) : [];
+  const m = { p, secs, ps, tk, off, vals, keysOf, filled: (k) => !!String(m.vals[k] ?? "").trim(),
+    text: () => compose(secs, m.vals, off),
+    // 글로 다시 쓰고, 꺼 둔 섹션 값은 따로 보관
+    save: () => { p.personaPrompt = m.text(); const hold = {}; for (const s of secs) if (off[s.title]) for (const k of [...keysOf(s), ...(s === ps && tk ? [tk] : [])]) if (String(m.vals[k] ?? "").trim()) hold[k] = m.vals[k]; if (Object.keys(hold).length) p.da_hold = hold; else delete p.da_hold; if (Object.keys(off).length) p.da_off = off; else delete p.da_off; },
+    setOff: (title, on) => { if (on) off[title] = true; else delete off[title]; m.save(); },
+  };
+  return m;
+}
+export const personaSecUi = (s) => SEC_UI[s.title.toLowerCase()] ?? ["folder", ""];
+
+// ctx: { p, dirty, redraw, avatar(el), pickImage(), testing, setTesting(on), ai?(messages) → 글, only?: "head"|"__tend"|섹션 제목, onChange?() }
+export function personaEl(ctx) {
+  const p = ctx.p, M = personaModel(p), { secs, ps, tk, keysOf, filled } = M;
   const axes = (p.da_axes ??= {});
-  let vals = readValues(secs, p.personaPrompt ?? "");
+  let vals = M.vals;
   // 지금 글이 양식 모양이 아니면(직접 쓴 글) 칸을 채울 때 글이 사라지지 않게, 양식으로 바꾸기 전까지 칸을 잠근다
-  const lossy = !!String(p.personaPrompt ?? "").trim() && compose(secs, vals).trim() !== String(p.personaPrompt).trim();
+  const lossy = !!String(p.personaPrompt ?? "").trim() && M.text().trim() !== String(p.personaPrompt).trim();
   const raw = h("textarea", { class: "code pa-raw", rows: 10, value: p.personaPrompt ?? "", spellcheck: false, "aria-label": "페르소나 전체 글" });
   const counters = [], meter = h("i"), mtxt = h("small", { class: "mu" });
-  const keysOf = (s) => s.kind === "free" ? [freeKey(s.title)] : s.kind === "fields" ? s.fields.filter((f) => f.label !== TEND).map((f) => fieldKey(s.title, f.label)) : [];
-  const filled = (k) => !!String(vals[k] ?? "").trim();
-  const count = () => { let n = 0, m = 0; for (const [s, el] of counters) { const ks = keysOf(s), f = ks.filter(filled).length; n += f; m += ks.length; el.textContent = `${f}/${ks.length}`; el.classList.toggle("full", f === ks.length); } meter.style.width = (m ? (n / m) * 100 : 0) + "%"; mtxt.textContent = `채운 칸 ${n}/${m}`; };
-  const sync = () => { p.personaPrompt = compose(secs, vals); raw.value = p.personaPrompt; ctx.dirty(); count(); };
-  raw.oninput = () => { p.personaPrompt = raw.value; vals = readValues(secs, raw.value); for (const [k, el] of inputs) if (document.activeElement !== el) el.value = vals[k] ?? ""; ctx.dirty(); count(); };
+  const count = () => { let n = 0, m = 0; for (const s of secs) { const ks = keysOf(s), f = ks.filter(filled).length; n += f; m += ks.length; } for (const [s, el] of counters) { const ks = keysOf(s), f = ks.filter(filled).length; el.textContent = `${f}/${ks.length}`; el.classList.toggle("full", f === ks.length); } meter.style.width = (m ? (n / m) * 100 : 0) + "%"; mtxt.textContent = `채운 칸 ${n}/${m}`; };
+  const sync = () => { M.save(); raw.value = p.personaPrompt; ctx.dirty(); count(); ctx.onChange?.(); };
+  raw.oninput = () => { p.personaPrompt = raw.value; const nv = { ...readValues(secs, raw.value), ...(p.da_hold ?? {}) }; for (const k of Object.keys(vals)) delete vals[k]; Object.assign(vals, nv); for (const [k, el] of inputs) if (document.activeElement !== el) el.value = vals[k] ?? ""; ctx.dirty(); count(); ctx.onChange?.(); };
   const inputs = new Map();
   const field = (sec, f) => {
     const k = fieldKey(sec.title, f.label), label = koName(f.label, f.ko), low = f.label.toLowerCase(), area = AREA.test(f.label) || /설명|성격|배경|외모|말투/.test(f.ko ?? "");
@@ -57,20 +69,20 @@ export function personaEl(ctx) {
     // 버튼을 <label> 안에 두면 label이 버튼을 가리켜서(첫 labelable) 칸 대신 버튼이 눌려요 → 빠른 선택 칸은 div로
     return h(chips ? "div" : "label", { class: "f" + (area ? " wide" : "") }, h("span", {}, label, chips), el);
   };
-  const head = (s) => { const [icon, sub] = SEC_UI[s.title.toLowerCase()] ?? ["folder", ""], c = h("small", { class: "pa-cnt" }); counters.push([s, c]);
-    return [h("b", {}, ic(icon), koName(s.title, s.ko), c), sub ? h("span", { class: "mu small" }, sub) : null]; };
-  const card = (s) => {
+  const head = (s) => { const [icon, sub] = personaSecUi(s), c = h("small", { class: "pa-cnt" }); counters.push([s, c]);
+    return [h("b", {}, ic(icon), koName(s.title, s.ko), M.off[s.title] ? h("small", { class: "pa-offt" }, "꺼짐") : null, c), sub ? h("span", { class: "mu small" }, sub) : null]; };
+  const card = (s, open) => {
     if (s.kind === "fixed") return null;
     const body = s.kind === "free"
       ? (() => { const k = freeKey(s.title), el = h("textarea", { value: vals[k] ?? "", placeholder: s.hint || "", rows: 4, "aria-label": koName(s.title, s.ko), oninput: (e) => { vals[k] = e.target.value; sync(); } }); inputs.set(k, el); return h("div", { class: "pa-fg" }, h("label", { class: "f wide" }, el)); })()
       : h("div", { class: "pa-fg" }, s.fields.filter((f) => f.label !== TEND).map((f) => field(s, f)));
-    const wide = s.kind === "free" ? " wide" : "";
+    const wide = s.kind === "free" ? " wide" : "", offc = M.off[s.title] ? " off" : "";
     // 순결·성적 성향은 접어 둔다(채워져 있으면 펼침)
-    if (/purity|sexual/i.test(s.title)) return h("details", { class: "rp-card pa-card pa-fold" + wide, open: keysOf(s).some(filled) }, h("summary", {}, ...head(s)), body);
-    return h("section", { class: "rp-card pa-card" + wide }, h("header", {}, ...head(s)), body);
+    if (/purity|sexual/i.test(s.title) && !open) return h("details", { class: "rp-card pa-card pa-fold" + wide + offc, open: keysOf(s).some(filled) }, h("summary", {}, ...head(s)), body);
+    return h("section", { class: "rp-card pa-card" + wide + offc }, h("header", {}, ...head(s)), body);
   };
   const gauges = () => !tk ? null : h("section", { class: "rp-card pa-card wide" }, h("header", {}, h("b", {}, ic("spark"), "성향"), h("span", { class: "mu small" }, "가운데가 보통 · 끝으로 갈수록 뚜렷해요. 끌거나 ←→ 키로 움직여요(지우기 키로 보통). 뚜렷한 성향만 ‘성격’ 칸 끝에 한 줄로 들어가요")),
-    h("div", { class: "pg-grid" }, ...AXES.map((a) => axisGauge(axes, a, () => { vals[tk] = tendText(axes); ctx.dirty(); sync(); }))));
+    h("div", { class: "pg-grid" }, ...AXES.map((a) => axisGauge(axes, a, () => { vals[tk] = tendText(axes); sync(); }))));
   // AI로 채우기(Atelier 페르소나 빌더와 같은 프롬프트): 칸이 다 비었으면 전체 초안, 일부 있으면 빈 칸만. 시트는 영어로 써요
   const aiRow = () => {
     const idea = h("input", { placeholder: "어떤 인물로 할까요? 예: 바닷가 마을의 무뚝뚝한 우편배달부", "aria-label": "페르소나 콘셉트" }), say = h("small", { class: "mu" });
@@ -90,19 +102,22 @@ export function personaEl(ctx) {
     };
     return h("div", { class: "pa-ai" }, idea, B("AI로 채우기", go, "pri", "spark"), say);
   };
-  // 성향 막대(넓은 카드)는 성격 다음 카드 뒤에 둬서 반쪽 카드 둘이 나란히 서게 한다
-  const cards = []; let gAt = -1; for (const s of secs) { const c = card(s); if (c) cards.push(c); if (s === ps) gAt = cards.length + 1; if (cards.length === gAt) { cards.push(gauges()); gAt = -1; } }
-  if (gAt >= 0) cards.push(gauges());
-  const el = h("div", { class: "pa" },
-    h("div", { class: "pa-head" }, h("button", { class: "pic big", "aria-label": "페르소나 그림 바꾸기", onclick: ctx.pickImage }, ctx.avatar),
-      h("div", { class: "grow" }, h("input", { class: "name", value: p.name ?? "", "aria-label": "이름", placeholder: "이름", oninput: (e) => { p.name = e.target.value; ctx.dirty(); } }),
-        h("p", { class: "mu" }, "시험 대화에서 ‘나’로 쓰는 인물이에요. 아래 카드를 채우면 페르소나 글이 자동으로 만들어져요. 빈 칸은 넣지 않아요."),
-        h("div", { class: "pa-meter" }, h("span", { class: "pa-bar" }, meter), mtxt),
-        h("label", { class: "ck" }, h("input", { type: "checkbox", checked: ctx.testing, onchange: (e) => ctx.setTesting(e.target.checked) }), "이 페르소나로 시험하기"))),
-    ctx.ai ? aiRow() : null,
-    lossy ? h("div", { class: "pa-warn" }, h("p", {}, "지금 페르소나 글은 양식 모양이 아니에요. 아래 ‘전체 글’에서 그대로 고치거나, 양식으로 바꿔서 칸으로 채울 수 있어요. 양식으로 바꾸면 양식에 없는 글은 빠져요."), B("양식으로 바꾸기", () => { p.da_formless = p.personaPrompt; p.personaPrompt = compose(secs, vals); ctx.dirty(); ctx.redraw(); }, "flat")) : null,
-    h("div", { class: "rp pa-cards" + (lossy ? " locked" : "") }, ...cards),
-    h("details", { class: "pa-sec" }, h("summary", {}, "전체 글 (직접 고치면 위 칸도 같이 바뀌어요)"), h("div", { class: "pa-body" }, raw)));
+  const headEl = () => h("div", { class: "pa-head" }, h("button", { class: "pic big", "aria-label": "페르소나 그림 바꾸기", onclick: ctx.pickImage }, ctx.avatar),
+    h("div", { class: "grow" }, h("input", { class: "name", value: p.name ?? "", "aria-label": "이름", placeholder: "이름", oninput: (e) => { p.name = e.target.value; ctx.dirty(); ctx.onChange?.(); } }),
+      h("p", { class: "mu" }, "시험 대화에서 ‘나’로 쓰는 인물이에요. 카드를 채우면 페르소나 글이 자동으로 만들어져요. 빈 칸은 넣지 않아요."),
+      h("div", { class: "pa-meter" }, h("span", { class: "pa-bar" }, meter), mtxt),
+      h("label", { class: "ck" }, h("input", { type: "checkbox", checked: ctx.testing, onchange: (e) => ctx.setTesting(e.target.checked) }), "이 페르소나로 시험하기")));
+  const warnEl = () => lossy ? h("div", { class: "pa-warn" }, h("p", {}, "지금 페르소나 글은 양식 모양이 아니에요. 아래 ‘전체 글’에서 그대로 고치거나, 양식으로 바꿔서 칸으로 채울 수 있어요. 양식으로 바꾸면 양식에 없는 글은 빠져요."), B("양식으로 바꾸기", () => { p.da_formless = p.personaPrompt; p.personaPrompt = M.text(); ctx.dirty(); ctx.redraw(); }, "flat")) : null;
+  const rawEl = (open) => h("details", { class: "pa-sec", open: !!open }, h("summary", {}, "전체 글 (직접 고치면 칸도 같이 바뀌어요)"), h("div", { class: "pa-body" }, raw));
+  let el;
+  if (ctx.only === "head") el = h("div", { class: "pa" }, headEl(), ctx.ai ? aiRow() : null, warnEl(), rawEl(true));
+  else if (ctx.only) { const s = secs.find((x) => x.title === ctx.only); el = h("div", { class: "pa pa-one" + (lossy ? " locked" : "") }, ctx.only === "__tend" ? gauges() : s ? card(s, true) : null); }
+  else {
+    // 성향 막대(넓은 카드)는 성격 다음 카드 뒤에 둬서 반쪽 카드 둘이 나란히 서게 한다
+    const cards = []; let gAt = -1; for (const s of secs) { const c = card(s); if (c) cards.push(c); if (s === ps) gAt = cards.length + 1; if (cards.length === gAt) { cards.push(gauges()); gAt = -1; } }
+    if (gAt >= 0) cards.push(gauges());
+    el = h("div", { class: "pa" }, headEl(), ctx.ai ? aiRow() : null, warnEl(), h("div", { class: "rp pa-cards" + (lossy ? " locked" : "") }, ...cards), rawEl());
+  }
   count();
   return el;
 }

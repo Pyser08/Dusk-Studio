@@ -82,15 +82,38 @@ try {
   await p.getByLabel("페르소나 콘셉트").fill("무뚝뚝한 우편배달부"); const n0 = got.length; await btn("AI로 채우기").click();
   ok("페르소나 AI로 채우기", await until(() => db(() => { const t = duskEngine.DBState.db.personas.at(-1).personaPrompt; return t.includes("* Name: Mira") && t.includes("* Sex: female") && t.includes("* Core traits: blunt"); })), await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt));
   ok("페르소나 요청에 콘셉트", got.slice(n0).some((b) => b.includes("우편배달부")));
-  ok("페르소나 카드 + 채운 칸 수", (await p.locator(".pa-card").count()) >= 6 && /채운 칸 [1-9]/.test(await p.locator(".pa-meter").innerText()), await p.locator(".pa-meter").innerText());
+  const PT = () => db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt);
+  // 지도(기본 보기)
+  ok("페르소나는 지도로 열림 + 섹션 노드", (await p.locator(".pm-map").count()) === 1 && (await p.locator(".pm-s").count()) >= 8, await p.locator(".pm-s").count());
+  ok("노드에 채운 칸 수·요약", /3\/6/.test(await p.locator(".pm-s[data-key='Basic Info']").innerText()) && (await p.locator(".pm-s[data-key='Basic Info'] .pm-sum").innerText()).includes("Mira"), await p.locator(".pm-s[data-key='Basic Info']").innerText());
+  ok("빈 섹션은 흐리게", (await p.locator(".pm-s.pm-empty").count()) > 0);
+  await btn("성향 열기").click();
   { const tr = p.getByRole("slider", { name: "다정함" }); await tr.focus(); for (let i = 0; i < 8; i++) await p.keyboard.press("ArrowRight");
-    ok("성향 막대 → 성격 칸 끝 한 줄", await until(() => db(() => /\* Tendencies: .*다정함/.test(duskEngine.DBState.db.personas.at(-1).personaPrompt))), await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt)); }
+    ok("성향 막대 → 성격 칸 끝 한 줄", await until(() => PT().then((t) => /\* Tendencies: .*다정함/.test(t))), await PT()); }
+  ok("성향 노드에 바로 반영", (await p.locator(".pm-s[data-key='__tend'] .pm-sum").innerText()).includes("다정함"));
+  await btn("기본 정보 열기").click();
+  ok("노드 → 패널에 그 카드", (await p.locator(".pm-panel .pa-card").count()) === 1 && (await p.locator(".pm-panel").innerText()).includes("기본 정보"));
+  await p.locator(".pm-panel").getByRole("button", { name: "여성" }).click();
+  ok("성별 빠른 선택", await until(() => PT().then((t) => t.includes("* Sex: 여성"))));
+  await p.evaluate(() => document.activeElement?.blur()); await shot("kinds-persona-map");
+  await p.getByLabel("기본 정보 글에 넣기").uncheck();
+  ok("섹션 끄기 → 글에서 빠짐", await until(() => PT().then((t) => !t.includes("* Name: Mira") && t.includes("* Core traits: blunt"))), await PT());
+  ok("꺼진 노드 표시", (await p.locator(".pm-s.pm-off[data-key='Basic Info']").count()) === 1);
+  await p.getByLabel("기본 정보 글에 넣기").check();
+  ok("다시 켜면 값 그대로", await until(() => PT().then((t) => t.includes("* Name: Mira") && t.includes("* Sex: 여성"))), await PT());
+  { for (let i = 0; i < 5; i++) await p.locator(".pm-left").getByRole("button", { name: "축소" }).click();
+    const st = await p.locator(".pm-s[data-key='Basic Info']").evaluate((e) => [e.closest(".pm-map").classList.contains("far"), getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector(".pm-far")).display]);
+    ok("줄이면 섹션이 색 칸으로", st[0] && st[1] !== "rgb(255, 255, 255)" && st[2] === "block", st); await p.locator(".pm-left").getByRole("button", { name: "전체 보기" }).click(); }
+  // 카드 보기로 바꾸면 기억
+  await p.locator(".pmwrap .seg").getByRole("button", { name: "카드" }).click();
+  ok("카드 보기 + 채운 칸 수", (await p.locator(".pa-cards .pa-card").count()) >= 6 && /채운 칸 [1-9]/.test(await p.locator(".pa-meter").innerText()), await p.locator(".pa-meter").innerText());
   await p.locator(".pa-card .pg-grid").evaluate((e) => { document.activeElement?.blur(); e.closest(".pa-card").scrollIntoView({ block: "center" }); }); await shot("kinds-persona-gauge");
-  await p.getByRole("button", { name: "여성" }).click();
-  ok("성별 빠른 선택", await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt.includes("* Sex: 여성")));
+  await p.locator(".board").evaluate((e) => (e.scrollTop = 0));
   await p.locator("header").getByRole("button", { name: "더 보기" }).click();
   ok("페르소나 더 보기에 봇 내보내기 없음", !(await p.locator(".menu").innerText()).includes("charx"), await p.locator(".menu").innerText()); await p.keyboard.press("Escape");
   await shot("kinds-persona");
+  await btn("홈").click(); await p.locator(".tiles .tile.per").last().click();
+  ok("마지막 보기(카드) 기억", await until(() => p.locator(".pa-cards").count()), await p.locator(".board").innerText().then((t) => t.slice(0, 200)));
   await btn("홈").click();
   // 플러그인
   await btn("플러그인").click();

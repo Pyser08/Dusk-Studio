@@ -24,6 +24,7 @@ import { previewEl, hits } from "./preview.js";
 import { risuCss, RISU_TOOLS_CSS, risuMsgHtml, risuBody, risuBack, risuButton } from "./risuscreen.js";
 import { personaEl, pluginEl, newPersona, newPlugin } from "./works.js";
 import { personaMap } from "./personamap.js";
+import { pluginMap } from "./pluginmap.js";
 import { summarize, readItems, buildProposal } from "./mcp.js";
 import { setChainDelay, setFatigue, setCheck, setTimeWindow, parseFlow, newFlow, newClock, newAchievement, newEnding, setPlaceLinks, placeNodes, readReveal, setReveal, setProb, newGauge, setDeck, directMembers, setAffMode, setChainPick, setAffPick, directSubAffs, shares, nameChanged, newNode, newGroup, groupItems, ungroup, removeItems, duplicate, rename, setEnabled, applyKind, setGroupKind, defaultNodeKind, groupKindOf, NODE_KINDS, GROUP_KINDS } from "./mapedit.js";
 import { ridOf, folderIdOf, parentOf } from "../../vendor/atelier/src/engine/lorerules.js";
@@ -247,8 +248,15 @@ function drawPersona() { const p = cur(), i = S.i, view = pView(p);
   const sw = h("div", { class: "seg", role: "group", "aria-label": "보기" }, [["map", "지도", "섹션을 노드로 보고 눌러서 고치기"], ["cards", "카드", "모든 섹션을 카드로 한 번에 보기"]].map(([v, t, tip]) => h("button", { title: tip, class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { if (view === v) return; localStorage.setItem("dusk.pview." + p.id, v); drawBoard(); } }, t)));
   if (view === "map") $.board.replaceChildren(h("div", { class: "mapwrap pmwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, p.name || "이름 없음"), sw, h("span", { class: "mu small" }, "보기만 지도예요 · 저장은 페르소나 글 하나"), h("span", { class: "grow" })), personaMap(ctx)));
   else $.board.replaceChildren(h("div", { class: "in narrow" }, h("div", { class: "pa-vbar" }, sw), personaEl(ctx))); }
-function drawPlugin() { const pl = cur(); $.board.replaceChildren(h("div", { class: "in narrow" }, h("div", { class: "pl-title" }, h("span", { class: "plico" }, ic("plug")), h("div", {}, h("b", { class: "name" }, pl.displayName || pl.name), h("p", { class: "mu" }, "리스 플러그인(API 3.0). 만든 뒤 내려받아 리스 설정 > 플러그인에서 가져와요."))),
-  pluginEl({ pl, dirty: () => { dirty(); const t = $.board.querySelector(".pl-title .name"); if (t) t.textContent = pl.displayName || pl.name; }, download: (name, text) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/javascript" })), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } }))); }
+// 플러그인: 코드 구조 지도(기본)와 코드 보기. 마지막 보기는 플러그인마다 기억
+const plKey = (pl) => "dusk.plview." + (pl.da_meta?.id || pl.name || "");
+function drawPlugin() { const pl = cur(), view = localStorage.getItem(plKey(pl)) || "map";
+  const ctx = { pl, dirty: () => { dirty(); for (const t of $.board.querySelectorAll(".pl-title .name,.plwrap .mapbar>b")) t.textContent = pl.displayName || pl.name; }, download: (name, text) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/javascript" })), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); },
+    sel: S.plSel?.[plKey(pl)], setSel: (k) => { (S.plSel ??= {})[plKey(pl)] = k; } };
+  const sw = h("div", { class: "seg", role: "group", "aria-label": "보기" }, [["map", "지도", "코드를 읽어 설정·훅·함수·API를 노드로 보기(읽기 전용)"], ["code", "코드", "코드와 머리말 칸만 크게 보기"]].map(([v, t, tip]) => h("button", { title: tip, class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { if (view === v) return; localStorage.setItem(plKey(pl), v); drawBoard(); } }, t)));
+  if (view === "map") return $.board.replaceChildren(h("div", { class: "mapwrap plwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, pl.displayName || pl.name), sw, h("span", { class: "mu small" }, "코드를 읽어서 보여 주기만 해요 · 저장은 코드 그대로"), h("span", { class: "grow" })), pluginMap(ctx)));
+  $.board.replaceChildren(h("div", { class: "in narrow" }, h("div", { class: "pl-title" }, h("span", { class: "plico" }, ic("plug")), h("div", { class: "grow" }, h("b", { class: "name" }, pl.displayName || pl.name), h("p", { class: "mu" }, "리스 플러그인(API 3.0). 만든 뒤 내려받아 리스 설정 > 플러그인에서 가져와요.")), sw),
+  pluginEl(ctx))); }
 // 코드 칸의 연결 → 지도에서 그 노드 보여 주기(편집 패널은 그대로 둔다)
 function showOnMap(key) { S.view = "map"; S.mapFocus = key; drawBoard(); }
 // ---- 지도 보기 ----

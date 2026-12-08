@@ -118,8 +118,38 @@ try {
   // 플러그인
   await btn("플러그인").click();
   ok("플러그인 검사 통과", await until(() => p.locator(".pl-check").innerText().then((t) => t.includes("검사 통과"))), await p.locator(".pl-check").innerText().catch(() => ""));
+  // 코드 구조 지도(기본 보기)
+  const N = (id) => p.locator(`.plm-n[data-id='${id}']`), selLine = () => p.locator(".pl-code").evaluate((e) => e.value.slice(0, e.selectionEnd).split("\n").length + "|" + e.value.slice(e.selectionStart, e.selectionEnd));
+  ok("플러그인은 지도로 열림", (await p.locator(".plm").count()) === 1 && (await N("top").count()) === 1);
+  ok("훅·함수·API 노드", (await p.locator(".plm-n[data-id^='hook:']").innerText()).includes("Dusk 연동 등록") && (await N("fn:loadSettings").count()) === 1 && (await N("api:storage").count()) === 1);
+  ok("관계 선", (await p.locator(".plm-e").count()) >= 5 && (await p.locator(".plm-e[data-from='hook:0'][data-to='fn:loadSettings']").count()) === 1);
+  await btn("loadSettings 코드로 가기").click();
+  ok("노드 → 그 줄로", (await selLine()).includes("async function loadSettings"), await selLine());
+  ok("이어진 것만 또렷하게", (await p.locator(".plm-n.dim").count()) > 0 && (await N("fn:loadSettings").getAttribute("class")).includes("sel"));
+  { await btn("저장소 코드로 가기").click(); const a = await selLine(); await btn("저장소 코드로 가기").click(); const b = await selLine(); ok("API는 누를 때마다 다음 쓰는 곳", a !== b && a.includes("pluginStorage") && b.includes("pluginStorage"), [a, b]); }
+  const orig = await p.locator(".pl-code").inputValue();
+  await p.locator(".pl-code").fill(orig + "\n//@arg lang string\nconst tr = async (body) => { const l = await risu.getArgument('my_plugin::lang'); return fixUp(body, l); };\nfunction fixUp(b) { return b; }\nrisu.addRisuReplacer('beforeRequest', tr);\nrisu.addRisuScriptHandler('display', (t) => fixUp(t));\n");
+  ok("코드를 고치면 지도도", await until(() => p.locator(".plm-n[data-id^='hook:']").allInnerTexts().then((t) => t.join().includes("보내기 전 바꾸기") && t.join().includes("스크립트 · 화면"))));
+  ok("설정 인자·호출 선", (await N("arg:lang").count()) === 1 && (await p.locator(".plm-e[data-from='arg:lang'][data-to='fn:tr']").count()) === 1 && (await p.locator(".plm-e[data-from='fn:tr'][data-to='fn:fixUp']").count()) === 1);
+  await p.locator(".plm-n", { hasText: "보내기 전 바꾸기" }).locator(".pm-hit").click();
+  ok("훅 → 등록한 줄로", (await selLine()).includes("addRisuReplacer"), await selLine());
+  await shot("kinds-plugin-map");
+  await p.locator(".pl-code").fill(orig + "\nfunction broken() {\n  const s = 1;\n");
+  ok("안 읽히는 코드 → 알림 + 읽은 만큼", await until(() => p.locator(".plm-err").isVisible()) && (await p.locator(".plm-err").innerText()).includes("닫히지 않았어요") && (await N("fn:loadSettings").count()) === 1, await p.locator(".plm-err").innerText().catch(() => ""));
+  // 전체 테스트(느릴 때)에서 한 번 안 먹은 적이 있어 3초 뒤 한 번 더 눌러 본다
+  for (let k = 0; k < 2 && !(await selLine()).includes("function broken"); k++) { await p.locator(".plm-err").getByRole("button", { name: "그 줄로" }).click(); await until(() => selLine().then((t) => t.includes("function broken")), 3000); }
+  ok("알림 → 그 줄로", await until(() => selLine().then((t) => t.includes("function broken"))), [await selLine(), await p.locator(".plm-err").innerText(), await p.locator(".pl-code").count(), await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))]);
+  await p.locator(".pl-code").fill(orig);
+  ok("고치면 알림 사라짐", await until(() => p.locator(".plm-err").isHidden()));
+  ok("저장은 코드 그대로", (await db(() => duskEngine.DBState.db.plugins.at(-1).script)) === orig);
+  { for (let i = 0; i < 5; i++) await p.locator(".pm-left").getByRole("button", { name: "축소" }).click();
+    const st = await N("fn:loadSettings").evaluate((e) => [e.closest(".pm-map").classList.contains("far"), getComputedStyle(e.querySelector(".pm-far")).display]);
+    ok("줄이면 색 칸", st[0] && st[1] === "block", st); }
+  await p.locator(".plwrap .seg").getByRole("button", { name: "코드" }).click();
   ok("플러그인 코드 칸이 안 잘림", await p.locator(".pl-code").evaluate((e) => e.getBoundingClientRect().height >= 400 && getComputedStyle(e.parentElement).overflow === "visible"));
   await shot("kinds-plugin");
+  await btn("홈").click(); await p.locator(".tiles .tile", { hasText: "내 플러그인" }).first().click();
+  ok("플러그인 마지막 보기(코드) 기억", await until(() => p.locator(".pl-title").count()));
   // ⌘K: 세 종류가 다 나오고, 플러그인 화면에선 봇 전용 명령이 없다
   await p.keyboard.press("ControlOrMeta+k"); await p.locator(".pal input").fill("");
   const pal = await p.locator(".pal").innerText();

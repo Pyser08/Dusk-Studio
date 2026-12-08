@@ -1,7 +1,7 @@
 // Dusk Studio 안내서(GitHub Pages, docs/site) 만들기: 페이지 내용은 여기 한 곳에 두고 같은 틀로 찍는다.
 // 모양·검색·목차는 Dusk Atelier 안내서와 같은 assets(site.css·site.js·widgets.js)를 쓴다. 실행: node tools/build-site.mjs
 import fs from "node:fs"; import path from "node:path";
-const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208f";
+const out = path.resolve(import.meta.dirname, "../docs/site"), V = "20261208g";
 const REL = "https://github.com/Pyser08/Dusk-Studio/releases/latest/download/";
 const note = (ico, html, cls = "note") => `<div class="${cls}"><span class="ico">${ico}</span><div>${html}</div></div>`;
 const tip = (ico, html) => note(ico, html, "tip");
@@ -71,7 +71,10 @@ ${shot("12-persona-gauge.jpg", "성향 막대 10개 — 인물 노드와 같은 
 <ul><li><b>채운 칸</b>: 이름 아래 막대와 카드마다 붙은 숫자로 얼마나 채웠는지 보여요.</li><li><b>성향</b>: 인물 노드와 같은 10가지 막대(관계 주도성·다정함…)를 끌거나 ←→ 키로 움직여요. 가운데(보통)에서 뚜렷하게 옮긴 것만 ‘성격’ 끝에 <code>* Tendencies:</code> 한 줄로 들어가요. 리스에서도 그냥 글로 읽혀요.</li><li><b>성별</b>은 옆의 여성·남성·기타를 눌러 바로 넣을 수 있어요. 칸마다 예시가 흐리게 보여요.</li><li><b>순결 · 성적 성향</b> 카드는 접혀 있어요(채우면 펼친 채로 보여요). 친밀한 장면에서만 참고하는 칸이에요.</li></ul>
 <ul><li><b>AI로 채우기</b>: 콘셉트를 한 줄 적고 누르면, 칸이 다 비었을 땐 초안을 통째로, 일부 채웠으면 빈 칸만 채워요. 이미 적은 칸은 안 건드려요.</li><li><b>이 페르소나로 시험하기</b>를 켜면 시험 대화가 이 인물로 진행돼요.</li><li>양식에 없는 내용은 아래 원문 칸에 그대로 적어도 돼요.</li></ul>
 <h2 id="plugin">플러그인</h2>
-${shot("10-plugin.jpg", "플러그인 — 머리말·코드·검사")}
+${shot("14-plugin-map.jpg", "코드 구조 지도 — 훅을 누르면 등록한 줄로, 이어진 것만 또렷하게")}
+<p>플러그인은 <b>코드 구조 지도</b>로 열려요. 코드를 실행하지 않고 읽어서 네 칸으로 보여 줘요. 저장되는 건 코드 그대로예요.</p>
+<ul><li><b>설정</b>: 머리말의 <code>//@arg</code> 인자. <code>getArgument</code>로 읽는 함수와 선으로 이어져요.</li><li><b>시작 · 훅</b>: 맨 위 코드와 리스가 부르는 곳. 공급자(<code>addProvider</code>), 보내기 전·받은 뒤 바꾸기(<code>addRisuReplacer</code>), 스크립트(<code>addRisuScriptHandler</code>), 버튼, 끌 때 정리 같은 것이에요.</li><li><b>함수</b>: 맨 위에 만든 함수. 어디서 부르는지 선으로 보여요. 아무도 안 부르는 함수는 점선이에요.</li><li><b>쓰는 API</b>: 저장소·네트워크·리스 데이터·AI 부르기·화면. 누를 때마다 다음 쓰는 곳으로 가요.</li><li>노드를 누르면 오른쪽 코드 칸에서 그 줄이 골라지고, 이어진 노드와 선만 또렷해져요. 줄이면 색 칸으로 보여요.</li><li>괄호나 따옴표가 안 닫혀서 끝까지 못 읽으면 위에 알림이 뜨고, <b>그 줄로</b>를 누르면 그 자리로 가요. 거기까지 읽은 건 그대로 보여요.</li><li>위쪽 <b>지도 | 코드</b>로 바꿀 수 있고, 플러그인마다 마지막 보기를 기억해요.</li></ul>
+${shot("10-plugin.jpg", "코드 보기 — 머리말·코드·검사")}
 <p>리스 플러그인(API 3.0) <code>.js</code>를 만들어요. 위 칸(표시 이름·영문 이름·버전)을 고치면 코드 맨 위 머리말이 같이 바뀌어요.</p>
 <ul><li>코드를 고치면 바로 <b>검사</b>해서 머리말 누락·문법 오류를 알려 줘요.</li><li><b>내려받기 (.js)</b> 뒤 리스 <b>설정 › 플러그인</b>에서 그 파일을 가져와요.</li><li>새 플러그인에는 Dusk 기능과 주고받는 <b>DA Interop</b> 스니펫이 들어 있어요. 필요 없으면 지워도 돼요.</li></ul>
 ${tip("🔍", "<kbd>⌘K</kbd>로 모듈·페르소나·플러그인도 이름으로 찾아 바로 열어요. 홈의 <b>내 작품</b>에서 종류별로 거를 수 있어요.")}` };

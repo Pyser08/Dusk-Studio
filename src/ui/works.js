@@ -139,8 +139,12 @@ export function pluginEl(ctx) {
   code.onkeydown = (e) => { if (e.key === "Tab" && !e.shiftKey && !e.isComposing) { e.preventDefault(); code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end"); code.dispatchEvent(new Event("input")); } };
   const field = (k, label, hint) => h("label", { class: "f" }, h("span", {}, label), h("input", { value: meta[k] ?? "", placeholder: hint, oninput: (e) => { meta[k] = e.target.value.trim(); code.value = syncMeta(code.value, meta); apply(); check(); } }));
   setTimeout(check);
-  return h("div", { class: "plg" },
+  if (ctx.onChange) code.addEventListener("input", () => { clearTimeout(code._mt); code._mt = setTimeout(ctx.onChange, 300); });
+  // 지도에서 노드를 누르면 그 줄로: 줄을 고르고 칸 안에서 그 줄이 위쪽 1/3쯤 오게 스크롤
+  const jump = (line) => { const ls = code.value.split("\n"), n = Math.max(1, Math.min(ls.length, line | 0)); let at = 0; for (let k = 0; k < n - 1; k++) at += ls[k].length + 1;
+    code.focus({ preventScroll: true }); code.setSelectionRange(at, at + ls[n - 1].length); const lh = parseFloat(getComputedStyle(code).lineHeight) || 19; code.scrollTop = Math.max(0, (n - 1) * lh - code.clientHeight / 3); code.scrollIntoView?.({ block: "nearest" }); };
+  return Object.assign(h("div", { class: "plg" },
     h("div", { class: "pl-meta" }, field("displayName", "표시 이름", "내 플러그인"), field("name", "플러그인 이름 (영문)", "my_plugin"), field("version", "버전", "1.0.0"), field("id", "연동 id", "my-plugin"), h("div", { class: "wide" }, field("description", "설명", "Dusk Atelier에 보일 한 줄 설명"))),
     h("div", { class: "pl-bar" }, h("b", {}, "코드"), h("small", { class: "mu" }, "맨 위 머리말·DA Interop 스니펫·본체·등록 코드 순서예요"), h("span", { class: "grow" }), B("검사", check, "flat", "check"), B("내려받기 (.js)", () => { if (check().some((x) => x.level === "err")) throw new Error("오류를 먼저 고쳐 주세요"); ctx.download(`${(meta.name || "plugin").replace(/[^\w.-]+/g, "_")}.js`, code.value); }, "pri", "in")),
-    code, out);
+    code, out), { jump, code });
 }

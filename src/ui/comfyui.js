@@ -1,5 +1,5 @@
 // Dusk Comfy 화면: 설정 탭 카드(설치·실행·상태·로그)와 개조판 화면을 SD 스튜디오처럼 오른쪽에 여는 패널.
-import { h, B, I, toast, fail } from "./lib.js";
+import { h, B, I, toast, fail, box } from "./lib.js";
 import { comfyStatus } from "./comfylink.js";
 
 // 개조판 화면(127.0.0.1)을 SD 스튜디오처럼 오른쪽 패널로. 패널과 iframe은 한 번 만들면 남겨 두고 숨기기만 해서,
@@ -70,6 +70,22 @@ export async function openComfyUi(onState) {
   return warmComfy(onState);
 }
 
+// 설치 위치 바꾸기: 고른 폴더를 검사해 경고를 보여 주고, 지금 설치를 옮길지·새로 설치할지 묻는다
+let logHooked = false; const hookLog = () => { if (logHooked) return; logHooked = true; win().onLog?.((m) => toast(m)); };   // 설치·옮기기 진행 알림(한 번만 연결)
+const GB = (n) => (n / 1024 ** 3).toFixed(1) + "GB";
+async function changeDir(s, toDefault) {
+  const c = toDefault ? await win().checkDir(s.defaultDir) : await win().pickDir(); if (!c) return;
+  if (!c.ok) throw new Error(c.error);
+  if (c.dir === s.dir) { toast("지금 쓰는 위치와 같아요."); return; }
+  const lines = [`새 위치: ${c.dir}`, c.free != null ? `남은 자리: ${GB(c.free)}` + (c.size ? ` · 옮길 크기: ${GB(c.size)}` : "") : null, ...c.warns.map((w) => "⚠ " + w),
+    c.exists ? "그 폴더에 이미 Dusk Comfy가 있어요. 그걸 그대로 써요(모델·설정 포함)." : c.installed ? "‘옮기기’는 모델·설정·만든 그림까지 통째로 옮기고, Python 환경만 다음 실행 때 다시 만들어요(몇 분)." : "",
+    s.running || s.starting ? "바꾸는 동안 Dusk Comfy를 잠깐 껐다가 다시 켜요." : ""].filter(Boolean).join("\n");
+  const how = await box("Dusk Comfy 설치 위치", lines, c.exists ? [["그 설치 쓰기", "use"], ["취소", null]] : c.installed ? [["옮기기", "move"], ["새로 설치(지금 폴더는 그대로)", "fresh"], ["취소", null]] : [["여기로 정하기", "fresh"], ["취소", null]]);
+  if (!how) return;
+  hookLog();
+  const r = await win().setDir(toDefault ? null : c.dir, how);
+  toast(r.moved ? `옮겼어요: ${r.dir}` : `설치 위치를 바꿨어요: ${r.dir}` + (how === "fresh" && c.installed ? " · 예전 폴더는 그대로 남아 있어요(필요 없으면 지워도 돼요)." : ""), { ms: 7000 });
+}
 export function comfyPane() {
   const box = h("div");
   const paint = async () => {
@@ -81,10 +97,13 @@ export function comfyPane() {
       h("section", { class: "sp-card" }, h("h4", {}, "로컬 그림 (Dusk Comfy)"),
         h("p", { class: "mu small" }, "ComfyUI로 이 컴퓨터에서 에셋 그림을 만들어요. soya님의 Comfy공방을 개조해 앱 안에 넣었어요(AGPL-3.0). 이 컴퓨터 안에서만 열려요. 처음 실행은 Python·ComfyUI·모델(수 GB)을 받느라 오래 걸리고, Git이 있어야 해요(macOS: xcode-select --install)."),
         h("p", {}, "상태: ", h("b", {}, s.running ? "켜짐" : s.installed ? "설치됨 · 꺼짐" : "설치 안 됨"), h("small", { class: "mu" }, "  " + s.url)),
-        h("p", { class: "mu small" }, "설치 위치: " + s.dir + (s.dev ? " (소스에서 실행 중이라 저장소 폴더를 그대로 써요)" : "")),
+        h("p", { class: "mu small" }, "설치 위치: " + s.dir + (s.dev ? " (소스에서 실행 중이라 저장소 폴더를 그대로 써요)" : s.custom ? " (직접 고른 폴더)" : " (기본)")),
+        s.fixed || !globalThis.duskComfy.pickDir ? null : h("div", { class: "row tight" },
+          act("위치 바꾸기…", () => changeDir(s), "flat small"),
+          s.custom ? act("기본 위치로", () => changeDir(s, true), "flat small") : null),
         h("p", { class: "mu small" }, "앱이 뒤에서 켜고 끄며, 앱을 끄면 같이 꺼져요. 비밀번호 없이 이 컴퓨터(127.0.0.1)에서만 열리고, 화면은 오른쪽 Comfy 탭이나 ‘화면 열기’로 앱 안에 떠요."),
         h("div", { class: "row tight" },
-          !s.installed ? act("설치", async () => { globalThis.duskComfy.onLog((m) => toast(m)); await globalThis.duskComfy.install(); toast("설치했어요. 이제 실행해 주세요."); }, "pri") : null,
+          !s.installed ? act("설치", async () => { hookLog(); await globalThis.duskComfy.install(); toast("설치했어요. 이제 실행해 주세요."); }, "pri") : null,
           s.installed && !s.running ? act("실행", async () => { await globalThis.duskComfy.start(); toast("실행했어요. 처음엔 준비가 오래 걸려요 — 아래 로그를 보세요."); }, "pri") : null,
           s.running ? act("화면 열기", () => { document.querySelector(".setpage .sp-head .i")?.click(); return openComfyUi(); }, "pri") : null,
           s.running || s.starting ? act("끄기", async () => { await globalThis.duskComfy.stop(); toast("껐어요"); }, "flat") : null,

@@ -49,6 +49,10 @@ on("comfy:api", (method, p, body) => comfy.api(String(method || "GET").toUpperCa
 on("comfy:llm-base64", (enabled) => comfy.setLlmBase64(enabled));
 on("comfy:llm-risu64", (config) => comfy.setLlmRisu64(config));
 on("comfy:bytes", (p) => comfy.bytes(p));
+// 설치 위치: 폴더 고르기 창 → 검사(쓰기 권한·남은 자리·경로 경고) → 옮기기/새로 설치/있는 것 쓰기
+ipcMain.handle("comfy:pick-dir", async (e) => { own(e); const w = BrowserWindow.fromWebContents(e.sender); const r = await dialog.showOpenDialog(w, { title: "Dusk Comfy 설치 폴더", properties: ["openDirectory", "createDirectory"] }); return r.canceled || !r.filePaths[0] ? null : comfy.checkDir(r.filePaths[0]); });
+on("comfy:check-dir", (d) => comfy.checkDir(d));
+ipcMain.handle("comfy:set-dir", (e, d, how) => { own(e); return comfy.setDir(d ?? null, String(how || "fresh"), (m) => { if (!e.sender.isDestroyed()) e.sender.send("comfy:log", m); }); });
 // ---- 앱 자동 업데이트(GitHub 최신 릴리스) ----
 const upd = require("./updater.cjs");
 on("upd:check", () => upd.check());

@@ -2,6 +2,8 @@
 
 > 판 이름은 히브리 글자로 붙여요: ℵ-1(알레프) → ו‎-1·2·3(바브). 설치 파일 이름에는 판 이름을 넣지 않아요(아카·README의 ‘최신 릴리스’ 링크가 판이 바뀌어도 안 깨지게).
 
+> **사용 안내서**: https://pyser08.github.io/Dusk-Studio/site/ (원본 `docs/site`, 내용은 `tools/build-site.mjs`에서 고치고 `node tools/build-site.mjs`로 다시 만들어요)
+
 > 예전 이름 Dusk Atelier Desktop. 베타에서는 모듈·페르소나·플러그인 만들기를 꺼 뒀어요(`DUSK_ALL=1`로 켜면 보임). 라이선스 AGPL-3.0(`LICENSE`, 함께 든 코드는 `NOTICE.md`). 로컬 그림 만들기(Dusk Comfy, soya님 Comfy공방 개조판)가 앱 안에 들어 있어요.
 
 봇·모듈을 만들고 리스와 같은 엔진으로 바로 시험하는 앱이에요. 리스 서버와 화면은 들어 있지 않아요.

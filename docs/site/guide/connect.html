@@ -1,0 +1,25 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>AI 연결하기 · Dusk Studio</title><link rel="icon" href="../assets/img/rune-logo.webp"><link rel="stylesheet" href="../assets/site.css?v=20261208"></head>
+<body data-root="../" data-page="guide/connect">
+<div class="wrap"><nav class="side"></nav><main>
+<span class="eyebrow">AI 연결</span><h1>AI 연결하기</h1>
+<p class="lead">구독으로, Copilot으로, 또는 API 키로 연결해요. 키는 이 컴퓨터에 암호화해 둬요.</p>
+<h2 id="where">어디서</h2>
+<p>오른쪽 위 <b>AI 연결하기</b>(또는 <b>더 보기 › 설정 › AI 연결</b>) › <b>+ 연결 추가</b>에서 고르고, <b>메인·보조 모델</b>에서 모델을 정해요.</p>
+<div class="note"><span class="ico">🔐</span><div>키·토큰은 운영체제 보안 저장소로 암호화해 이 컴퓨터에만 둬요. 요청은 고른 공급자에게만 가요.</div></div>
+<h2 id="sub">구독으로 (키 없이)</h2>
+<p><b>Claude Code (구독)</b> · <b>Codex (구독)</b>: Claude Pro·Max나 ChatGPT 구독으로 써요. 터미널에서 <code>claude</code>나 <code>codex</code>를 한 번 실행해 로그인해 두면 끝이에요. 요청마다 CLI를 실행해서 첫 답이 몇 초 느려요.</p>
+<h2 id="copilot">GitHub Copilot</h2>
+<img class="shot" src="../assets/img/06-copilot.jpg" alt="GitHub Copilot 연결 카드" loading="lazy"><span class="cap2">GitHub Copilot 연결 카드</span>
+<ol><li><b>+ 연결 추가 › GitHub Copilot</b>.</li><li><b>GitHub로 로그인</b>을 누르면 브라우저가 열려요. 앱에 뜬 코드(클립보드에도 복사돼요)를 github.com/login/device에 넣고 승인해요.</li><li><b>모델 불러오기</b> 후 <b>메인·보조 모델</b>에서 골라요.</li></ol>
+<p>API 주소는 기본 <code>https://api.githubcopilot.com</code>이고, 기업·조직 계정이면 그 계정의 주소를 알아서 써요. Copilot 구독(무료 포함)이 있는 계정이어야 해요.</p>
+<h2 id="key">API 키로</h2>
+<ul><li><b>OpenAI · Anthropic · DeepSeek · OpenRouter</b> 등: 키를 붙여 넣고 <b>모델 불러오기</b>.</li><li><b>Gemini Studio</b>: Google AI Studio 키를 넣어요.</li><li><b>Vertex AI</b>: Google Cloud 콘솔 › IAM › 서비스 계정 › 키 만들기(JSON)를 통째로 붙여 넣고 지역(예: <code>global</code>)을 적어요. Vertex AI 사용자 권한이 필요해요.</li><li><b>직접 입력(OpenAI 호환)</b>: 주소(…/v1까지)와 요청 형식(OpenAI 호환·Anthropic·Gemini)을 정해요.</li></ul>
+<h2 id="models">메인·보조 모델과 길이</h2>
+<p><b>메인</b>은 봇 만들기·시험 대화에, <b>보조</b>는 모순 검사 같은 가벼운 일에 써요. 보조를 비우면 메인을 써요.</p>
+<div class="tip"><span class="ico">📏</span><div><b>길이 › 최대 컨텍스트</b>가 작으면 요청을 못 만들어요. 로어북이 큰 봇은 16000 이상을 권해요.</div></div>
+<h2 id="fail">안 될 때</h2>
+<p>실패하면 AI 대화 칸에 이유가 빨간 글씨로 떠요. “이유 없이 요청을 거절했어요”가 뜨면 연결 주소·모델 이름·키를 확인하세요. 더 많은 경우는 <a href="faq.html">자주 묻는 질문</a>에 있어요.</p>
+<div class="pager"><a href="start.html"><small>← 이전</small>처음 사용자 가이드</a><a class="n" href="make.html"><small>다음 →</small>봇 만들기 · 고치기</a></div>
+<footer>Dusk Studio 베타 기준이에요. 판에 따라 화면 이름이 조금 다를 수 있어요.</footer>
+</main><aside class="toc"></aside></div>
+<script src="../assets/site.js?v=20261208"></script></body></html>

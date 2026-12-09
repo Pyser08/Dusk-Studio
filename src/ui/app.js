@@ -9,6 +9,7 @@ import { relPanel, hideCard, whereCard } from "./relpanel.js";
 import { hasFields, migrateFields, fieldsPanel, fieldsPromptView, fieldsBlock, specsOf, titleOf } from "./wfields.js";
 import { personBlock, withBlock, stripBlock } from "./person.js";
 import { setPersonRender } from "../../vendor/atelier/src/dev/aibuild/duskdesign.js";
+import { useStudioExtras } from "./aiextras.js";
 import { sendToSd } from "./sdlink.js";
 import { startTour, touring, TOURS } from "./tour.js";
 import { bigPrompt, watchTranslateKey } from "./promptbox.js";
@@ -787,5 +788,5 @@ function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e
     if (url && /^https?:/.test(url)) { if (o.body) note(o.body); const m = (o.method ?? "GET").toUpperCase(); return f0("/proxy2", { method: m, signal: o.signal, body: ["GET", "HEAD"].includes(m) ? undefined : o.body, headers: { "risu-url": encodeURIComponent(url), "risu-header": encodeURIComponent(JSON.stringify(Object.fromEntries(new Headers(o.headers ?? {})))) } }); }
     return f0(u, o); };
   setComfyJobsEnv({ api, saveAsset: (b, n) => E().saveAsset(b, "", n), openSd: (t) => comfySd(t) });
-  setPersonRender((e) => { const v = ruledView(e); v.content = withBlock(stripBlock(v.content), e.comment, e.extentions.da_person); }); layout(); watchPart(); watchTranslateKey(); E().checkImportRecovery(); await E().retryImportRollback(); choose(); alerts(); draw(); setTimeout(() => updateFlow(false), 4000); preloadStudio(); addEventListener("beforeunload", () => { clearTimeout(timer); write(); }); globalThis.__duskReady = true;
+  useStudioExtras(); setPersonRender((e) => { const v = ruledView(e); v.content = withBlock(stripBlock(v.content), e.comment, e.extentions.da_person); }); layout(); watchPart(); watchTranslateKey(); E().checkImportRecovery(); await E().retryImportRollback(); choose(); alerts(); draw(); setTimeout(() => updateFlow(false), 4000); preloadStudio(); addEventListener("beforeunload", () => { clearTimeout(timer); write(); }); globalThis.__duskReady = true;
 })().catch((e) => { console.error(e); document.getElementById("app").textContent = "시작 오류: " + (e?.message ?? e); });

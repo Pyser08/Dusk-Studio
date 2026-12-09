@@ -145,7 +145,7 @@ export function createAiBuild({ api, host, store: given }) {
         raw = JSON.stringify(res.response);
         info = { warnings: res.warnings, fixes: res.fixes, preview: res.preview };
       }
-      let packet = parseResponse(raw, task, before, dusk);
+      let packet = parseResponse(raw, task, before, dusk, ex);
       assertLoreRefsIncluded(packet, included); // 요청에서 뺀 로어북은 건드릴 수 없다
       packet = compactLorePacket(packet, before.globalLore ?? []); // 바뀐 항목·필드만 남긴다
       if (scope) {

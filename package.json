@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node build-engine.mjs && node build.mjs",
     "start": "electron .",
-    "test": "node --test tests/insight.mjs tests/map.mjs tests/lorecheck.mjs tests/relations.mjs tests/blocks.vendor.mjs tests/fragments.mjs tests/assets.mjs tests/comfylink.mjs tests/comfydir.mjs tests/codefield.mjs tests/render.mjs && node tests/engine.mjs && node tests/app.mjs && node tests/kinds.mjs && node tests/tour.mjs && node tests/sizer.mjs && node tests/outfit.mjs && node tests/update.mjs && node tests/vertex.mjs && node tests/copilot.mjs && node tests/cli.mjs",
+    "test": "node --test tests/insight.mjs tests/map.mjs tests/lorecheck.mjs tests/relations.mjs tests/blocks.vendor.mjs tests/fragments.mjs tests/assets.mjs tests/comfylink.mjs tests/comfydir.mjs tests/codefield.mjs tests/render.mjs tests/aibuild-dusk.mjs && node tests/engine.mjs && node tests/app.mjs && node tests/kinds.mjs && node tests/tour.mjs && node tests/sizer.mjs && node tests/outfit.mjs && node tests/update.mjs && node tests/vertex.mjs && node tests/copilot.mjs && node tests/cli.mjs",
     "dist": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\" && npm run build && electron-builder",
     "dist:mac": "npm run dist -- --mac",
     "dist:win": "npm run dist -- --win",

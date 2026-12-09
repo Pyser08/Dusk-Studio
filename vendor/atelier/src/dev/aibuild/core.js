@@ -342,6 +342,70 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
     }
     throw new Error("알 수 없는 작업입니다.");
   }
+  // ---- 마지막 수단의 너그러운 읽기 ----
+  const stripFence = (t) => t.trim().replace(/^```[a-zA-Z]*\s*\n?/, "").replace(/\n?\s*```\s*$/, "").trim();
+  // 문자열 속 줄바꿈·제어문자, 주석, 끝 쉼표, 잘린 끝(열린 문자열·괄호)을 고친다
+  function closeJson(src) {
+    let out = "", quoted = false, escaped = false;
+    const stack = [];
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i];
+      if (quoted) {
+        if (escaped) { escaped = false; out += c; continue; }
+        if (c === "\\") { escaped = true; out += c; continue; }
+        if (c === '"') { quoted = false; out += c; continue; }
+        if (c === "\n") { out += "\\n"; continue; }
+        if (c === "\r") { out += "\\r"; continue; }
+        if (c === "\t") { out += "\\t"; continue; }
+        if (c >= " ") out += c;
+        continue;
+      }
+      if (c === "/" && src[i + 1] === "/") { while (i < src.length && src[i] !== "\n") i++; continue; }
+      if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); i = e < 0 ? src.length : e + 1; continue; }
+      if (c === '"') { quoted = true; out += c; continue; }
+      if (c === "{" || c === "[") stack.push(c);
+      else if (c === "}" || c === "]") { out = out.replace(/,\s*$/, ""); stack.pop(); }
+      out += c;
+    }
+    if (quoted) out += escaped ? '\\"' : '"';
+    out = out.replace(/[,:]\s*$/, "");
+    while (stack.length) { out = out.replace(/,\s*$/, ""); out += stack.pop() === "{" ? "}" : "]"; }
+    return out;
+  }
+  function looseParse(t) {
+    for (const s of [t, t.replace(/[“”]/g, '"')]) {
+      try { return JSON.parse(s); } catch {}
+      try { return JSON.parse(closeJson(s)); } catch {}
+      try { const r = repairJson(s); if (r) return JSON.parse(closeJson(r.text)); } catch {}
+    }
+    return void 0;
+  }
+  function envelope(v, task) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+    if (v.data && typeof v.data === "object" && !Array.isArray(v.data) && (v.task === void 0 || v.task === task)) {
+      const o = { schemaVersion: 1, task, data: v.data };
+      for (const k of ["say", "dusk"]) if (k in v) o[k] = v[k];
+      return o;
+    }
+    if (v.task !== void 0 && v.task !== task) return null;
+    const { schemaVersion, task: _t, say, dusk, ...data } = v;
+    if (!Object.keys(data).length) return null;
+    const o = { schemaVersion: 1, task, data };
+    if (say !== void 0) o.say = say;
+    if (dusk !== void 0) o.dusk = dusk;
+    return o;
+  }
+  function looseResponse(text, task) {
+    const bare = stripFence(text), a = bare.indexOf("{");
+    if (a < 0) return null;
+    const b = bare.lastIndexOf("}");
+    for (const piece of [bare.slice(a), b > a ? bare.slice(a, b + 1) : null]) {
+      if (!piece) continue;
+      const e = envelope(looseParse(piece), task);
+      if (e) return JSON.stringify(e);
+    }
+    return null;
+  }
   // 원문 블록(<<<이름>>>)을 꺼내고, 고칠 수 있는 JSON 문법은 고쳐(out.fixes에 기록) 응답 JSON 문자열 하나를 돌려준다.
   function extractResponseJson(raw, task, out = {}) {
     assert(typeof raw === "string" && bytes(raw) <= 1048576, "응답이 없거나 1MiB 상한을 초과했습니다.");
@@ -358,7 +422,9 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
   function findResponseJson(text, task, out) {
     // Keep complete JSON intact, so existing validation still rejects wrong schemas.
     try {
-      JSON.parse(text);
+      const v = JSON.parse(text);
+      // 봉투(schemaVersion·task)만 빠진 답은 감싸 준다
+      if (v && typeof v === "object" && !Array.isArray(v) && !(v.schemaVersion === 1 && v.task === task)) { const e = envelope(v, task); if (e) { out.fixes.push("응답 봉투를 채움"); return JSON.stringify(e); } }
       return text;
     } catch {}
     const candidates = [];
@@ -402,14 +468,39 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
           if (value?.schemaVersion === 1 && value.task === task && Object.hasOwn(value, "data")) { out.fixes.push(...fixed.fixes); return fixed.text; }
         } catch {}
       }
+      // 더 너그럽게: 코드 블록·둥근 따옴표·잘린 끝을 고치고, 봉투(schemaVersion·task)가 빠져도 받는다
+      // 잘린 답을 닫아 받는 건 자유 대화만(다른 작업은 반쪽 수정안이 적용되지 않게 아래에서 잘림 오류)
+      const loose = task === "workshop" || !jsonTruncated(text) ? looseResponse(text, task) : null;
+      if (loose) { out.fixes.push("형식이 어긋난 답을 고쳐 읽음"); return loose; }
+      // 자유 대화는 JSON이 없으면 글 전체를 대화 답으로
+      if (task === "workshop" && text.trim()) { out.fixes.push("JSON 없는 답을 대화로 받음"); return JSON.stringify({ schemaVersion: 1, task, data: { reply: stripFence(text), changes: [] } }); }
       if (jsonTruncated(text)) throw new TruncatedResponseError(`응답이 중간에 끊겼어요(${text.length.toLocaleString("ko-KR")}자 받음). 다시 요청하거나 더 작게 나눠 요청해 주세요.`);
       throw jsonSyntaxError(text);
     }
-    assert(candidates.length === 1, "응답 JSON 객체가 여러 개여서 결과를 선택할 수 없습니다. 객체 하나로 다시 요청하세요.");
+    // 여러 개면 마지막(보통 고쳐 쓴 최종본)
+    if (candidates.length > 1) { out.fixes.push(`응답 JSON ${candidates.length}개 중 마지막을 씀`); return candidates[candidates.length - 1]; }
     return candidates[0];
   }
   function parseResponse(raw, task, draft, allowDusk = false) {
     const response = JSON.parse(extractResponseJson(raw, task));
+    if (task === "workshop") {
+      // 자유 대화: 형식이 어긋난 수정안만 버리고 대화 답은 살린다
+      for (const k of Object.keys(response)) if (!["schemaVersion", "task", "data", ...(allowDusk ? ["dusk"] : [])].includes(k)) delete response[k];
+      const d = response.data ?? {}, dropped = [], ok = [], seen = new Set();
+      const reply = [d.reply, d.say, d.message].find((x) => typeof x === "string") ?? "";
+      const list = Array.isArray(d.changes) ? d.changes : d.changes && typeof d.changes === "object" ? [d.changes] : [];
+      for (const c of list) {
+        if (!c || typeof c !== "object" || !TASKS[c.task] || c.task === "workshop") { dropped.push(String(c?.task ?? "?")); continue; }
+        if (seen.has(c.task) || ok.length >= 6) { dropped.push(TASKS[c.task].label); continue; }
+        try { withExt(allowDusk && response.dusk === true, () => validateData(c.task, c.data, draft)); ok.push({ task: c.task, data: c.data }); seen.add(c.task); }
+        catch (e) { dropped.push(TASKS[c.task].label + "(" + String(e?.message ?? e).slice(0, 80) + ")"); }
+      }
+      if (seen.has("choiceGreeting")) for (let i = ok.length - 1; i >= 0; i--) if (["lua", "regex", "greeting"].includes(ok[i].task)) dropped.push(TASKS[ok.splice(i, 1)[0].task].label);
+      response.schemaVersion = 1; response.task = task;
+      response.data = { reply: (reply.trim() || (ok.length ? "수정안을 만들었어요." : "(AI가 빈 답을 줬어요)")) + (dropped.length ? "\n\n※ 형식이 맞지 않아 뺀 수정안: " + dropped.join(", ") : ""), changes: ok };
+      if (!allowDusk) delete response.dusk;
+      return response;
+    }
     keys(response, ["schemaVersion", "task", "data"], allowDusk ? ["dusk"] : []);
     assert(response.schemaVersion === 1 && response.task === task, "응답 버전 또는 작업 종류가 요청과 다릅니다.");
     withExt(allowDusk && response.dusk === true, () => validateData(task, response.data, draft));

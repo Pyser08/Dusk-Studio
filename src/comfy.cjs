@@ -1,4 +1,4 @@
-// Dusk Comfy(로컬 그림 만들기, soya님 Comfy공방 개조판 · 앱 안에 함께 들어 있음 · AGPL-3.0) 관리:
+// Comfy공방(로컬 그림 만들기, soya님 Comfy공방 개조판 · 앱 안에 함께 들어 있음 · AGPL-3.0) 관리:
 // 설치(= 앱에 들어 있는 comfy/를 사용자 폴더로 복사), 실행(원본 실행 스크립트), 상태, 그리고 127.0.0.1 API 중계.
 // 앱이 켜질 때 Python 환경이 이미 있으면 뒤에서 바로 켜고(브라우저 안 열림, autostart) 앱을 끄면 같이 끈다. 화면은 앱 창 안에 띄운다(comfyui.js). 비밀번호 없이 127.0.0.1에서만 열린다.
 // 소스에서 실행 중(개발)이면 저장소의 comfy/ 폴더를 그대로 쓴다(복사 없음).
@@ -27,7 +27,7 @@ async function health() {
 async function stale() {
   try { const r = await net.fetch(BASE + "/api/frontend-auth/status", { cache: "no-store" }); if (r.status === 404) return false; const j = await r.json(); return j?.state !== "disabled"; } catch { return false; }
 }
-// 이 포트(Dusk Comfy 전용)를 잡고 있는 프로세스를 끈다 — 앱 밖에서 켜졌거나 예전에 앱이 남겨 둔 것
+// 이 포트(Comfy공방 전용)를 잡고 있는 프로세스를 끈다 — 앱 밖에서 켜졌거나 예전에 앱이 남겨 둔 것
 async function killPort() {
   const pids = await new Promise((res) => {
     if (process.platform === "win32") execFile("powershell", ["-NoProfile", "-Command", `(Get-NetTCPConnection -LocalPort ${PORT} -State Listen -ErrorAction SilentlyContinue).OwningProcess`], (e, out) => res(String(out || "").split(/\s+/).filter(Boolean)));
@@ -87,14 +87,14 @@ function sync(log) {
 }
 async function install(log) {
   if (fs.existsSync(path.join(dir(), "src", "server.py")) && !bundled()) return { already: true };
-  if (!bundled() && !devDir() && !process.env.DUSK_COMFY_DIR) throw new Error("이 판에는 Dusk Comfy가 들어 있지 않아요.");
+  if (!bundled() && !devDir() && !process.env.DUSK_COMFY_DIR) throw new Error("이 판에는 Comfy공방이 들어 있지 않아요.");
   return sync(log);
 }
 async function start() {
   const d = dir();
   if (child && child.exitCode === null) return { already: true };
   sync();
-  if (!fs.existsSync(path.join(d, "src", "server.py"))) throw new Error("Dusk Comfy 파일을 찾지 못했어요.");
+  if (!fs.existsSync(path.join(d, "src", "server.py"))) throw new Error("Comfy공방 파일을 찾지 못했어요.");
   if (child && child.exitCode === null) return { already: true };
   if (await health()) { if (!(await stale())) return { already: true }; await killPort(); }
   fs.mkdirSync(path.dirname(logFile()), { recursive: true });
@@ -177,7 +177,7 @@ const safe = (p) => { if (typeof p !== "string" || !p.startsWith("/api/") || p.i
 async function api(method, p, body) {
   const r = await net.fetch(safe(p), { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = { text: t }; }
-  if (!r.ok) throw new Error(j?.error || `Dusk Comfy 오류 (${r.status})`);
+  if (!r.ok) throw new Error(j?.error || `Comfy공방 오류 (${r.status})`);
   return j;
 }
 async function bytes(p) {
@@ -186,7 +186,7 @@ async function bytes(p) {
   return new Uint8Array(await r.arrayBuffer());
 }
 // ---- 설치 위치 바꾸기 ----
-// 고른 폴더가 이미 Dusk Comfy 폴더(src/server.py가 있음)거나 이름이 dusk-comfy면 그대로, 아니면 그 안에 dusk-comfy를 만든다
+// 고른 폴더가 이미 Comfy공방 폴더(src/server.py가 있음)거나 이름이 dusk-comfy면 그대로, 아니면 그 안에 dusk-comfy를 만든다
 const target = (picked) => { const d = path.resolve(String(picked || "")); return fs.existsSync(path.join(d, "src", "server.py")) || path.basename(d).toLowerCase() === "dusk-comfy" ? d : path.join(d, "dusk-comfy"); };
 const existingParent = (d) => { let x = d; while (!fs.existsSync(x)) { const up = path.dirname(x); if (up === x) return null; x = up; } return x; };
 const freeBytes = (d) => { try { const st = fs.statfsSync(existingParent(d)); return st.bavail * st.bsize; } catch { return null; } };
@@ -219,7 +219,7 @@ async function setDir(picked, how, say = () => {}) {
   if (picked != null) { const c = checkDir(picked); if (!c.ok) throw new Error(c.error); }
   if (d === cur) { writeLoc(d); return { dir: d, same: true }; }
   const wasUp = !!(child && child.exitCode === null) || !!(await health());
-  if (wasUp) { say("Dusk Comfy를 끄는 중…"); stop(); await killPort(); for (let i = 0; i < 20 && child && child.exitCode === null; i++) await new Promise((r) => setTimeout(r, 300)); }
+  if (wasUp) { say("Comfy공방을 끄는 중…"); stop(); await killPort(); for (let i = 0; i < 20 && child && child.exitCode === null; i++) await new Promise((r) => setTimeout(r, 300)); }
   if (how === "move" && fs.existsSync(path.join(cur, "src", "server.py"))) {
     if (fs.existsSync(path.join(d, "src", "server.py")) || (fs.existsSync(d) && fs.readdirSync(d).filter((x) => !x.startsWith(".")).length)) throw new Error("옮길 폴더가 비어 있지 않아요. 빈 폴더를 골라 주세요.");
     fs.mkdirSync(path.dirname(d), { recursive: true }); if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true });

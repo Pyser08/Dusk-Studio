@@ -119,7 +119,7 @@ try {
   await btn("플러그인").click();
   ok("플러그인 검사 통과", await until(() => p.locator(".pl-check").innerText().then((t) => t.includes("검사 통과"))), await p.locator(".pl-check").innerText().catch(() => ""));
   // 코드 구조 지도(기본 보기)
-  const N = (id) => p.locator(`.plm-n[data-id='${id}']`), selLine = () => p.locator(".pl-code").evaluate((e) => e.value.slice(0, e.selectionEnd).split("\n").length + "|" + e.value.slice(e.selectionStart, e.selectionEnd));
+  const N = (id) => p.locator(`.plm-n[data-id='${id}']`), selLine = () => p.locator(".pl-code").evaluate((e) => { const v = e.value, a = e.selectionStart, s0 = v.lastIndexOf("\n", a - 1) + 1, e0 = v.indexOf("\n", a); return v.slice(0, a).split("\n").length + "|" + v.slice(s0, e0 < 0 ? v.length : e0); }); // 커서가 있는 줄
   ok("플러그인은 지도로 열림", (await p.locator(".plm").count()) === 1 && (await N("top").count()) === 1);
   ok("훅·함수·API 노드", (await p.locator(".plm-n[data-id^='hook:']").innerText()).includes("Dusk 연동 등록") && (await N("fn:loadSettings").count()) === 1 && (await N("api:storage").count()) === 1);
   ok("관계 선", (await p.locator(".plm-e").count()) >= 5 && (await p.locator(".plm-e[data-from='hook:0'][data-to='fn:loadSettings']").count()) === 1);

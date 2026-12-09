@@ -1,4 +1,4 @@
-// Dusk Comfy(로컬 ComfyUI) 연결: SDStudio 씬(NovelAI 문법)을 ComfyUI 문법으로 바꿔 인물·복장별로 한꺼번에 맡기고,
+// Comfy공방(로컬 ComfyUI) 연결: SDStudio 씬(NovelAI 문법)을 ComfyUI 문법으로 바꿔 인물·복장별로 한꺼번에 맡기고,
 // 다 되면 그림을 받아 봇의 추가 에셋에 "인물.복장.씬" 이름으로 넣는다. 개조판과는 127.0.0.1 HTTP로만 이야기한다(main 중계).
 import * as P from "../../vendor/atelier/src/engine/sdstudio/project.js";
 import { combinationAt, middleOf, expandPieces, buildPrompt, buildNegative, combinationCount } from "../../vendor/atelier/src/engine/sdstudio/prompt.js";

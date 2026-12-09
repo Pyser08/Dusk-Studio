@@ -1,4 +1,4 @@
-// Dusk Comfy 화면: 설정 탭 카드(설치·실행·상태·로그)와 개조판 화면을 SD 스튜디오처럼 오른쪽에 여는 패널.
+// Comfy공방 화면: 설정 탭 카드(설치·실행·상태·로그)와 개조판 화면을 SD 스튜디오처럼 오른쪽에 여는 패널.
 import { h, B, I, toast, fail, box } from "./lib.js";
 import { comfyStatus } from "./comfylink.js";
 
@@ -8,11 +8,11 @@ let P = null;
 const win = () => globalThis.duskComfy;
 function panel() {
   if (P) return P;
-  const say = h("p", { class: "cw-say" }, "Dusk Comfy를 켜는 중이에요…"), log = h("pre", { class: "cw-log" }), wait = h("div", { class: "cw-wait" }, h("div", { class: "pulse" }), say, log);
+  const say = h("p", { class: "cw-say" }, "Comfy공방을 켜는 중이에요…"), log = h("pre", { class: "cw-log" }), wait = h("div", { class: "cw-wait" }, h("div", { class: "pulse" }), say, log);
   const body = h("div", { class: "cw-body" }, wait);
-  const root = h("div", { class: "comfyroot", role: "dialog", "aria-label": "Dusk Comfy", "aria-hidden": "true" },
+  const root = h("div", { class: "comfyroot", role: "dialog", "aria-label": "Comfy공방", "aria-hidden": "true" },
     h("div", { class: "cw-win" },
-      h("div", { class: "cw-head" }, h("b", {}, "Dusk Comfy"), h("small", { class: "mu" }, "로컬 ComfyUI 에셋 생성 · soya님 Comfy공방 개조판"), h("span", { class: "grow" }),
+      h("div", { class: "cw-head" }, h("b", {}, "Comfy공방"), h("small", { class: "mu" }, "로컬 ComfyUI 에셋 생성 · soya님 Comfy공방 개조판"), h("span", { class: "grow" }),
         I("redo", "화면 새로고침", () => { if (P.frame) { P.loaded = false; P.frame.src = P.url; paintWait("화면을 다시 불러오는 중이에요…"); } }), I("x", "닫기", () => closeComfyUi())),
       body));
   document.body.append(root);
@@ -25,7 +25,7 @@ function paintWait(t) { const p = panel(); p.say.textContent = t; p.wait.hidden 
 export function preloadComfy(url) {
   const p = panel(); if (p.frame && p.url === url) return p.frame;
   p.frame?.remove(); p.url = url; p.loaded = false;
-  p.frame = h("iframe", { src: url, title: "Dusk Comfy 화면" });
+  p.frame = h("iframe", { src: url, title: "Comfy공방 화면" });
   p.frame.addEventListener("load", () => { p.loaded = true; paintWait(""); });
   p.body.append(p.frame); paintWait("화면을 불러오는 중이에요…");
   return p.frame;
@@ -45,8 +45,8 @@ export function warmComfy(onState) {
         const st = await win().status(); onState?.(st);
         if (!st.installed) return st;
         if (st.running) { preloadComfy(st.ui); return st; }
-        if (!st.starting) { if (isComfyOpen()) paintWait("Dusk Comfy가 꺼져 있어요. 아래 로그를 확인하거나 설정 › 로컬 그림에서 실행해 주세요."); return st; }
-        if (isComfyOpen()) { paintWait(st.mode === "full" ? "Dusk Comfy를 준비하는 중이에요(패키지·모델 확인). 처음엔 오래 걸려요…" : "Dusk Comfy를 켜는 중이에요…"); p.log.textContent = (await win().tail(12)) || ""; }
+        if (!st.starting) { if (isComfyOpen()) paintWait("Comfy공방이 꺼져 있어요. 아래 로그를 확인하거나 설정 › 로컬 그림에서 실행해 주세요."); return st; }
+        if (isComfyOpen()) { paintWait(st.mode === "full" ? "Comfy공방을 준비하는 중이에요(패키지·모델 확인). 처음엔 오래 걸려요…" : "Comfy공방을 켜는 중이에요…"); p.log.textContent = (await win().tail(12)) || ""; }
         await new Promise((r) => setTimeout(r, t < 20 ? 400 : 1500));
       }
     } finally { p.polling = null; }
@@ -59,12 +59,12 @@ export async function openComfyUi(onState) {
   document.body.classList.add("drawer", "comfyopen"); p.root.classList.add("open"); p.root.setAttribute("aria-hidden", "false");
   if (p.frame && p.loaded) {
     // 미리 불러 둔 화면을 그대로 보여 주고, 서버가 그새 꺼졌는지는 뒤에서만 확인
-    win().status().then((st) => { onState?.(st); if (!st.running) { p.frame.remove(); p.frame = null; p.loaded = false; paintWait("Dusk Comfy가 꺼졌어요. 다시 켜는 중이에요…"); return win().start().then(() => warmComfy(onState)); } }).catch(() => {});
+    win().status().then((st) => { onState?.(st); if (!st.running) { p.frame.remove(); p.frame = null; p.loaded = false; paintWait("Comfy공방이 꺼졌어요. 다시 켜는 중이에요…"); return win().start().then(() => warmComfy(onState)); } }).catch(() => {});
     return;
   }
-  paintWait(p.frame ? "화면을 불러오는 중이에요…" : "Dusk Comfy를 켜는 중이에요…");
+  paintWait(p.frame ? "화면을 불러오는 중이에요…" : "Comfy공방을 켜는 중이에요…");
   const st = await win().status(); onState?.(st);
-  if (!st.installed) { closeComfyUi(); throw new Error("Dusk Comfy가 설치돼 있지 않아요. 설정 › 로컬 그림에서 설치해 주세요."); }
+  if (!st.installed) { closeComfyUi(); throw new Error("Comfy공방이 설치돼 있지 않아요. 설정 › 로컬 그림에서 설치해 주세요."); }
   if (st.running) { preloadComfy(st.ui); return; }
   if (!st.starting) await win().start();
   return warmComfy(onState);
@@ -78,9 +78,9 @@ async function changeDir(s, toDefault) {
   if (!c.ok) throw new Error(c.error);
   if (c.dir === s.dir) { toast("지금 쓰는 위치와 같아요."); return; }
   const lines = [`새 위치: ${c.dir}`, c.free != null ? `남은 자리: ${GB(c.free)}` + (c.size ? ` · 옮길 크기: ${GB(c.size)}` : "") : null, ...c.warns.map((w) => "⚠ " + w),
-    c.exists ? "그 폴더에 이미 Dusk Comfy가 있어요. 그걸 그대로 써요(모델·설정 포함)." : c.installed ? "‘옮기기’는 모델·설정·만든 그림까지 통째로 옮기고, Python 환경만 다음 실행 때 다시 만들어요(몇 분)." : "",
-    s.running || s.starting ? "바꾸는 동안 Dusk Comfy를 잠깐 껐다가 다시 켜요." : ""].filter(Boolean).join("\n");
-  const how = await box("Dusk Comfy 설치 위치", lines, c.exists ? [["그 설치 쓰기", "use"], ["취소", null]] : c.installed ? [["옮기기", "move"], ["새로 설치(지금 폴더는 그대로)", "fresh"], ["취소", null]] : [["여기로 정하기", "fresh"], ["취소", null]]);
+    c.exists ? "그 폴더에 이미 Comfy공방이 있어요. 그걸 그대로 써요(모델·설정 포함)." : c.installed ? "‘옮기기’는 모델·설정·만든 그림까지 통째로 옮기고, Python 환경만 다음 실행 때 다시 만들어요(몇 분)." : "",
+    s.running || s.starting ? "바꾸는 동안 Comfy공방을 잠깐 껐다가 다시 켜요." : ""].filter(Boolean).join("\n");
+  const how = await box("Comfy공방 설치 위치", lines, c.exists ? [["그 설치 쓰기", "use"], ["취소", null]] : c.installed ? [["옮기기", "move"], ["새로 설치(지금 폴더는 그대로)", "fresh"], ["취소", null]] : [["여기로 정하기", "fresh"], ["취소", null]]);
   if (!how) return;
   hookLog();
   const r = await win().setDir(toDefault ? null : c.dir, how);
@@ -94,7 +94,7 @@ export function comfyPane() {
     const refreshLog = async () => { log.textContent = (await globalThis.duskComfy.tail(40)) || "(아직 로그가 없어요)"; };
     const act = (label, fn, cls = "") => B(label, async (ev) => { const b = ev?.currentTarget; if (b) b.disabled = true; try { await fn(); } catch (e) { fail(e); } finally { if (b) b.disabled = false; paint(); } }, cls);
     box.replaceChildren(
-      h("section", { class: "sp-card" }, h("h4", {}, "로컬 그림 (Dusk Comfy)"),
+      h("section", { class: "sp-card" }, h("h4", {}, "로컬 그림 (Comfy공방)"),
         h("p", { class: "mu small" }, "ComfyUI로 이 컴퓨터에서 에셋 그림을 만들어요. soya님의 Comfy공방을 개조해 앱 안에 넣었어요(AGPL-3.0). 이 컴퓨터 안에서만 열려요. 처음 실행은 Python·ComfyUI·모델(수 GB)을 받느라 오래 걸리고, Git이 있어야 해요(macOS: xcode-select --install)."),
         h("p", {}, "상태: ", h("b", {}, s.running ? "켜짐" : s.installed ? "설치됨 · 꺼짐" : "설치 안 됨"), h("small", { class: "mu" }, "  " + s.url)),
         h("p", { class: "mu small" }, "설치 위치: " + s.dir + (s.dev ? " (소스에서 실행 중이라 저장소 폴더를 그대로 써요)" : s.custom ? " (직접 고른 폴더)" : " (기본)")),
@@ -110,7 +110,7 @@ export function comfyPane() {
           act("다시 확인", async () => {}, "flat"))),
       s.installed ? h("section", { class: "sp-card" }, h("h4", {}, "실행 로그"), log, B("로그 새로고침", refreshLog, "flat")) : null,
       h("section", { class: "sp-card" }, h("h4", {}, "쓰는 법"),
-        h("p", { class: "mu small" }, "인물 로어북의 ‘프롬프트·인물 정보’ 탭 › 복장 카드의 ‘로컬로 일괄 생성’을 누르면, 복장마다 기본 씬(ALL-IN-ONE 241개)을 Dusk Comfy에 맡겨요. 그림은 Dusk Comfy의 asset/인물/복장/씬 폴더에 쌓이고, 다 되면 이 봇의 추가 에셋에 ‘인물.복장.씬’ 이름으로 들어가요. 그림체·모델·워크플로우는 Dusk Comfy 화면에서 골라요.")));
+        h("p", { class: "mu small" }, "인물 로어북의 ‘프롬프트·인물 정보’ 탭 › 복장 카드의 ‘로컬로 일괄 생성’을 누르면, 복장마다 기본 씬(ALL-IN-ONE 241개)을 Comfy공방에 맡겨요. 그림은 Comfy공방의 asset/인물/복장/씬 폴더에 쌓이고, 다 되면 이 봇의 추가 에셋에 ‘인물.복장.씬’ 이름으로 들어가요. 그림체·모델·워크플로우는 Comfy공방 화면에서 골라요.")));
     if (s.installed) refreshLog();
   };
   paint();

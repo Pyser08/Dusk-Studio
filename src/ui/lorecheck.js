@@ -3,6 +3,7 @@
 import { nodeText } from "./map.js";
 import { wnodeName } from "./worlds.js";
 import { folderIdOf, parentOf } from "../../vendor/atelier/src/engine/lorerules.js";
+import { repairJson } from "../../vendor/atelier/src/dev/aibuild/respfix.js";
 
 const nm = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim() || String(e?.key ?? "").split(",")[0].trim() || "이름 없음";
 const cut = (t, n) => (t.length > n ? t.slice(0, n) + " …(뒤 생략)" : t);
@@ -59,13 +60,14 @@ refs에는 아래 조각 머리의 표시(D·F·L숫자)만 쓴다.` },
 }
 
 export function readCheckAnswer(raw, dg) {
-  const t = String(raw ?? "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim(), a = t.indexOf("{"), b = t.lastIndexOf("}");
+  const t = String(raw ?? "").replace(/```(?:json)?/gi, "").replace(/[“”]/g, '"').trim(), a = t.indexOf("{"), b = t.lastIndexOf("}");
   if (a < 0 || b < a) throw new Error("AI 대답에서 JSON을 찾지 못했어요");
-  const j = JSON.parse(t.slice(a, b + 1)), by = new Map(dg.items.map((x) => [x.ref, x]));
+  let j; try { j = JSON.parse(t.slice(a, b + 1)); } catch { const r = repairJson(t.slice(a, b + 1)); try { j = r && JSON.parse(r.text); } catch {} if (!j) throw new Error("AI 대답의 JSON 형식이 맞지 않아요"); }
+  const by = new Map(dg.items.map((x) => [x.ref, x]));
   if (!Array.isArray(j.issues)) throw new Error("AI 대답에 issues 목록이 없어요");
   return j.issues.filter((x) => x && (x.title || x.why)).slice(0, 30).map((x) => ({
     level: x.level === "err" ? "err" : "warn", title: String(x.title ?? x.why).trim(), why: String(x.why ?? "").trim(), fix: String(x.fix ?? "").trim(),
-    refs: [...new Set((Array.isArray(x.refs) ? x.refs : []).map((r) => String(r).trim().toUpperCase()))].filter((r) => by.has(r)).map((r) => refOf(by.get(r))), by: "ai" }));
+    refs: [...new Set((Array.isArray(x.refs) ? x.refs : []).map((r) => String(r).replace(/[^A-Za-z0-9]/g, "").toUpperCase()))].filter((r) => by.has(r)).map((r) => refOf(by.get(r))), by: "ai" }));
 }
 
 // 앱이 찾은 것 먼저, AI가 같은 조각 묶음으로 또 낸 것은 뺀다

@@ -42,7 +42,7 @@ on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ rol
 const copilot = require("./copilot.cjs");
 on("copilot:login-start", async () => { const r = await copilot.loginStart(net.fetch.bind(net)); shell.openExternal(r.url); return r; });
 on("copilot:login-poll", (code) => copilot.loginPoll(code, net.fetch.bind(net)));
-// ---- Dusk Comfy(로컬 ComfyUI 에셋 생성, 앱에 함께 들어 있음) ----
+// ---- Comfy공방(로컬 ComfyUI 에셋 생성, 앱에 함께 들어 있음) ----
 const comfy = require("./comfy.cjs");
 on("comfy:status", () => comfy.status());
 ipcMain.handle("comfy:install", (e) => { own(e); return comfy.install((m) => { if (!e.sender.isDestroyed()) e.sender.send("comfy:log", m); }); });
@@ -54,7 +54,7 @@ on("comfy:llm-base64", (enabled) => comfy.setLlmBase64(enabled));
 on("comfy:llm-risu64", (config) => comfy.setLlmRisu64(config));
 on("comfy:bytes", (p) => comfy.bytes(p));
 // 설치 위치: 폴더 고르기 창 → 검사(쓰기 권한·남은 자리·경로 경고) → 옮기기/새로 설치/있는 것 쓰기
-ipcMain.handle("comfy:pick-dir", async (e) => { own(e); const w = BrowserWindow.fromWebContents(e.sender); const r = await dialog.showOpenDialog(w, { title: "Dusk Comfy 설치 폴더", properties: ["openDirectory", "createDirectory"] }); return r.canceled || !r.filePaths[0] ? null : comfy.checkDir(r.filePaths[0]); });
+ipcMain.handle("comfy:pick-dir", async (e) => { own(e); const w = BrowserWindow.fromWebContents(e.sender); const r = await dialog.showOpenDialog(w, { title: "Comfy공방 설치 폴더", properties: ["openDirectory", "createDirectory"] }); return r.canceled || !r.filePaths[0] ? null : comfy.checkDir(r.filePaths[0]); });
 on("comfy:check-dir", (d) => comfy.checkDir(d));
 ipcMain.handle("comfy:set-dir", (e, d, how) => { own(e); return comfy.setDir(d ?? null, String(how || "fresh"), (m) => { if (!e.sender.isDestroyed()) e.sender.send("comfy:log", m); }); });
 // ---- 앱 자동 업데이트(GitHub 최신 릴리스) ----
@@ -64,8 +64,8 @@ ipcMain.handle("upd:install", (e) => { own(e); return upd.install((p) => { if (!
 on("upd:auto", () => app.isPackaged && !process.env.DUSK_NO_UPDATE);
 app.whenReady().then(() => {
   protocol.handle("dusk", serve);
-  // Dusk Comfy: 이미 한 번 준비된 컴퓨터면 앱이 켜지자마자 뒤에서 서버를 켜 둔다(탭을 누르면 바로 열리게)
-  setTimeout(() => comfy.autostart().catch((e) => console.warn("Dusk Comfy autostart:", e?.message ?? e)), 0);
+  // Comfy공방: 이미 한 번 준비된 컴퓨터면 앱이 켜지자마자 뒤에서 서버를 켜 둔다(탭을 누르면 바로 열리게)
+  setTimeout(() => comfy.autostart().catch((e) => console.warn("Comfy공방 autostart:", e?.message ?? e)), 0);
   const win = new BrowserWindow({ width: 1500, height: 940, minWidth: 900, minHeight: 560, title: "Dusk Studio", backgroundColor: "#17161d", webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.webContents.session.setPermissionRequestHandler((_w, p, cb) => cb(p === "clipboard-sanitized-write"));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: "deny" }; });

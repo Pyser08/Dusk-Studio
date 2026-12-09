@@ -104,7 +104,7 @@ export function newOutfitNode(lore, name = "새 복장") {
 const OPEN = "{{// dusk-assets}}", CLOSE = "{{// /dusk-assets}}";
 const BLOCK = /\n*\{\{\/\/ dusk-assets\}\}[\s\S]*?\{\{\/\/ \/dusk-assets\}\}\n*/g;
 export const stripAssets = (s) => String(s ?? "").replace(BLOCK, "\n").replace(/^\n+|\n+$/g, "");
-// 봇에 실제로 들어 있는 에셋 이름(SDStudio·Dusk Comfy·직접 넣기 어느 쪽이든)에서 인물 커맨드 뒤의 씬 이름을 모은다
+// 봇에 실제로 들어 있는 에셋 이름(SDStudio·Comfy공방·직접 넣기 어느 쪽이든)에서 인물 커맨드 뒤의 씬 이름을 모은다
 const assetNames = (assets) => (assets ?? []).map((a) => t(Array.isArray(a) ? a[0] : a?.name)).filter(Boolean);
 export function extraScenes(names, prefixes) {
   const out = new Set();

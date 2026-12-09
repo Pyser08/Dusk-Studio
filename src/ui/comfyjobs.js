@@ -1,7 +1,7 @@
-// Dusk Comfy 일괄 생성 지켜보기: 진행(지금 그리는 복장·씬, 남은 시간, 방금 그린 그림), 취소, 실패한 것 다시 그리기.
+// Comfy공방 일괄 생성 지켜보기: 진행(지금 그리는 복장·씬, 남은 시간, 방금 그린 그림), 취소, 실패한 것 다시 그리기.
 // 다 된 그림은 SD 스튜디오의 그 씬 그림 목록에 바로 붙인다. 봇에는 저절로 넣지 않는다:
 // 씬마다 SD 스튜디오에서 고르고(★·대표) 다 정한 뒤 '즐겨찾기를 봇에 넣기' 등으로 넣는다.
-// 작업 목록은 앱 저장소(comfy/jobs)에 남겨서, 앱을 껐다 켜도 Dusk Comfy가 다시 켜지면 이어서 지켜본다.
+// 작업 목록은 앱 저장소(comfy/jobs)에 남겨서, 앱을 껐다 켜도 Comfy공방이 다시 켜지면 이어서 지켜본다.
 import { h, I, B, toast } from "./lib.js";
 import { createSdStudio } from "../../vendor/atelier/src/data/sdstudio.js";
 import * as P from "../../vendor/atelier/src/engine/sdstudio/project.js";
@@ -30,7 +30,7 @@ function watchJob(id) {
     const j = jobs.find((x) => x.id === id); if (!j) { live.delete(id); paint(); return; }
     let st;
     try { st = await batchStatus(id); }
-    catch (e) { if (/없는 작업|404/.test(String(e?.message))) { drop(id); return; } L.err = "Dusk Comfy 응답 없음 — 다시 시도 중"; paint(); L.timer = setTimeout(tick, 8000); return; }
+    catch (e) { if (/없는 작업|404/.test(String(e?.message))) { drop(id); return; } L.err = "Comfy공방 응답 없음 — 다시 시도 중"; paint(); L.timer = setTimeout(tick, 8000); return; }
     L.err = ""; L.st = st;
     // SD 스튜디오가 열려 있으면 그쪽이 들고 있는 작업 묶음과 겹치지 않게, 닫힌 뒤에 붙인다
     L.wait = document.body.classList.contains("sd");
@@ -69,7 +69,7 @@ function eta(st) {
 export function paint() {
   const list = jobs.filter((j) => live.has(j.id));
   if (!list.length) { box?.remove(); box = null; return; }
-  box ??= document.body.appendChild(h("div", { class: "cjobs", role: "status", "aria-label": "Dusk Comfy 작업" }));
+  box ??= document.body.appendChild(h("div", { class: "cjobs", role: "status", "aria-label": "Comfy공방 작업" }));
   box.replaceChildren(...list.map((j) => {
     const L = live.get(j.id), st = L.st, running = st && (st.state === "queued" || st.state === "running"), fails = (st?.items ?? []).filter((x) => x.state === "error").length;
     const cur = st?.current, line = !st ? "확인하는 중…" : running ? (cur ? `${cur.outfit !== "default" ? cur.outfit + " · " : ""}${cur.scene} 그리는 중` : "차례 기다리는 중") : st.state === "cancelled" ? "취소했어요" : st.state === "error" ? `멈췄어요: ${st.error ?? ""}` : "다 그렸어요";
@@ -78,7 +78,7 @@ export function paint() {
     const put = st && !running && st.done ? "봇에는 아직 안 넣었어요 · SD 스튜디오에서 씬마다 ★로 고르고 다 정한 뒤 넣어요" : "";
     return h("div", { class: "cjob" + (running ? " on" : "") },
       L.thumb ? h("img", { src: L.thumb, alt: "방금 그린 그림" }) : h("div", { class: "cj-ph" }),
-      h("div", { class: "cj-t" }, h("b", {}, `Dusk Comfy · ${j.name || j.who}`), h("span", {}, line), h("small", { class: "mu" }, sum), put ? h("small", { class: "mu" }, put) : null, hold ? h("small", { class: "mu" }, hold) : null, L.err ? h("small", { class: "bad" }, L.err) : null,
+      h("div", { class: "cj-t" }, h("b", {}, `Comfy공방 · ${j.name || j.who}`), h("span", {}, line), h("small", { class: "mu" }, sum), put ? h("small", { class: "mu" }, put) : null, hold ? h("small", { class: "mu" }, hold) : null, L.err ? h("small", { class: "bad" }, L.err) : null,
         st ? h("progress", { max: st.total || 1, value: st.done || 0 }) : null,
         h("div", { class: "row tight" },
           running ? B("취소", async () => { await cancelBatch(j.id); toast("남은 그림은 그리지 않아요"); watchJob(j.id); }, "flat") : null,

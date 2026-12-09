@@ -23,6 +23,8 @@ import { lint, usedLore } from "./insight.js";
 import { previewEl, hits } from "./preview.js";
 import { risuCss, RISU_TOOLS_CSS, risuMsgHtml, risuBody, risuBack, risuButton } from "./risuscreen.js";
 import { personaEl, pluginEl, newPersona, newPlugin } from "./works.js";
+import { planMerge, applyMerge, planSummary, mergeDigest, crossIssues, pickFrom, scriptConflicts, scriptDigest, scriptMessages, readScriptAnswer } from "./merge.js";
+import { toPluginObject } from "../../vendor/atelier/src/data/pluginTemplate.js";
 import { personaMap } from "./personamap.js";
 import { pluginMap } from "./pluginmap.js";
 import { summarize, readItems, buildProposal } from "./mcp.js";
@@ -69,8 +71,107 @@ function applyApi() { const a = secrets.api, d = db(), m = dbFields(a, "main", E
 const pick = (accept, multi) => new Promise((res) => { const i = h("input", { type: "file", accept, multiple: !!multi, onchange: () => res([...i.files]), oncancel: () => res([]) }); i.click(); });
 const F = (kind) => (kind === "module" ? { lore: "lorebook", regex: "regex", trig: "trigger" } : { lore: "globalLore", regex: "customscript", trig: "triggerscript" });
 const per = () => { const p = db().personas?.[db().selectedPersona]; if (p) { db().username = p.name; db().personaPrompt = p.personaPrompt; } };
-async function importFile(given) { E().checkCharOrder();  const x = given instanceof File ? given : (await pick(ALL_KINDS ? ".png,.charx,.json,.jpg,.jpeg,.risum" : ".png,.charx,.json,.jpg,.jpeg"))[0]; if (!x) return; const data = new Uint8Array(await x.arrayBuffer()); if (/\.risum$/i.test(x.name)) { const m = await E().readModule(Buffer.from(data)); m.id ||= E().v4(); (db().modules ??= []).push(m); S.kind = "module"; S.i = db().modules.length - 1; } else { const watch = setInterval(async () => { if (!E().characterUpdateDialog.request || S.asking) return; S.asking = true; const v = await box('같은 봇이 이미 있어요', '따로 새 봇으로 추가할까요?', [['새로 추가', 'new'], ['취소', 'cancel']]); E().chooseCharacterUpdate(v ?? 'cancel'); S.asking = false; }, 150); const n0 = db().characters.length; try { await E().importCharacterProcess({ name: x.name, data }); } finally { clearInterval(watch); E().alertStore.set({ type: 'none', msg: '' }); } if (db().characters.length === n0) return false; S.kind = "bot"; S.i = db().characters.length - 1; E().checkCharOrder(); choose(); } enter(S.kind, S.i); dirty(); toast('가져왔어요'); }
+async function importFile(given) { E().checkCharOrder();  const x = given instanceof File ? given : (await pick(ALL_KINDS ? ".png,.charx,.json,.jpg,.jpeg,.risum,.js" : ".png,.charx,.json,.jpg,.jpeg"))[0]; if (!x) return;
+  if (!(ALL_KINDS ? /\.(png|charx|json|jpe?g|risum|js)$/i : /\.(png|charx|json|jpe?g)$/i).test(x.name)) throw new Error(`「${x.name}」은(는) 가져올 수 없는 파일이에요. 봇(png·charx·json)${ALL_KINDS ? "·모듈(risum)·페르소나(png)·플러그인(js)" : ""}만 받아요.`);
+  if (x.size > 512 * 1024 * 1024) throw new Error("파일이 너무 커요(512MB 넘음).");
+  const data = new Uint8Array(await x.arrayBuffer());
+  // 플러그인(.js)·페르소나(리스 페르소나 PNG)도 같은 문으로 받는다
+  if (ALL_KINDS && /\.js$/i.test(x.name)) { const text = new TextDecoder().decode(data); if (!/^\s*\/\/@(name|api)\b/m.test(text.slice(0, 4096))) throw new Error("리스 플러그인 파일이 아니에요(맨 위에 //@name 머리말이 없어요)."); const pl = { ...newPlugin(db().plugins ?? []), ...toPluginObject(text), script: text }; delete pl.da_meta; (db().plugins ??= []).push(pl); enter("plugin", db().plugins.length - 1); dirty(); toast("플러그인을 가져왔어요"); return; }
+  if (ALL_KINDS && /\.png$/i.test(x.name)) { const ps = await E().readPersonaPng?.(data).catch(() => null); if (ps) { (db().personas ??= []).push(ps); enter("persona", db().personas.length - 1); dirty(); toast("페르소나를 가져왔어요"); return; } }
+  if (/\.risum$/i.test(x.name)) { const m = await E().readModule(Buffer.from(data)); m.id ||= E().v4(); (db().modules ??= []).push(m); S.kind = "module"; S.i = db().modules.length - 1; } else { const watch = setInterval(async () => { if (!E().characterUpdateDialog.request || S.asking) return; S.asking = true; const v = await box('같은 봇이 이미 있어요', '따로 새 봇으로 추가할까요?', [['새로 추가', 'new'], ['취소', 'cancel']]); E().chooseCharacterUpdate(v ?? 'cancel'); S.asking = false; }, 150); const n0 = db().characters.length; try { await E().importCharacterProcess({ name: x.name, data }); } finally { clearInterval(watch); E().alertStore.set({ type: 'none', msg: '' }); } if (db().characters.length === n0) return false; S.kind = "bot"; S.i = db().characters.length - 1; E().checkCharOrder(); choose(); } enter(S.kind, S.i); dirty(); toast('가져왔어요'); }
 async function exportFile(type) { const o = cur(); if (!o) return; syncRules(o, K()); await write(); if (S.kind === "module") await E().exportModuleLegacy(snap(o)); else { const w = new (E().VirtualWriter)(); await E().exportCharacterCard(snap(o), type, { spec: "v3", ...(type === "json" ? {} : { writer: w }) }); if (type !== "json") await E().downloadFile((o.name || "bot").replace(/[<>:"/\\|?*.,]/g, "") + "." + type, w.buf.buffer); } E().alertStore.set({ type: "none", msg: "" }); }
+// 오른쪽 위 '내보내기': 지금 연 것(봇·모듈·페르소나·플러그인)에 맞는 형식
+function exportMenu(at) { const o = cur(); if (!o) return; const items = S.kind === "bot" ? ["charx", "PNG", "JSON"].map((t) => ({ t: t + "로 내보내기", icon: "out", on: () => exportFile(t.toLowerCase()) }))
+  : S.kind === "module" ? [{ t: "risum으로 내보내기", icon: "out", on: () => exportFile() }]
+  : S.kind === "persona" ? [{ t: "PNG(리스 페르소나)로 내보내기", icon: "out", on: async () => { if (!String(o.name ?? "").trim() || !String(o.personaPrompt ?? "").trim()) return box("내보낼 수 없어요", "페르소나 이름과 설명을 먼저 채워 주세요(리스 페르소나 파일은 둘 다 있어야 해요)."); if (!E().exportUserPersona) throw new Error("이 판의 엔진에는 페르소나 내보내기가 없어요. 앱을 업데이트해 주세요."); await write(); await E().exportUserPersona(snap(o)); E().alertStore.set({ type: "none", msg: "" }); } }]
+  : S.kind === "plugin" ? [{ t: ".js로 내보내기", icon: "out", on: () => E().downloadFile(`${String(o.name || "plugin").replace(/[^\w.-]+/g, "_") || "plugin"}.js`, new TextEncoder().encode(String(o.script ?? ""))) }] : [];
+  menu(at, items.map((x) => ({ ...x, on: () => Promise.resolve(x.on()).catch(fail) }))); }
+// ---- 끌어다 놓기: 홈·페르소나·플러그인은 바로 가져오기, 봇·모듈 화면은 반반(새로 가져오기 | 지금 작품에 합치기) ----
+const isArt = (l) => l.every((x) => /\.(png|jpe?g|webp|gif|avif|mp3|mp4|webm)$/i.test(x.name));
+function dropZones() {
+  let depth = 0; const zone = (cls, icon, t, sub) => h("div", { class: "dz " + cls, "data-z": cls }, ic(icon), h("b", {}, t), h("small", {}, sub));
+  const ov = h("div", { class: "dropov", hidden: true }); document.body.append(ov);
+  const work = () => !S.home && (S.kind === "bot" || S.kind === "module");
+  const paint = (art) => { const what = S.kind === "module" ? "모듈" : "봇";
+    ov.replaceChildren(...(work() ? [h("div", { class: "dz-row" }, zone("imp", "in", "새로 가져오기", "봇·모듈 파일을 새 작품으로 추가해요"), zone("mrg", "plus", `지금 ${what}에 합치기`, "로어북·정규식·트리거·변수·에셋을 더해요")), art ? zone("art", "image", "그림 에셋으로 넣기", "그림·소리 파일을 이 작품의 에셋으로") : ""]
+      : [zone("imp one", "in", "놓으면 가져와요", ALL_KINDS ? "봇(png·charx·json) · 모듈(risum) · 페르소나(png) · 플러그인(js)" : "봇(png·charx·json)")])); };
+  const hasFiles = (e) => e.dataTransfer?.types?.includes("Files") && !document.body.classList.contains("sd");
+  // 창 밖으로 나가거나 Esc로 끝나도 덮개가 남지 않게: dragover가 끊기면 잠시 뒤 숨긴다
+  let idle = 0; const hide = () => { depth = 0; ov.hidden = true; }, bump = () => { clearTimeout(idle); idle = setTimeout(hide, 400); };
+  const blocked = () => !!document.querySelector("dialog[open]") || S.dropBusy;
+  addEventListener("dragenter", (e) => { if (!hasFiles(e) || blocked()) return; if (depth++ === 0) { try { paint(true); } catch {} ov.hidden = false; } bump(); });
+  addEventListener("dragleave", () => { if (depth > 0 && --depth === 0) ov.hidden = true; });
+  addEventListener("dragend", hide); addEventListener("blur", hide);
+  addEventListener("dragover", (e) => { if (!e.dataTransfer?.types?.includes("Files")) return; e.preventDefault(); if (!hasFiles(e)) return; bump(); if (blocked()) return; const z = e.target.closest?.(".dz"); for (const d of ov.querySelectorAll(".dz")) d.classList.toggle("on", d === z); });
+  addEventListener("drop", (e) => { const l = [...(e.dataTransfer?.files ?? [])]; const z = e.target.closest?.(".dz")?.dataset.z; hide(); clearTimeout(idle); if (!l.length) return; e.preventDefault(); if (document.body.classList.contains("sd")) return;
+    if (blocked()) return toast(S.dropBusy ? "앞의 파일을 처리하는 중이에요. 끝나면 다시 놓아 주세요." : "열린 창을 닫고 다시 놓아 주세요.");
+    const go = () => (!work() ? importFile(l[0]) : z === "mrg" ? mergeFile(l[0]) : z === "art" || (!z && isArt(l) && !/\.(png|charx|json|risum)$/i.test(l[0].name)) ? addArt(isM() ? "assets" : "additionalAssets", l) : importFile(l[0]));
+    S.dropBusy = true; Promise.resolve().then(go).catch(fail).finally(() => { S.dropBusy = false; }); });
+}
+// 파일을 작품으로 읽기만(목록에 남기지 않음) → { obj, kind }
+async function readWork(x) {
+  const data = new Uint8Array(await x.arrayBuffer());
+  if (/\.risum$/i.test(x.name)) return { obj: await E().readModule(Buffer.from(data)), kind: "module" };
+  if (!/\.(png|charx|json|jpe?g)$/i.test(x.name)) throw new Error("봇(png·charx·json)이나 모듈(risum) 파일만 합칠 수 있어요.");
+  // 리스 가져오기로 읽은 뒤 목록에서 바로 뺀다(합칠 재료로만 씀). 실패해도 지금 작품·선택은 그대로 돌려 둔다
+  const keep = S.i, n0 = db().characters.length, sel = E().get?.(E().selectedCharID);
+  const watch = setInterval(() => { if (E().characterUpdateDialog.request) E().chooseCharacterUpdate("new"); }, 100);
+  try { await E().importCharacterProcess({ name: x.name, data }); }
+  catch (e) { throw new Error("봇 파일을 읽지 못했어요: " + String(e?.message ?? e)); }
+  finally { clearInterval(watch); E().alertStore.set({ type: "none", msg: "" });
+    const extra = db().characters.length - n0, got = extra > 0 ? db().characters.splice(n0, extra) : []; readWork.last = got[0] ?? null;
+    S.i = keep; try { E().checkCharOrder(); if (sel != null) E().selectedCharID.set(sel); } catch {} }
+  const obj = readWork.last; readWork.last = null; if (!obj) throw new Error("봇 파일을 읽지 못했어요(같은 봇이라 건너뛰었거나 형식이 달라요).");
+  return { obj, kind: "bot" };
+}
+async function mergeFile(x) {
+  const o = cur(); if (!o) return; const src = await readWork(x), plan = planMerge(o, S.kind, src.obj, src.kind), what = planSummary(plan), what0 = S.kind === "module" ? "모듈" : "봇";
+  if (!what.length) return box("합칠 게 없어요", ["가져온 파일의 항목이 이미 다 들어 있어요.", ...plan.notes].join("\n"));
+  // 합치기 전 모순 검사: 지금 것 + 들어올 로어북. 양쪽에 걸친 충돌만 보여 준다
+  let conf = [], note = "";
+  if (plan.lore.length) try { const { dg, n0 } = mergeDigest(o, S.kind, plan), useAi = ready(secrets.api); let ai = [];
+    const tn = toast(useAi ? `합치기 전에 설정 ${dg.items.length}개의 모순을 AI가 보는 중이에요…` : "합치기 전에 모순을 보는 중이에요…", { ms: 120000 });
+    try { if (useAi) ai = readCheckAnswer(await readAll(await api.runLLMModel({ messages: checkMessages(dg), mode: "model" })), dg); else note = "AI를 연결하지 않아 숫자(나이·수명) 충돌만 봤어요."; }
+    catch (e) { note = "AI 모순 검사는 실패했어요(숫자 충돌만 봤어요): " + String(e?.message ?? e); }
+    finally { tn?.remove?.(); document.getElementById("toasts")?.replaceChildren(); }
+    conf = crossIssues(mergeChecks(quickCheck(dg), ai), n0); if (dg.skipped) note = [note, `글이 길어 ${dg.skipped}개는 빼고 봤어요.`].filter(Boolean).join(" "); } catch (e) { note = "로어북 모순 검사를 하지 못했어요: " + String(e?.message ?? e); }
+  if (cur() !== o) return; try { conf = [...scriptConflicts(o, plan), ...conf]; } catch (e) { note = [note, "정규식·트리거 검사를 하지 못했어요: " + String(e?.message ?? e)].filter(Boolean).join(" "); } // 정규식·트리거·Lua·변수(앱이 찾음)가 먼저
+  const pick = await mergeDialog(src.obj.name || x.name, what0, what, plan, conf, note); if (!pick) return;
+  if (cur() !== o) return toast("다른 작품으로 바뀌어서 합치지 않았어요.");
+  // 사본에 먼저 해 보고, 끝까지 되면 한 번에 바꾼다(중간에 오류가 나도 작품이 반만 바뀌지 않게)
+  const copy = snap(o); let n; try { n = applyMerge(copy, plan, pick); } catch (e) { return box("합치지 못했어요", "작품은 그대로예요. " + String(e?.message ?? e)); }
+  change("합쳤어요", () => { for (const k of Object.keys(o)) if (!(k in copy) && k !== "chats" && k !== "chatPage") delete o[k]; for (const [k, v] of Object.entries(copy)) if (k !== "chats" && k !== "chatPage") o[k] = v; });
+  toast(`합쳤어요 — 로어북 ${n.lore}개${n.removed ? `(지금 것 ${n.removed}개 뺌)` : ""}${n.regex ? ` · 정규식 ${n.regex}개` : ""}${n.trig ? ` · 트리거 ${n.trig}개` : ""}${n.vars ? ` · 변수 ${n.vars}개` : ""}${n.assets ? ` · 에셋 ${n.assets}개` : ""}`);
+}
+// 합치기 창: 더할 것 요약 + 충돌마다 남길 쪽(지금 것 / 가져온 것 / 둘 다). 기본은 '지금 것' — 모르고 덮지 않게
+function mergeDialog(name, what0, what, plan, conf, note) { return new Promise((res) => {
+  const d = h("dialog", { class: "lcheck mgd" }), choices = conf.map((c) => c.def ?? "mine"), done = (v) => { d.close(); d.remove(); res(v); };
+  const incName = (j) => String(plan.lore[j]?.comment || plan.lore[j]?.key || "이름 없음").split(",")[0];
+  const mineName = (i) => String(cur()?.[K().lore]?.[i]?.comment || cur()?.[K().lore]?.[i]?.key || "이름 없음").split(",")[0];
+  const AREA = { lore: "로어북", regex: "정규식", trig: "트리거", lua: "Lua", var: "변수", info: "변수", ai: "AI" }, LBL = { mine: "지금 것 남기기", theirs: "가져온 것으로 바꾸기", both: "둘 다 두기" };
+  const row = (c, k) => { const opt = (v) => h("label", {}, h("input", { type: "radio", name: "mg" + k, value: v, checked: v === choices[k], onchange: () => (choices[k] = v) }), c.labels?.[v] ?? LBL[v]);
+    return h("div", { class: "lc-i" + (c.level === "err" ? " err" : "") }, h("div", { class: "lc-t" }, h("span", { class: "lc-b" }, AREA[c.area] ?? ""), h("b", {}, c.title), c.by === "ai" ? h("small", { class: "mu" }, "AI가 찾음") : null),
+      c.why ? h("p", {}, c.why) : null, c.area === "lore" ? h("p", { class: "mu small" }, `지금: ${[...c.mine.map(mineName), ...c.other].join(", ")} ↔ 가져올 것: ${c.inc.map(incName).join(", ")}`) : c.refsText ? h("p", { class: "mu small" }, c.refsText) : null,
+      c.opts?.length ? h("div", { class: "mg-opt" }, c.opts.map(opt)) : null); };
+  const head = h("p", { class: "mu small" }), list = h("div", { class: "lc-list" }), aiNote = h("p", { class: "mu small" });
+  const paint = () => { head.textContent = conf.length ? `부딪히는 곳 ${conf.length}개를 찾았어요. 하나씩 남길 쪽을 골라 주세요. ‘가져온 것으로 바꾸기’는 지금 것을 빼고 가져온 것을 넣어요.` : "부딪히는 곳은 찾지 못했어요."; list.replaceChildren(...conf.map(row)); list.hidden = !conf.length; };
+  // 정규식·트리거·Lua를 AI에게도 보이기(규칙이 못 잡는 뜻 겹침·순서·변수 뜻 차이). 누를 때만 — 토큰을 쓰니까
+  const hasScripts = plan.regex.length || plan.trig.length || plan.lua !== "none";
+  const aiBtn = hasScripts ? B("정규식·트리거를 AI로 더 찾기", async () => {
+    if (!ready(secrets.api)) { aiNote.textContent = "먼저 설정에서 AI를 연결해 주세요."; return; }
+    aiBtn.disabled = true; aiBtn.textContent = "AI가 보는 중…"; aiNote.textContent = "";
+    try { const dg = scriptDigest(cur(), plan), found = readScriptAnswer(await readAll(await api.runLLMModel({ messages: scriptMessages(dg, conf.filter((c) => c.area !== "lore").map((c) => c.title)), mode: "model" })), dg);
+      for (const c of found) { conf.push(c); choices.push(c.def ?? "mine"); }
+      aiNote.textContent = (found.length ? `AI가 ${found.length}개를 더 찾았어요.` : "AI도 더 찾지 못했어요.") + (dg.skipped ? ` 길어서 ${dg.skipped}개는 빼고 봤어요.` : ""); paint(); aiBtn.textContent = "AI로 다시 찾기"; }
+    catch (e) { aiNote.textContent = "AI 검사는 실패했어요: " + String(e?.message ?? e); aiBtn.textContent = "AI로 다시 찾기"; }
+    finally { aiBtn.disabled = false; } }, "flat") : null;
+  paint();
+  d.append(...[h("h3", {}, `「${name}」 합치기`), h("p", {}, `지금 ${what0}에 더해요: ${what.join(" · ")}`), head,
+    note ? h("p", { class: "mu small" }, note) : null, list, aiBtn ? h("div", { class: "mg-ai" }, aiBtn, aiNote) : null,
+    plan.notes.length ? h("p", { class: "mu small" }, plan.notes.join(" ")) : null,
+    h("p", { class: "mu small" }, "설명·첫 메시지·이름은 그대로 둬요. 되돌리기(⌘Z)로 한 번에 취소할 수 있어요."),
+    h("div", { class: "foot" }, B("취소", () => done(null), "flat"), B("합치기", () => done(pickFrom(conf, choices)), "pri"))].filter(Boolean));
+  d.oncancel = (e) => { e.preventDefault(); done(null); }; document.body.append(d); d.showModal(); }); }
 function choose() { if (S.kind === "bot") { E().selectedCharID.set(db().characters[S.i] ? S.i : -1); const t = chat(); if (t) { t.fmIndex ??= -1; t.message ??= []; } } }
 
 // ---- 전체 되돌리기: 채팅을 뺀 작품 전체를 단계로 남긴다(AI 적용·여러 개 고치기·타자 모두) ----
@@ -129,7 +230,7 @@ TOURS["ex-lamp"] = [
   exPv("11. 미리보기", "첫 메시지와 상태창(HTML·CSS)이 리스에서 보일 모습 그대로 나와요. 토글 ‘상태창 보기’를 끄면 상태창이 사라져요.", "view"),
   exPv("12. AI가 받는 글", "보낼 말을 적으면 모델을 부르지 않고, 리스가 실제로 조립하는 요청 글을 그대로 보여 줘요. 켜지는 로어북은 색으로 표시돼요.", "ai", "세린, 오늘 밤 등대에 같이 가자"),
   { ...exLc, t: "13. 모순 검사" },
-  { d: "이 예제엔 SD 스튜디오 설정(인물·복장별 캐릭터, 씬, 네거티브)이 같이 들어 있어요. SD 탭에서 바로 그림을 만들고, Dusk Comfy를 설치하면 그 아래 탭에서 내 컴퓨터의 ComfyUI로 그려요. " + exAgain, t: "14. SD 스튜디오 · Dusk Comfy", at: () => vis1(document.querySelector(".stabs")), before: mapOnly },
+  { d: "이 예제엔 SD 스튜디오 설정(인물·복장별 캐릭터, 씬, 네거티브)이 같이 들어 있어요. SD 탭에서 바로 그림을 만들고, Comfy공방을 설치하면 그 아래 탭에서 내 컴퓨터의 ComfyUI로 그려요. " + exAgain, t: "14. SD 스튜디오 · Comfy공방", at: () => vis1(document.querySelector(".stabs")), before: mapOnly },
 ];
 TOURS["ex-big"] = [
   exFit("1. 로어북 100개 한눈에", "소속 그룹 4개와 장소·시스템 그룹, 로어북 100개를 한 화면에 모았어요. 많이 줄이면 이름만 크게 보여요. 휠로 확대, ‘전체 보기’로 다시 한눈에."),
@@ -204,19 +305,19 @@ function secBody(id, all) { if (id === "art") { const o = cur(), g = isM() ? [["
   return [free.length || !folders.length ? zone("", h("div", { class: "cds" }, free.map(cardEl), free.length || S.q ? null : h("button", { class: "cd new", onclick: () => addTo.lore() }, ic("plus"), "첫 로어북 만들기"))) : null, folders.map((d) => zone(d.key, h("div", {}, h("h3", {}, ic("folder"), d.title, I("plus", d.title + "에 추가", () => addTo.lore({ folder: d.key })), I("edit", d.title + " 이름 바꾸기", async () => { const n = await ask("폴더 이름", d.title); if (n) change("이름을 바꿨어요", () => { d.obj.comment = n; }); }), I("trash", d.title + " 폴더만 지우기", () => dropCard(d))), h("div", { class: "cds" }, all.filter((c) => !c.folder && c.in === d.key).map(cardEl)))))]; }
 async function addArt(k, files) { const o = cur(), list = files ?? (await pick("", true)); if (!list.length) return; const got = []; for (const x of list) got.push([x.name.replace(/\.[^.]+$/, ""), await E().saveAsset(new Uint8Array(await x.arrayBuffer()), "", x.name), x.name.split(".").pop()]); change(`그림 ${got.length}개를 넣었어요`, () => (o[k] ??= []).push(...got.map((g) => (k === "emotionImages" ? g.slice(0, 2) : g)))); }
 async function studio() { await sdOpen(); return sdApp; }
-// 오른쪽 가장자리 탭: SD 스튜디오, 그 아래 Dusk Comfy(설치돼 있을 때만)
+// 오른쪽 가장자리 탭: SD 스튜디오, 그 아래 Comfy공방(설치돼 있을 때만)
 function drawDrop() { if (!$.drop) {
     $.drop = h("button", { class: "stab sd", "aria-label": "SD 스튜디오", title: "SD 스튜디오 (그림 만들기)", onclick: () => (document.body.classList.contains("sd") ? sdClose() : sdOpen().catch(fail)) }, ic("image"), h("span", {}, "SD"));
-    $.comfy = h("button", { class: "stab comfy", hidden: true, "aria-label": "Dusk Comfy", title: "Dusk Comfy (로컬 ComfyUI)", onclick: () => comfyTab().catch(fail) }, ic("brush"), h("span", {}, "Comfy"));
+    $.comfy = h("button", { class: "stab comfy", hidden: true, "aria-label": "Comfy공방", title: "Comfy공방 (로컬 ComfyUI)", onclick: () => comfyTab().catch(fail) }, ic("brush"), h("span", {}, "Comfy"));
     $.tabs = h("div", { class: "stabs" }, $.drop, $.comfy); document.body.append($.tabs); }
   $.tabs.hidden = S.home || !["bot", "module", "persona"].includes(S.kind); $.drop.hidden = S.kind === "persona";   // 페르소나: SD 스튜디오는 아직 없고 Comfy만
-  // Dusk Comfy: 서버가 (앱이 켜질 때 뒤에서) 준비되면 화면을 숨긴 채 미리 불러 둔다
+  // Comfy공방: 서버가 (앱이 켜질 때 뒤에서) 준비되면 화면을 숨긴 채 미리 불러 둔다
   if (globalThis.duskComfy && !(Date.now() - ($.comfyAt ?? 0) < 15000)) { $.comfyAt = Date.now(); warmComfy(comfyState).catch(() => {}); } }
 const comfyState = (st) => { if (st.running) resumeComfyJobs().catch(() => {}); if (!$.comfy) return; $.comfy.hidden = !st.installed; $.comfy.classList.toggle("on", !!st.running); $.comfy.classList.toggle("busy", !st.running && !!st.starting); };
 // Comfy 탭: SD 스튜디오처럼 오른쪽 패널을 바로 열고 닫는다. 아직 켜는 중이면 패널 안에 진행 상태를 보여 준다
 async function comfyTab() { if (isComfyOpen()) return closeComfyUi(); if (document.body.classList.contains("sd")) sdClose(); sdWidth(); sdGrip(); await openComfyUi(comfyState); }
 let sdApp = null;
-// Dusk Comfy 작업 카드의 'SD 스튜디오에서 보기': 지금 연 봇·모듈이면 SD 스튜디오를 연다
+// Comfy공방 작업 카드의 'SD 스튜디오에서 보기': 지금 연 봇·모듈이면 SD 스튜디오를 연다
 function comfySd(t) { const o = cur(); const same = o && (isM() ? t?.kind === "module" && t.id === o.id : t?.kind === "character" && t.id === o.chaId); if (!same) return toast("그 봇을 연 뒤 오른쪽 SD 탭을 눌러 주세요."); if (!document.body.classList.contains("sd")) sdOpen().catch(fail); }
 const sdWidth = (w) => { const v = Math.max(420, Math.min(innerWidth - 160, w ?? (+localStorage.getItem("dusk.sdw") || Math.round(innerWidth * 0.75)))); document.body.style.setProperty("--sdw", v + "px"); return v; };
 function sdGrip() { let g = document.querySelector(".sdgrip"); if (g) return; g = h("div", { class: "sdgrip", title: "끌어서 크기 조절", "aria-hidden": "true" }); document.body.append(g);
@@ -252,7 +353,8 @@ function drawPersona() { const p = cur(), i = S.i, view = pView(p);
 const plKey = (pl) => "dusk.plview." + (pl.da_meta?.id || pl.name || "");
 function drawPlugin() { const pl = cur(), view = localStorage.getItem(plKey(pl)) || "map";
   const ctx = { pl, dirty: () => { dirty(); for (const t of $.board.querySelectorAll(".pl-title .name,.plwrap .mapbar>b")) t.textContent = pl.displayName || pl.name; }, download: (name, text) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/javascript" })), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); },
-    sel: S.plSel?.[plKey(pl)], setSel: (k) => { (S.plSel ??= {})[plKey(pl)] = k; } };
+    sel: S.plSel?.[plKey(pl)], setSel: (k) => { (S.plSel ??= {})[plKey(pl)] = k; },
+    ai: async (messages) => { if (!ready(secrets.api)) { toast("먼저 AI를 연결해 주세요."); settings(); throw new Error("AI 연결이 필요해요"); } return readAll(await api.runLLMModel({ messages, mode: "submodel" })); } };
   const sw = h("div", { class: "seg", role: "group", "aria-label": "보기" }, [["map", "지도", "코드를 읽어 설정·훅·함수·API를 노드로 보기(읽기 전용)"], ["code", "코드", "코드와 머리말 칸만 크게 보기"]].map(([v, t, tip]) => h("button", { title: tip, class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { if (view === v) return; localStorage.setItem(plKey(pl), v); drawBoard(); } }, t)));
   if (view === "map") return $.board.replaceChildren(h("div", { class: "mapwrap plwrap" }, h("div", { class: "mapbar" }, h("b", { class: "ell" }, pl.displayName || pl.name), sw, h("span", { class: "mu small" }, "코드를 읽어서 보여 주기만 해요 · 저장은 코드 그대로"), h("span", { class: "grow" })), pluginMap(ctx)));
   $.board.replaceChildren(h("div", { class: "in narrow" }, h("div", { class: "pl-title" }, h("span", { class: "plico" }, ic("plug")), h("div", { class: "grow" }, h("b", { class: "name" }, pl.displayName || pl.name), h("p", { class: "mu" }, "리스 플러그인(API 3.0). 만든 뒤 내려받아 리스 설정 > 플러그인에서 가져와요.")), sw),
@@ -665,17 +767,17 @@ var BARE_BOT = new URLSearchParams(location.search).has("bare");
 function tourCheck() { if (NO_TOUR || touring()) return; if (S.exTour) return; const k = S.home ? "home" : (S.kind === "bot" || isM()) && S.view === "map" ? "map" : null; if (k) setTimeout(() => { if (!touring() && (k === "home") === S.home) startTour(k); }, 600); }
 function alerts() { const st = E().alertStore; let open = false; st.subscribe(async (a) => { if (open || !a || ["none", "wait", "wait2", "progress"].includes(a.type)) return; if (S.dry && a.type === "error") { S.dryErr = a.msg || ""; return queueMicrotask(() => st.set({ type: "none", msg: "" })); } // AI가 받는 글(조립만) 오류는 창 대신 미리보기에 open = true; const done = (msg) => { open = false; st.set({ type: "none", msg }); };
   if (a.type === "ask" || a.type === "pluginconfirm") done((await sure(a.msg)) ? "yes" : "no"); else if (a.type === "input") done((await ask(a.msg)) ?? ""); else if (a.type === "select") { const o = a.msg.replace(/^__DISPLAY__[\s\S]*?\|\|/, "").split("||"); done(String((await box("고르기", "", o.map((t, i) => [t, i]))) ?? 0)); } else if (a.type === "confirmMulti") done(String((await box(a.msg, a.submsg ?? "", (a.actions ?? []).map((t, i) => [t.label ?? t, i]))) ?? -1)); else { await box(a.type === "error" ? "오류" : "알림", a.msg || "", undefined, a.type === "error" ? { face: face("sorry", 56) } : undefined); done(""); } }); }
-function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); Promise.resolve().then(fn).catch(fail); } }; $.app = document.getElementById("app"); $.homeEl = h("div", { class: "hm" }); $.save = h("small", { class: "mu", role: "status" }); $.undo = I("undo", "되돌리기", () => step(-1)); $.redo = I("undo", "다시 하기", () => step(1), "flip"); $.testBtn = B("시험", toggleTest, "", "chat"); const ex = I("more", "더 보기", () => menu(ex, [...(isM() ? [{ t: "risum 내보내기", icon: "out", on: () => exportFile() }] : S.kind === "bot" ? ["charx", "PNG", "JSON"].map((t) => ({ t: t + " 내보내기", icon: "out", on: () => exportFile(t.toLowerCase()) })) : []), S.kind === "bot" || isM() ? "-" : null, ...(S.kind === "bot" || isM() ? [{ t: "에셋 이미지 지침·정규식 넣기", icon: "plus", on: () => change("에셋 이미지 지침과 정규식을 넣었어요", () => ensureAssetKit(cur(), K())) }] : []), { t: "업데이트 확인", icon: "out", on: () => updateFlow(true) }, ...(exampleOf() ? [{ t: "예제 튜토리얼 다시 보기", icon: "help", on: () => { if (S.view !== "map") { S.view = "map"; draw(); } setTimeout(() => startTour("ex-" + exampleOf(), { force: true }), 300); } }] : []), S.kind === "bot" || isM() ? { t: "튜토리얼 다시 보기", icon: "help", on: () => { if (S.view !== "map") { S.view = "map"; draw(); } setTimeout(() => startTour("map", { force: true }), 300); } } : null, { t: "설정", icon: "gear", on: settings }, { t: "삭제", icon: "trash", bad: true, on: () => remove(S.kind, S.i) }]));
+function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); Promise.resolve().then(fn).catch(fail); } }; $.app = document.getElementById("app"); $.homeEl = h("div", { class: "hm" }); $.save = h("small", { class: "mu", role: "status" }); $.undo = I("undo", "되돌리기", () => step(-1)); $.redo = I("undo", "다시 하기", () => step(1), "flip"); $.testBtn = B("시험", toggleTest, "", "chat"); const ex = I("more", "더 보기", () => menu(ex, [...(S.kind === "bot" || isM() ? [{ t: "에셋 이미지 지침·정규식 넣기", icon: "plus", on: () => change("에셋 이미지 지침과 정규식을 넣었어요", () => ensureAssetKit(cur(), K())) }] : []), { t: "업데이트 확인", icon: "out", on: () => updateFlow(true) }, ...(exampleOf() ? [{ t: "예제 튜토리얼 다시 보기", icon: "help", on: () => { if (S.view !== "map") { S.view = "map"; draw(); } setTimeout(() => startTour("ex-" + exampleOf(), { force: true }), 300); } }] : []), S.kind === "bot" || isM() ? { t: "튜토리얼 다시 보기", icon: "help", on: () => { if (S.view !== "map") { S.view = "map"; draw(); } setTimeout(() => startTour("map", { force: true }), 300); } } : null, { t: "설정", icon: "gear", on: settings }, { t: "삭제", icon: "trash", bad: true, on: () => remove(S.kind, S.i) }]));
   $.board = h("main", { class: "board" }); $.bulk = h("div", { class: "bulk", hidden: true }); $.dim = h("div", { class: "dim", hidden: true, onclick: close }); $.sheet = h("section", { class: "sheet", role: "dialog", hidden: true }); $.talk = h("div", { class: "talk", hidden: true }); $.scope = h("span", { class: "scope" }); $.ask = grow(h("textarea", { rows: 1, "aria-label": "AI에게 시키기" }), 160); const sendAi = () => { if (S.ai?.state.job) return S.ai.cancel(); const v = $.ask.value; if (!v.trim()) { S.aiOpen = !S.aiOpen; return aiCtl().then(drawAi); } $.ask.value = ""; $.ask.dispatchEvent(new Event("input")); return askAi(v); }; $.ask.onkeydown = enterTo(() => (S.ai?.state.job ? null : sendAi())); $.go = I("send", "AI에게 보내기", sendAi, "pri");
   $.tp = h("div", { class: "filters" }); $.tb = h("div", { class: "scroll msgs" }); $.say = grow(h("textarea", { rows: 1, placeholder: "봇에게 말 걸기", "aria-label": "봇에게 말 걸기" }), 160); $.say.onkeydown = enterTo(() => (S.busy ? null : testSend())); $.sb = I("send", "보내기", testSend, "pri"); const cm = I("more", "대화 메뉴", () => chatMenu(cm)); $.test = h("aside", { class: "test", hidden: true, "aria-label": "시험" }, h("div", { class: "th" }, $.tp), $.tb, h("div", { class: "cmp" }, $.say, cm, $.sb));
-  $.work = h("div", { class: "work", hidden: true }, h("header", {}, B("홈", goHome, "flat", "back"), $.save, h("span", { class: "grow" }), h("button", { class: "kbtn", onclick: palette }, "찾기 · 실행", h("kbd", {}, /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K")), $.undo, $.redo, ($.pvBtn = B("미리보기", togglePv, "", "eye")), $.testBtn, ex), h("div", { class: "mid" }, h("div", { class: "stage" }, $.board, $.pv = h("aside", { class: "pv", hidden: true, "aria-label": "미리보기" }), $.dim, $.sheet, $.bulk, h("div", { class: "dock" }, $.talk, h("div", { class: "cmp" }, $.scope, $.ask, ($.mdl = h("span", { class: "mdl" })), $.go))), $.test)); $.app.replaceChildren($.homeEl, $.work);
+  $.work = h("div", { class: "work", hidden: true }, h("header", {}, B("홈", goHome, "flat", "back"), $.save, h("span", { class: "grow" }), h("button", { class: "kbtn", onclick: palette }, "찾기 · 실행", h("kbd", {}, /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K")), $.undo, $.redo, ($.exBtn = B("내보내기", () => exportMenu($.exBtn), "", "out")), ex), h("div", { class: "mid" }, h("div", { class: "stage" }, $.board, ($.fab = h("div", { class: "fab" }, ($.pvBtn = B("미리보기", togglePv, "", "eye")), $.testBtn)), $.pv = h("aside", { class: "pv", hidden: true, "aria-label": "미리보기" }), $.dim, $.sheet, $.bulk, h("div", { class: "dock" }, $.talk, h("div", { class: "cmp" }, $.scope, $.ask, ($.mdl = h("span", { class: "mdl" })), $.go))), $.test)); $.app.replaceChildren($.homeEl, $.work);
   // 사이드 패널 가로 크기 조절(가장자리 끌기, 두 번 누르면 기본 폭)
   const root = document.documentElement.style;
   sizable($.sheet, { key: "side", min: 340, max: () => innerWidth - 340, when: () => $.sheet.classList.contains("side"), apply: (w) => (w ? root.setProperty("--side", w + "px") : root.removeProperty("--side")) });
   sizable($.test, { key: "test", min: 300, max: () => innerWidth - 420 });
   sizable($.pv, { key: "pv", min: 280, max: () => innerWidth - 300 });
   addEventListener("keydown", (e) => { const k = e.key.toLowerCase(), m = e.metaKey || e.ctrlKey, typing = e.target.closest?.("input:not([type=checkbox]),textarea"); if (document.body.classList.contains("sd")) return; if (e.key === "Escape" && !e.isComposing && !document.querySelector("dialog[open],.menu")) { if (S.aiOpen && !$.talk.hidden) { S.aiOpen = false; drawAi(); } else if (S.open) close(); else if (S.pick.size) { S.pick.clear(); drawBoard(); } return; } if (!m || e.altKey) return; if (document.querySelector("dialog[open]") && k !== "s") return; if (k === "k") palette(); else if (k === "s") write().then(() => mark("저장됨")).catch(fail); else if (k === "j" && !S.home) toggleTest(); else if (k === "z" && !typing && !S.home) step(e.shiftKey ? 1 : -1); else if (k === "y" && e.ctrlKey && !e.metaKey && !typing && !S.home) step(1); else return; e.preventDefault(); });
-  addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); }); addEventListener("drop", (e) => { const l = [...(e.dataTransfer?.files ?? [])]; if (!l.length) return; e.preventDefault(); if (document.body.classList.contains("sd")) return; const art = !S.home && l.every((x) => /\.(png|jpe?g|webp|gif|avif|mp3|mp4|webm)$/i.test(x.name)); (art ? addArt(isM() ? "assets" : "additionalAssets", l) : importFile(l[0])).catch(fail); }); }
+  dropZones(); }
 (async () => {
   globalThis.__duskStorage = { get: (k) => duskHost.get(k), set: (k, v) => duskHost.set(k, new Uint8Array(v)), del: (k) => duskHost.del(k), keys: (p) => duskHost.keys(p) };
   await loadSecrets(); applyRefs(); try { setCliRuntime(await globalThis.duskCli?.runtime()); } catch (e) { console.warn("CLI", e); } await import(/* @vite-ignore */ new URL("/engine/engine.js", location.href).href);

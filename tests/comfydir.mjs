@@ -1,4 +1,4 @@
-// Dusk Comfy 설치 위치 바꾸기: 가짜 electron으로 comfy.cjs의 checkDir·setDir을 시험한다 (옮기기·새로 설치·있는 것 쓰기·기본으로)
+// Comfy공방 설치 위치 바꾸기: 가짜 electron으로 comfy.cjs의 checkDir·setDir을 시험한다 (옮기기·새로 설치·있는 것 쓰기·기본으로)
 import assert from "node:assert/strict"; import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { createRequire } from "node:module"; import Module from "node:module";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-comfydir-")), ud = path.join(tmp, "userData"), res = path.join(tmp, "app", "resources");
 fs.mkdirSync(path.join(res, "comfy", "src"), { recursive: true }); fs.writeFileSync(path.join(res, "comfy", "src", "server.py"), "#"); fs.writeFileSync(path.join(res, "comfy", "src", "run_en.sh"), "#");

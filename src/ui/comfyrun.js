@@ -1,4 +1,4 @@
-// 인물 → Dusk Comfy 일괄 생성: SDStudio로 보내기(외모·복장 태그, 복장별 SD 캐릭터와 씬)를 먼저 하고,
+// 인물 → Comfy공방 일괄 생성: SDStudio로 보내기(외모·복장 태그, 복장별 SD 캐릭터와 씬)를 먼저 하고,
 // SD 스튜디오와 같은 규칙으로 그릴 목록을 펼쳐(planComfy) 한 번에 맡긴다. 지켜보기·SD 스튜디오에 붙이기는 comfyjobs.js(봇에는 SD 스튜디오에서 골라 넣음).
 import { sendToSd } from "./sdlink.js";
 import { comfyStatus, startBatch, planComfy } from "./comfylink.js";
@@ -7,7 +7,7 @@ import { addComfyJob } from "./comfyjobs.js";
 // env: { api, target, name, p, outfits, progress(text) }, opt: { count: 씬마다 몇 장(조합마다) }
 export async function comfyBatch(env, opt = {}) {
   const s = await comfyStatus();
-  if (!s.running) throw new Error("Dusk Comfy가 켜져 있지 않아요. 설정 › 로컬 그림에서 설치·실행해 주세요.");
+  if (!s.running) throw new Error("Comfy공방이 켜져 있지 않아요. 설정 › 로컬 그림에서 설치·실행해 주세요.");
   env.progress?.("외모·복장을 태그로 바꾸는 중…");
   const r = await sendToSd(env);
   const { items, capped } = planComfy(r.project, r.fits, { count: opt.count ?? 1 });
@@ -16,6 +16,6 @@ export async function comfyBatch(env, opt = {}) {
   const b = await startBatch({ character: r.who, items, meta: { target: env.target } });
   env.p.comfyBatch = { id: b.id, who: r.who, at: Date.now() };
   addComfyJob({ id: b.id, who: r.who, name: env.name, target: env.target, total: b.total });
-  env.progress?.(`Dusk Comfy에 ${b.total}장을 맡겼어요`);
+  env.progress?.(`Comfy공방에 ${b.total}장을 맡겼어요`);
   return { id: b.id, total: b.total, who: r.who, capped };
 }

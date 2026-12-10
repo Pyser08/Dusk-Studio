@@ -59,7 +59,7 @@ export async function openAssetStudio(ctx, target, sd) {
   if (st.sceneId && !P.sceneOf(proj, st.charId, st.sceneId)) st.sceneId = null;
   const sel = new Set();
   const bytesCache = new Map(), thumbUrls = new Map();
-  let saveT = null, lazy = null, loreT = null;
+  let saveT = null, lazy = null, loreT = null, dead = false;   // dead: 닫힌 화면 — 옛 프로젝트로 다시 저장하지 않게
   const q = { running: false, done: 0, total: 0, ctl: null, workers: 1, cellar: null };
   const cs = ctx.cellar ? createCellarSd(ctx.api, { cellar: ctx.cellar }) : null;   // 2.2.0: Cellar가 있으면 Cellar가 대신 그림
   const hist = createHistory();
@@ -85,7 +85,7 @@ export async function openAssetStudio(ctx, target, sd) {
     set(next, { undo = true } = {}) { if (undo && next !== proj) { hist.push(proj, { typing: globalThis.event?.type === "input" }); } proj = next; clearTimeout(saveT); saveT = setTimeout(() => S.persist(), 500); },
     undo() { const prev = hist.undo(proj); if (!prev) { S.toast("되돌릴 것이 없어요"); return; } proj = prev; afterJump(); },
     redo() { const nx = hist.redo(proj); if (!nx) { S.toast("다시 할 것이 없어요"); return; } proj = nx; afterJump(); },
-    persist() { clearTimeout(saveT); botDirty = true; return sd.saveProject(target, proj).catch((e) => { if (Date.now() - (S._saveErrAt ?? 0) < 30000) return; S._saveErrAt = Date.now(); ctx.toast(`저장하지 못했어요: ${e?.message ?? e}`, { error: true }); }); },
+    persist() { clearTimeout(saveT); if (dead) return Promise.resolve(); botDirty = true; return sd.saveProject(target, proj).catch((e) => { if (Date.now() - (S._saveErrAt ?? 0) < 30000) return; S._saveErrAt = Date.now(); ctx.toast(`저장하지 못했어요: ${e?.message ?? e}`, { error: true }); }); },
     toast: (t, o) => ctx.toast(t, o),
     curChar: () => (st.charId ? P.charOf(proj, st.charId) : null),
     curScene: () => (st.charId && st.sceneId ? P.sceneOf(proj, st.charId, st.sceneId) : null),
@@ -1526,6 +1526,8 @@ export async function openAssetStudio(ctx, target, sd) {
     el.hidden = false; S.paint(); el.focus();
   }
   function finish() {
+    dead = true; clearTimeout(saveT);
+    removeEventListener?.("pagehide", onPageHide); document.removeEventListener?.("visibilitychange", onHidden);
     clearInterval(botTimer); clearTimeout(loreT);
     LIVE.delete(liveKey); document.removeEventListener("keydown", docKey);
     removeEventListener?.("focus", refull); document.removeEventListener?.("visibilitychange", refull);
@@ -1590,8 +1592,11 @@ export async function openAssetStudio(ctx, target, sd) {
    // 열 때 로어북에서 새로 만든 폴더 가져오기
   const live = { el, close, S, reopen };
   LIVE.set(liveKey, live);
-  addEventListener?.("pagehide", () => S.persist());
-  document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "hidden") S.persist(); });
+  // 창을 숨기거나 앱을 끌 때 저장. 닫을 때(finish) 떼어야 한다 — 안 떼면 닫힌 화면이 처음 열 때의 옛 프로젝트로
+  // 덮어써서, 끄고 켜면 새로 만든 캐릭터·씬이 사라졌다(기기 복사본이 빈 옛 상태로 '더 최근'이 됨)
+  const onPageHide = () => S.persist(), onHidden = () => { if (document.visibilityState === "hidden") S.persist(); };
+  addEventListener?.("pagehide", onPageHide);
+  document.addEventListener?.("visibilitychange", onHidden);
   // 창 포커스를 잃었다 돌아오면 호스트가 사이드바를 다시 꺼내므로, 열려 있는 동안 전체 화면을 다시 요청한다
   const refull = () => { if (!el.hidden && el.isConnected && document.visibilityState !== "hidden") ctx.api.showContainer?.("fullscreen")?.catch?.(() => {}); };
   addEventListener?.("focus", refull); document.addEventListener?.("visibilitychange", refull);

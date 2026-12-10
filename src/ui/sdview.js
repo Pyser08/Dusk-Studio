@@ -96,7 +96,7 @@ async function run(cur, env, onlySid = null) {
     for (const [k, job] of jobs.entries()) {
       if (q.ctl.signal.aborted) break;
       const c = P.charOf(cur.proj, job.cid), sc = P.sceneOf(cur.proj, job.cid, job.sid); if (!c || !sc) continue;
-      const s = cur.proj.settings, prompt = buildPrompt({ top: s.top, own: P.ownPrompt(cur.proj, c), middle: P.middleFor(sc, job.combo), back: s.back }, cur.proj.pieces), uc = buildNegative(s.neg, cur.proj.pieces), { width, height } = P.sizeFor(s.size, sc);
+      const s = cur.proj.settings, prompt = buildPrompt({ top: s.top, own: P.ownPrompt(cur.proj, c), middle: P.middleFor(sc, job.combo), back: s.back }, cur.proj.pieces), uc = buildNegative(P.negFor(s.neg, sc), cur.proj.pieces), { width, height } = P.sizeFor(s.size, sc);
       const body = buildGenerateBody({ prompt, uc, width, height, seed: P.seedFor(s.seed, k), settings: s.sampling, chars: s.chars.filter((x) => x.on) });
       let data;
       for (let t = 0; ; t++) { try { data = await S.sd.image(body, { signal: q.ctl.signal, label: "sdview" }); break; } catch (e) { if (isStopError(e) || q.ctl.signal.aborted || t >= 2 || /토큰|Anlas/.test(e?.message)) throw e; q.err = `다시 시도 ${t + 1}번째`; env.redraw(); await new Promise((r) => setTimeout(r, 1500 * (t + 1))); } }
@@ -151,6 +151,7 @@ export function sdSheet(p, env) {
   return [
     lab("씬 이름", inp(sc.name, (v) => quiet(P.updateScene(cur.proj, c.id, sc.id, { name: v }))), env.kind === "module" ? null : "봇에 감정 이미지로 넣으면 이 이름이 돼요."),
     ...slotEls,
+    lab("씬 네거티브", area(sc.neg ?? "", (v) => quiet(P.updateScene(cur.proj, c.id, sc.id, { neg: v })), "이 씬에만 더 뺄 것 (예: open mouth, tears)", 2), "그림 설정의 네거티브 뒤에 붙어요."),
     h("div", { class: "row tight" }, B("조합 열 추가", () => set(cur, P.setSlots(cur.proj, c.id, sc.id, [...slots, [{ prompt: "", on: true }]]), env), "flat", "plus"), slots.length > 1 ? B("마지막 열 빼기", () => set(cur, P.setSlots(cur.proj, c.id, sc.id, slots.slice(0, -1)), env), "flat") : null),
     h("div", { class: "row tight sdrow" }, h("span", { class: "mu small" }, `예약 ${sc.reserve}장 · 1장 = 조합 ${combinationCount(sc.slots)}장`), I("x", "예약 하나 빼기", () => set(cur, P.setReserve(cur.proj, c.id, sc.id, sc.reserve - 1), env)), B("+ 예약", () => set(cur, P.setReserve(cur.proj, c.id, sc.id, sc.reserve + 1), env), "flat"), B("지금 그리기", () => run(cur, env, sc.id), "pri")),
     sec(`그림 ${ims.length}장`, ims.length ? h("div", { class: "sdgal" }, ims.map((im) => h("figure", { class: (im.fav ? "fav " : "") + (im.sent ? "sent" : "") },
@@ -164,9 +165,9 @@ function bulkSheet(cur, env, { lab, area, inp, sec }) {
   const cnt = h("small", { class: "mu" }), recount = () => { cnt.textContent = `${picked().length}/${chars.length}명 · 같은 이름 씬이 이미 있는 캐릭터는 건너뛰어요.`; }; recount();
   const go = (next, msg) => { set(cur, next, env); if (msg) toast(msg); };
   const who = h("div", { class: "sdbw" }, chars.map((c) => h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !S.off.has(c.id), onchange: (e) => { e.target.checked ? S.off.delete(c.id) : S.off.add(c.id); recount(); } }), c.name || "(이름 없음)")));
-  const nm = { v: "" }, pr = { v: "" };
+  const nm = { v: "" }, pr = { v: "" }, ng = { v: "" };
   const added = (r, what) => (r.added ? `${what}: ${r.added}개 넣었어요` + (r.skipped ? ` (이미 있어 ${r.skipped}개 건너뜀)` : "") : "고른 캐릭터에 이미 다 있어요");
-  const addOne = () => { if (!nm.v.trim()) return toast("씬 이름을 써 주세요", { bad: true }); const cids = picked(); if (!cids.length) return toast("캐릭터를 하나 이상 골라 주세요", { bad: true }); const r = BK.addSceneAll(cur.proj, { name: nm.v, prompt: pr.v }, cids); go(r.project, added(r, `‘${nm.v.trim()}’`)); };
+  const addOne = () => { if (!nm.v.trim()) return toast("씬 이름을 써 주세요", { bad: true }); const cids = picked(); if (!cids.length) return toast("캐릭터를 하나 이상 골라 주세요", { bad: true }); const r = BK.addSceneAll(cur.proj, { name: nm.v, prompt: pr.v, neg: ng.v }, cids); go(r.project, added(r, `‘${nm.v.trim()}’`)); };
   const rows = BK.sceneTable(proj), total = rows.reduce((n, r) => n + r.reserve, 0);
   const row = (r) => h("div", { class: "sdbk" },
     h("div", { class: "sdbk-h" }, h("b", { class: "ell grow", title: r.name }, r.name),
@@ -176,7 +177,8 @@ function bulkSheet(cur, env, { lab, area, inp, sec }) {
       I("more", "이 씬 한번에 고치기", (e) => env.menu(e.currentTarget, [
         { t: "이름 모두 바꾸기", icon: "edit", on: async () => { const n = await ask("새 씬 이름 (같은 이름 씬 모두)", r.name); if (n && n.trim()) go(BK.renameAll(cur.proj, r.key, n), `${r.have}개 씬 이름을 바꿨어요`); } },
         r.missing.length ? { t: `빠진 캐릭터에 채우기 (${r.missing.length}명)`, icon: "plus", on: () => { const x = BK.fillMissing(cur.proj, r.key); go(x.project, `${x.added}명에게 ‘${r.name}’을 넣었어요`); } } : null,
-        r.have > 1 ? { t: "이 캐릭터의 프롬프트를 모두에게", icon: "copy", sub: r.cells.filter((x) => x.sc).map((x) => ({ t: x.c.name || "(이름 없음)", on: () => go(BK.copyPromptAll(cur.proj, r.key, x.c.id), `‘${x.c.name}’의 ‘${r.name}’ 프롬프트로 맞췄어요`) })) } : null,
+        r.have > 1 ? { t: "이 캐릭터의 프롬프트·네거티브를 모두에게", icon: "copy", sub: r.cells.filter((x) => x.sc).map((x) => ({ t: x.c.name || "(이름 없음)", on: () => go(BK.copyPromptAll(cur.proj, r.key, x.c.id), `‘${x.c.name}’의 ‘${r.name}’ 프롬프트·네거티브로 맞췄어요`) })) } : null,
+        { t: "네거티브 모두 바꾸기", icon: "edit", on: async () => { const first = r.cells.find((x) => x.sc?.neg)?.sc.neg ?? ""; const n = await ask(`‘${r.name}’ 씬 네거티브 (같은 이름 씬 모두, 비우면 지움)`, first); if (n === undefined || n === null) return; go(BK.setNegAll(cur.proj, r.key, n), n.trim() ? `${r.have}개 씬의 네거티브를 바꿨어요` : `${r.have}개 씬의 네거티브를 지웠어요`); } },
         "-",
         { t: `모두 지우기 (${r.have}개)`, icon: "trash", bad: true, on: async () => { if (!(await sure(`모든 캐릭터에서 씬 ‘${r.name}’ ${r.have}개를 지울까요?${r.images ? ` 그림 목록 ${r.images}장도 빠져요(봇에 넣은 그림은 남아요).` : ""}`))) return; go(BK.removeAll(cur.proj, r.key), `‘${r.name}’ ${r.have}개를 지웠어요`); } }]))),
     r.missing.length ? h("small", { class: "mu" }, "없음: " + r.missing.map((c) => c.name || "(이름 없음)").join(", ")) : null);
@@ -190,6 +192,7 @@ function bulkSheet(cur, env, { lab, area, inp, sec }) {
       h("div", { class: "f" }, h("span", {}, "넣을 캐릭터"), who, cnt),
       lab("씬 이름", inp("", (v) => { nm.v = v; }, "예: sleep (감정 이미지 이름이 돼요)")),
       lab("씬 프롬프트", area("", (v) => { pr.v = v; }, "예: sleeping, closed eyes (비워도 돼요)")),
+      lab("씬 네거티브", area("", (v) => { ng.v = v; }, "예: open eyes (비워도 돼요)", 2), "그림 설정의 네거티브 뒤에 붙어요."),
       h("div", { class: "row tight" }, B("추가", addOne, "pri", "plus"), B("감정 세트 모두에게", () => { const cids = picked(); if (!cids.length) return toast("캐릭터를 하나 이상 골라 주세요", { bad: true }); const r = BK.addScenesAll(cur.proj, EMOTIONS.map(([name, prompt]) => ({ name, prompt })), cids); go(r.project, added(r, "감정 씬")); }, "flat"))),
     sec(`씬 ${rows.length}가지 한번에 관리`,
       h("div", { class: "row tight sdrow" }, h("span", { class: "mu small grow" }, total ? `같은 이름 씬끼리 묶었어요 · 예약 합계 ${total}장` : "같은 이름 씬끼리 묶었어요(대소문자 무시)."), total ? B("예약 모두 0", () => go(BK.clearReserves(cur.proj), "예약을 모두 비웠어요"), "flat") : null),

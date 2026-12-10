@@ -18,10 +18,10 @@ export function sceneTable(p) {
 }
 
 // 고른 캐릭터(기본: 모두)에 씬 추가. 이미 같은 이름이 있는 캐릭터는 건너뜀
-export function addSceneAll(p, { name, prompt = "" }, cids = null) {
+export function addSceneAll(p, { name, prompt = "", neg = "" }, cids = null) {
   const key = keyOf(name); if (!key) return { project: p, added: 0, skipped: 0 };
   let added = 0, skipped = 0;
-  for (const c of pickChars(p, cids)) { if (findIn(P.charOf(p, c.id), key)) { skipped++; continue; } p = P.addScene(p, c.id, { name: String(name).trim(), prompt }); added++; }
+  for (const c of pickChars(p, cids)) { if (findIn(P.charOf(p, c.id), key)) { skipped++; continue; } p = P.addScene(p, c.id, { name: String(name).trim(), prompt }); if (String(neg).trim()) p = P.updateScene(p, c.id, P.charOf(p, c.id).scenes.at(-1).id, { neg: String(neg).trim() }); added++; }
   return { project: p, added, skipped };
 }
 export function addScenesAll(p, list, cids = null) {
@@ -42,15 +42,17 @@ export function renameAll(p, key, to) {
   return eachScene(p, key, (q, c, s) => { const others = { scenes: P.charOf(q, c.id).scenes.filter((x) => x.id !== s.id) }; return P.updateScene(q, c.id, s.id, { name: P.uniqueSceneName(others, n) }); });
 }
 export const removeAll = (p, key) => eachScene(p, key, (q, c, s) => P.removeScenes(q, c.id, [s.id]));
-// 한 씬의 프롬프트(조합 열)를 같은 이름 씬 모두에 복사
+// 한 씬의 프롬프트(조합 열)와 씬 네거티브를 같은 이름 씬 모두에 복사
 export function copyPromptAll(p, key, fromCid) {
   const src = findIn(P.charOf(p, fromCid) ?? { scenes: [] }, key); if (!src) return p;
-  return eachScene(p, key, (q, c, s) => (c.id === fromCid ? q : P.setSlots(q, c.id, s.id, structuredClone(src.slots))));
+  return eachScene(p, key, (q, c, s) => (c.id === fromCid ? q : P.updateScene(P.setSlots(q, c.id, s.id, structuredClone(src.slots)), c.id, s.id, { neg: src.neg ?? "" })));
 }
+// 같은 이름 씬 모두의 씬 네거티브를 하나로(빈 값이면 지움)
+export const setNegAll = (p, key, neg) => eachScene(p, key, (q, c, s) => P.updateScene(q, c.id, s.id, { neg: String(neg ?? "").trim() }));
 // 빠진 캐릭터에 채우기: 이미 있는 씬 하나의 프롬프트를 그대로
 export function fillMissing(p, key) {
   const row = sceneTable(p).find((r) => r.key === key); if (!row?.have) return { project: p, added: 0 };
   const src = row.cells.find((x) => x.sc).sc; let added = 0;
-  for (const c of row.missing) { p = P.addScene(p, c.id, { name: src.name }); const ns = P.charOf(p, c.id).scenes.at(-1); p = P.setSlots(p, c.id, ns.id, structuredClone(src.slots)); added++; }
+  for (const c of row.missing) { p = P.addScene(p, c.id, { name: src.name }); const ns = P.charOf(p, c.id).scenes.at(-1); p = P.updateScene(P.setSlots(p, c.id, ns.id, structuredClone(src.slots)), c.id, ns.id, { neg: src.neg ?? "" }); added++; }
   return { project: p, added };
 }

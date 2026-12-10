@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as P from "../vendor/atelier/src/engine/sdstudio/project.js";
-import { sceneTable, addSceneAll, addScenesAll, reserveAll, clearReserves, renameAll, removeAll, copyPromptAll, fillMissing, keyOf } from "../src/ui/sdbulk.js";
+import { sceneTable, addSceneAll, addScenesAll, reserveAll, clearReserves, renameAll, removeAll, copyPromptAll, fillMissing, keyOf, setNegAll } from "../src/ui/sdbulk.js";
 
 const base = () => {
   let p = P.emptyProject();
@@ -55,4 +55,22 @@ test("프롬프트를 같은 이름 씬 모두에 복사, 빠진 캐릭터 채�
   assert.equal(r.added, 2);
   assert.deepEqual([a, c].map((x) => P.charOf(r.project, x.id).scenes.at(-1).slots[0][0].prompt), ["angry", "angry"]);
   assert.equal(P.charOf(r.project, b.id).scenes.length, 2, "원래 있던 캐릭터는 그대로");
+});
+test("씬 네거티브: 추가 때 넣고, 모두 바꾸기, 복사·채우기에도 따라감", () => {
+  let p = base(); const [a, b, c] = p.chars;
+  const r = addSceneAll(p, { name: "sleep", prompt: "sleeping", neg: " open eyes " });
+  assert.deepEqual(r.project.chars.map((x) => x.scenes.at(-1).neg), ["open eyes", "open eyes", "open eyes"]);
+  assert.equal(addSceneAll(p, { name: "x" }).project.chars[0].scenes.at(-1).neg ?? "", "", "비우면 없음");
+  p = setNegAll(p, "smile", "teeth");
+  assert.deepEqual([a, b].map((x) => P.charOf(p, x.id).scenes[0].neg), ["teeth", "teeth"]);
+  p = P.updateScene(p, a.id, P.charOf(p, a.id).scenes[0].id, { neg: "only a" });
+  p = copyPromptAll(p, "smile", a.id); assert.equal(P.charOf(p, b.id).scenes[0].neg, "only a");
+  p = P.updateScene(p, b.id, P.charOf(p, b.id).scenes[1].id, { neg: "calm" });
+  const f = fillMissing(p, "angry"); assert.equal(P.charOf(f.project, c.id).scenes.at(-1).neg, "calm");
+  assert.equal(P.negFor("lowres", P.charOf(f.project, c.id).scenes.at(-1)), "lowres, calm", "그릴 때 전체 네거티브 뒤에 붙음");
+});
+test("그림 보기가 그릴 때 씬 네거티브를 씀", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../src/ui/sdview.js", import.meta.url), "utf8");
+  assert.match(src, /uc = buildNegative\(P\.negFor\(s\.neg, sc\), cur\.proj\.pieces\)/);
+  assert.match(src, /lab\("씬 네거티브", area\(sc\.neg/);
 });

@@ -1,11 +1,12 @@
-// 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 시험할 때의 나
+// 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 맨 앞 지침 / 시험할 때의 나
 import { h, B, I, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
 import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, isCopilot, vertexKey, normalizeRisu64 } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
+import { readPrefix, savePrefix } from "./prefix.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
-const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["risu64", "Risu64 후킹"], ["refs", "참고 자료"], ["me", "시험할 때의 나"], ["comfy", "로컬 그림"]];
+const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["risu64", "Risu64 후킹"], ["refs", "참고 자료"], ["prefix", "맨 앞 지침"], ["me", "시험할 때의 나"], ["comfy", "로컬 그림"]];
 const LS_OFF = "dusk.fragOff", LS_REFS = "dusk.userRefs";
 const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "") ?? d; } catch { return d; } };
 
@@ -233,6 +234,17 @@ export function openSettings(env, tab = "conn") {
         card("변환 범위와 예외", h("div", { class: "row tight" }, ...[["characterDesc", "캐릭터 설정"], ["context", "대화 기록"], ["userInput", "현재 입력"], ["prequel", "선행 대화"], ["restructure", "재구성 입력"]].map(([k, t]) => check(t, r.scope, k))), check("코드·템플릿·URL·대괄호 구문 보호", r, "preserveSyntax"), textList("그대로 보낼 예외 문구", r.keepPlainText, (v) => { r.keepPlainText = v; }, "대상 단어와 겹쳐도 변환하지 않아요.", 3)),
         card("지침과 프롬프트 훅", check("디코딩 지침 추가", r, "directiveEnabled"), select("지침 위치", r, "directivePlacement", [["merge_system", "시스템 지침에 합치기"], ["top", "시스템 메시지 맨 앞"], ["bottom_user", "마지막 사용자 메시지 뒤"], ["none", "추가하지 않음"]]), fld("직접 작성한 지침", h("textarea", { rows: 4, value: r.customDirective, placeholder: "비우면 자동 디코딩 지침을 사용해요", oninput: (e) => { r.customDirective = e.target.value; save(); } })), check("선행 대화 삽입", r, "prequelEnabled"), fld("선행 대화 내용", h("textarea", { rows: 4, value: r.prequelText, placeholder: "{{history}} · {{user_input}} 사용 가능", oninput: (e) => { r.prequelText = e.target.value; save(); } }), "최근 대화 최대 8개를 {{history}}에 넣어요."), check("현재 입력 재구성", r, "restructureEnabled"), fld("재구성 템플릿", h("textarea", { rows: 4, value: r.restructureTemplate, placeholder: "요청: {{user_input}}", oninput: (e) => { r.restructureTemplate = e.target.value; save(); } }), "{{user_input}} 자리에 현재 사용자 입력이 들어갑니다.")),
       ];
+    },
+    // 맨 앞 지침: 모든 AI 작업 요청의 맨 앞에 넣는 내 지침 (prefix.js · host.js callLLM)
+    prefix: () => {
+      const p = readPrefix(), count = h("small", { class: "mu" }), put = () => { savePrefix(p); count.textContent = `${p.text.trim().length.toLocaleString("ko-KR")}자${p.on && p.text.trim() ? " · 넣는 중" : p.text.trim() ? " · 꺼 둠" : ""}`; };
+      put();
+      return [h("p", { class: "mu" }, "여기 쓴 지침을 AI에게 일을 시킬 때마다 요청의 맨 앞(다른 모든 지침보다 먼저)에 넣어요. AI 제작·부분 수정·블럭·설정 검사·수정안 설명 등 모든 AI 작업에, 메인·보조 모델 모두 들어가요. 시험 대화(롤플레이)에는 들어가지 않아요."),
+        card("맨 앞 지침",
+          h("label", { class: "ck" }, h("input", { type: "checkbox", checked: p.on, onchange: (e) => { p.on = e.target.checked; put(); } }), "AI 작업마다 맨 앞에 넣기"),
+          h("textarea", { rows: 12, value: p.text, spellcheck: false, placeholder: "예: 답은 늘 한국어로. 설정을 새로 지어내기 전에 먼저 물어봐. 문체는 담백하게.", "aria-label": "맨 앞 지침 내용", oninput: (e) => { p.text = e.target.value; put(); } }),
+          count,
+          h("p", { class: "mu small" }, "앱이 붙이는 작업 지침보다 먼저 읽혀요. 답 형식(JSON 등)을 바꾸라는 지침은 앱이 답을 못 읽게 만들 수 있어요."))];
     },
     refs: () => {
       const off = new Set(readJson(LS_OFF, [])), mine = readJson(LS_REFS, []);

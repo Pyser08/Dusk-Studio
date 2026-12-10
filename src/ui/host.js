@@ -1,6 +1,7 @@
 // Dusk 코드(AI 제작·SDStudio)가 기대하는 risuai API를 엔진 위에 얹는다.
 export const E = () => globalThis.duskEngine;
 import { normalizeAi, dbFields } from "./aisettings.js";
+import { withPrefix } from "./prefix.js";
 export let secrets = {};
 const enc = new TextEncoder(), dec = new TextDecoder();
 export async function loadSecrets() { secrets = (await duskHost.loadSecrets()) ?? {}; secrets.local ??= {}; secrets.api = normalizeAi(secrets.api ?? {}); }
@@ -49,7 +50,7 @@ function withSub(fn) {
   const run = async () => { const d = E().DBState.db, F = E().LLMFormat, sub = dbFields(secrets.api, "sub", F), main = dbFields(secrets.api, "main", F); if (!sub || !main) return fn(); Object.assign(d, sub); try { return await fn(); } finally { Object.assign(d, main); } };
   const p = subQ.then(run, run); subQ = p.catch(() => {}); return p;
 }
-const callLLM = async (o) => { const r = await E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel, forceStreaming: true }, o.mode ?? "model"); return relay(r, () => E().requestChatDataMain({ formated: o.messages, bias: {}, staticModel: o.staticModel }, o.mode ?? "model")); };
+const callLLM = async (o) => { const formated = withPrefix(o.messages); const r = await E().requestChatDataMain({ formated, bias: {}, staticModel: o.staticModel, forceStreaming: true }, o.mode ?? "model"); return relay(r, () => E().requestChatDataMain({ formated, bias: {}, staticModel: o.staticModel }, o.mode ?? "model")); };
 export function makeApi(changed) {
   const snap = (x) => E().snap(x), db = () => E().DBState.db;
   const noop = async () => {};

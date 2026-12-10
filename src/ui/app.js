@@ -278,7 +278,7 @@ function home() {
 const tileMenu = (a, o, kind, i) => menu(a, [{ t: "열기", icon: "edit", on: () => enter(kind, i) }, { t: "복제", icon: "copy", on: () => { const c = snap(o); c.name += " 사본"; if (kind === "bot") { c.chaId = E().v4(); c.chats = [{ id: E().v4(), message: [], note: "", name: "시험 1", localLore: [], fmIndex: -1 }]; c.chatPage = 0; } else if (kind === "plugin") c.name += "_copy"; else c.id = E().v4(); arrFor(kind).push(c); E().checkCharOrder(); dirty(); draw(); } }, "-", { t: "삭제", icon: "trash", bad: true, on: () => remove(kind, i) }]);
 async function remove(kind, i) { const a = arrFor(kind); if (!(await sure(`‘${a[i].name}’을(를) 삭제할까요? 되돌릴 수 없어요.`))) return; a.splice(i, 1); if (kind === "bot") E().checkCharOrder(); S.home = true; S.open = null; S.i = 0; dirty(); draw(); }
 function settings(tab) { return openSettings(setEnv(), typeof tab === "string" ? tab : undefined); }
-const setEnv = () => ({ secrets, saveSecrets, applyApi, db, selectedCharacter: () => db().characters[E().get(E().selectedCharID)], dirty, per, f, ck, two, B, I, h, toast, fail, sure, drawTest, draw, img, hueOf, openPersona: (i) => enter("persona", i) });
+const setEnv = () => ({ secrets, saveSecrets, applyApi, db, selectedCharacter: () => db().characters[E().get(E().selectedCharID)], dirty, per, f, ck, two, B, I, h, toast, fail, sure, drawTest, draw, img, hueOf, openPersona: (i) => enter("persona", i), pick, download: (n, b) => E().downloadFile(n, b) });
 // Claude Code·Claude 앱·Codex가 이 앱을 도구로 쓰게: 켜면 127.0.0.1에서만 받고, 토큰이 맞아야 한다
 // ---- 작업판 ----
 const K = () => F(S.kind), WHEN = [["editdisplay", "디스플레이 수정"], ["editoutput", "출력문 수정"], ["editinput", "입력문 수정"], ["editprocess", "리퀘스트 데이터 수정"], ["edittrans", "번역문 수정"], ["disabled", "비활성화됨"]];

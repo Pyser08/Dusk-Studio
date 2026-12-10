@@ -3,7 +3,7 @@ import { h, B, I, ic, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
 import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, isCopilot, vertexKey, normalizeRisu64 } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
-import { readPrefix, savePrefix, newPreset, newItem, activePreset, prefixText, moveItem } from "./prefix.js";
+import { readPrefix, savePrefix, newPreset, newItem, activePreset, prefixText, moveItem, exportPresets, parsePresets, addPresets } from "./prefix.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
 const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["risu64", "Risu64 후킹"], ["refs", "참고 자료"], ["prefix", "맨 앞 지침"], ["me", "페르소나"], ["comfy", "로컬 그림"]];
@@ -244,10 +244,19 @@ export function openSettings(env, tab = "conn") {
       const cur = activePreset(P);
       const pick = h("select", { "aria-label": "쓸 프리셋", onchange: (e) => { P.active = e.target.value; redo(); } },
         h("option", { value: "", selected: !P.active }, "끔 (넣지 않음)"), ...P.presets.map((p) => h("option", { value: p.id, selected: p.id === P.active }, p.name || "이름 없는 프리셋")));
+      const fileName = (n) => (String(n || "프리셋").replace(/[\\/:*?"<>|]+/g, "_").trim() || "프리셋") + ".dusk-prefix.json";
+      const saveOut = (list, n) => { try { env.download(fileName(n), new TextEncoder().encode(exportPresets(list))); toast(`프리셋 ${list.length}개를 내보냈어요`); } catch (e) { fail("내보내지 못했어요: " + (e?.message ?? e)); } };
+      const importFile = async () => { const [file] = await env.pick(".json,.txt,.md,application/json,text/plain"); if (!file) return;
+        try { const list = parsePresets(await file.text(), file.name.replace(/\.(dusk-prefix\.)?(json|txt|md)$/i, "") || "가져온 프리셋"); addPresets(P, list); P.active = list[0].id; redo(); toast(`프리셋 ${list.length}개를 가져왔어요`); }
+        catch (e) { fail("가져오지 못했어요: " + (e?.message ?? e)); } };
       const addPreset = (from) => { const p = from ? { ...structuredClone(from), id: newPreset().id, name: (from.name || "프리셋") + " 복사" } : newPreset("새 프리셋"); if (from) p.items = p.items.map((x) => ({ ...x, id: newItem().id })); P.presets.push(p); P.active = p.id; redo(); };
       const nameRow = cur ? h("div", { class: "sp-pf-h" }, h("small", { class: "mu" }, "이름"), h("input", { type: "text", value: cur.name, "aria-label": "프리셋 이름", oninput: (e) => { cur.name = e.target.value; put(); const o = [...pick.options].find((x) => x.value === cur.id); if (o) o.textContent = cur.name || "이름 없는 프리셋"; } }), I("trash", "프리셋 지우기", async () => { if (!(await sure(`‘${cur.name || "이 프리셋"}’ 프리셋을 지울까요?`))) return; P.presets = P.presets.filter((p) => p !== cur); P.active = ""; redo(); })) : null;
       const head = card("프리셋",
-        h("div", { class: "sp-pf-h" }, pick, B("새 프리셋", () => addPreset(null), "", "plus"), cur ? B("복제", () => addPreset(cur), "", "copy") : null),
+        h("div", { class: "sp-pf-h" }, pick, B("새 프리셋", () => addPreset(null), "", "plus"), cur ? B("복제", () => addPreset(cur), "", "copy") : null,
+          I("more", "가져오기·내보내기", (e) => menu(e.currentTarget, [
+            { t: "파일에서 가져오기", icon: "in", on: importFile },
+            ...(cur ? [{ t: `‘${cur.name || "이 프리셋"}’ 내보내기`, icon: "out", on: () => saveOut([cur], cur.name) }] : []),
+            ...(P.presets.length > 1 ? [{ t: `프리셋 모두 내보내기 (${P.presets.length}개)`, icon: "out", on: () => saveOut(P.presets, "맨 앞 지침 프리셋") }] : [])]))),
         nameRow, stat);
       if (!cur) { put(); return [h("p", { class: "mu" }, "여기 쓴 지침을 AI에게 일을 시킬 때마다 요청의 맨 앞(다른 모든 지침보다 먼저)에 넣어요. AI 제작·부분 수정·블럭·설정 검사·수정안 설명 등 모든 AI 작업에, 메인·보조 모델 모두 들어가요. 시험 대화(롤플레이)에는 들어가지 않아요."), head, P.presets.length ? null : h("p", { class: "mu small" }, "‘새 프리셋’으로 지침 묶음을 만들어 보세요. 프리셋을 여러 개 두고 골라 쓰거나, ‘끔’으로 통째로 뺄 수 있어요.")]; }
       const items = cur.items;

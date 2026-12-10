@@ -45,3 +45,28 @@ export function withPrefix(messages, p = readPrefix()) {
   if (first?.role === "system" && typeof first.content === "string") return [{ ...first, content: t + "\n\n" + first.content }, ...rest];
   return [{ role: "system", content: t }, ...messages];
 }
+
+// 내보내기·가져오기: 파일 하나에 프리셋 여러 개. id는 파일에 넣지 않고 가져올 때 새로 붙인다
+export const PREFIX_FILE = "dusk.prefixPresets";
+export function exportPresets(list) {
+  return JSON.stringify({ type: PREFIX_FILE, version: 1, presets: list.map((p) => ({ name: p.name, items: p.items.map((x) => ({ name: x.name, text: x.text, on: x.on })) })) }, null, 2);
+}
+// 받는 모양: 내보낸 파일 / 프리셋 하나·배열 / 이 앱의 저장값 통째 / 예전 {on,text} / 그냥 글(.txt) → 칸 하나
+export function parsePresets(src, fallbackName = "가져온 프리셋") {
+  const raw = String(src ?? "").replace(/^﻿/, "");
+  let v; try { v = JSON.parse(raw); } catch { v = undefined; }
+  if (v === undefined) { if (!raw.trim()) throw new Error("빈 파일이에요"); return [newPreset(fallbackName, [newItem("", raw.trim(), true)])]; }
+  const asPreset = (p, i) => { if (!p || typeof p !== "object") return null; const items = Array.isArray(p.items) ? p.items : typeof p.text === "string" ? [{ name: "", text: p.text, on: true }] : null; if (!items) return null;
+    return newPreset(String(p.name ?? "").trim() || (i ? `${fallbackName} ${i + 1}` : fallbackName), items.filter((x) => x && typeof x === "object").map((x) => newItem(String(x.name ?? ""), String(x.text ?? x.content ?? ""), x.on !== false && x.enabled !== false))); };
+  const list = Array.isArray(v) ? v : Array.isArray(v?.presets) ? v.presets : [v];
+  const out = list.map(asPreset).filter(Boolean);
+  if (!out.length) throw new Error("맨 앞 지침 프리셋 파일이 아니에요");
+  out.forEach((p) => { if (!p.items.length) p.items.push(newItem()); });
+  return out;
+}
+// 같은 이름이 있으면 ' (2)'처럼 붙여 섞이지 않게
+export function addPresets(P, list) {
+  const names = new Set(P.presets.map((p) => p.name));
+  for (const p of list) { let n = p.name, k = 2; while (names.has(n)) n = `${p.name} (${k++})`; p.name = n; names.add(n); P.presets.push(p); }
+  return list.length;
+}

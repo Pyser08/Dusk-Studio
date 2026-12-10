@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
-const { readPrefix, savePrefix, withPrefix, prefixText, newPreset, newItem, moveItem, normalizePrefix } = await import("../src/ui/prefix.js");
+const { readPrefix, savePrefix, withPrefix, prefixText, newPreset, newItem, moveItem, normalizePrefix, exportPresets, parsePresets, addPresets } = await import("../src/ui/prefix.js");
 
 const setup = () => {
   const a = newPreset("작업용", [newItem("말투", "담백하게", true), newItem("금지", "새 설정 지어내지 마", false), newItem("언어", "한국어로", true)]);
@@ -44,6 +44,29 @@ test("저장·읽기, 예전 모양({on,text})은 '기본' 프리셋으로", () 
   assert.equal(normalizePrefix({ on: false, text: "옛 지침" }).active, "");
   assert.equal(normalizePrefix({ active: "없는 id", presets: [] }).active, "");
   mem.set("dusk.prefixPrompt", "{깨짐"); assert.deepEqual(readPrefix(), { active: "", presets: [] });
+});
+test("내보내기 → 가져오기: 이름·칸·켜짐·순서 그대로, id는 새로", () => {
+  const p = setup(), file = exportPresets(p.presets);
+  assert.doesNotMatch(file, /"id"/);
+  const back = parsePresets(file);
+  assert.equal(back.length, 2); assert.equal(back[0].name, "작업용");
+  assert.deepEqual(back[0].items.map((x) => [x.name, x.text, x.on]), [["말투", "담백하게", true], ["금지", "새 설정 지어내지 마", false], ["언어", "한국어로", true]]);
+  assert.notEqual(back[0].id, p.presets[0].id);
+  assert.equal(prefixText({ active: back[0].id, presets: back }), "담백하게\n\n한국어로");
+});
+test("가져오기: 여러 모양을 받고, 아닌 건 거절", () => {
+  assert.equal(parsePresets("그냥 글 지침\n둘째 줄", "메모")[0].items[0].text, "그냥 글 지침\n둘째 줄");
+  assert.equal(parsePresets("그냥 글", "메모")[0].name, "메모");
+  assert.equal(parsePresets(JSON.stringify({ on: true, text: "옛 지침" }))[0].items[0].text, "옛 지침");
+  assert.equal(parsePresets(JSON.stringify({ name: "하나", items: [{ text: "a" }] }))[0].name, "하나");
+  assert.equal(parsePresets(JSON.stringify([{ name: "x", items: [] }]))[0].items.length, 1, "빈 프리셋엔 칸 하나");
+  const saved = setup(); assert.equal(parsePresets(JSON.stringify(saved)).length, 2, "저장값 통째");
+  assert.throws(() => parsePresets(JSON.stringify({ foo: 1 })), /프리셋 파일이 아니에요/);
+  assert.throws(() => parsePresets("   "), /빈 파일/);
+});
+test("같은 이름으로 가져오면 번호를 붙여 따로 둠", () => {
+  const p = setup(), n = addPresets(p, parsePresets(exportPresets([p.presets[0], p.presets[0]])));
+  assert.equal(n, 2); assert.deepEqual(p.presets.map((x) => x.name), ["작업용", "짧게", "작업용 (2)", "작업용 (3)"]);
 });
 test("AI 작업 요청 길목(host.js callLLM)에 연결돼 있음", async () => {
   const src = (await import("node:fs")).readFileSync(new URL("../src/ui/host.js", import.meta.url), "utf8");

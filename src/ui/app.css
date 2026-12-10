@@ -479,3 +479,5 @@ dialog.with-face img.rune{margin:0 auto 6px}dialog.with-face>h3{text-align:cente
 .mgd .mg-opt{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}.mgd .mg-opt label{display:flex;gap:5px;align-items:center;font-size:13px;cursor:pointer}
 .mgd .mg-ai{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.mgd .mg-ai p{margin:0}
 .sp-pf-h{display:flex;align-items:center;gap:6px;margin-bottom:8px}.sp-pf-h .ck{flex:none;display:flex;align-items:center;gap:6px}.sp-pf-h input[type=text],.sp-pf-h select{flex:1;min-width:0}.sp-pf-h .i,.sp-pf-h .b{flex:none}.sp-pf textarea{width:100%}.sp-pf.off textarea,.sp-pf.off input[type=text]{opacity:.5}
+
+.sp-per{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:20px 16px;margin:6px 0 18px}.sp-per .tile .cover{transition:outline-color .15s}.sp-per .tile.on .cover{outline:3px solid var(--ac);outline-offset:3px}.sp-per .tile:not(.on):hover .cover{outline:2px solid var(--ln);outline-offset:3px}

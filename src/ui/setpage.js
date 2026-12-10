@@ -1,12 +1,12 @@
-// 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 맨 앞 지침 / 시험할 때의 나
-import { h, B, I, toast, fail, sure, menu } from "./lib.js";
+// 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 맨 앞 지침 / 페르소나
+import { h, B, I, ic, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
 import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, isCopilot, vertexKey, normalizeRisu64 } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 import { readPrefix, savePrefix, newPreset, newItem, activePreset, prefixText, moveItem } from "./prefix.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
-const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["risu64", "Risu64 후킹"], ["refs", "참고 자료"], ["prefix", "맨 앞 지침"], ["me", "시험할 때의 나"], ["comfy", "로컬 그림"]];
+const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["risu64", "Risu64 후킹"], ["refs", "참고 자료"], ["prefix", "맨 앞 지침"], ["me", "페르소나"], ["comfy", "로컬 그림"]];
 const LS_OFF = "dusk.fragOff", LS_REFS = "dusk.userRefs";
 const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "") ?? d; } catch { return d; } };
 
@@ -278,8 +278,22 @@ export function openSettings(env, tab = "conn") {
           h("div", { class: "row tight" }, B("참고 자료 추가", () => { mine.push({ id: "user." + Math.random().toString(36).slice(2, 8), title: "", keys: "", text: "" }); saveMine(); paint(); }, "flat", "plus"))),
         card("기본 참고 자료 " + list.length + "개", ...list.map(row))];
     },
-    me: () => { const people = h("div"); const pp = () => people.replaceChildren(...(env.db().personas ??= []).map((p, i) => h("details", { class: "opt", open: i === env.db().selectedPersona }, h("summary", {}, p.name + (i === env.db().selectedPersona ? " · 사용 중" : "")), env.ck("이 페르소나로 시험", env.two(() => env.db().selectedPersona === i, (x) => { if (x) env.db().selectedPersona = i; env.per(); }), "v", () => { pp(); env.drawTest(); }), env.f("이름", p, "name", { then: env.per }), env.f("설명", p, "personaPrompt", { area: 1, then: env.per }))));
-      pp(); return [card("시험할 때의 나", people, B("페르소나 추가", () => { env.db().personas.push({ name: "새 페르소나", icon: "", personaPrompt: "", id: globalThis.crypto.randomUUID() }); env.dirty(); pp(); }, "flat", "plus"))]; }
+    // 페르소나: 시험 대화에서 내가 될 페르소나를 카드로 골라요(작품 목록의 페르소나와 같은 것)
+    me: () => {
+      const D = env.db(), list = (D.personas ??= []), sel = () => D.selectedPersona ?? 0;
+      const choose = (i) => { D.selectedPersona = i; env.per(); env.dirty(); env.drawTest(); paint(); };
+      const hue = (t) => env.hueOf(t);
+      const tile = (p, i) => h("button", { class: "tile per" + (i === sel() ? " on" : ""), type: "button", "aria-pressed": String(i === sel()), title: (p.name || "(이름 없음)") + (i === sel() ? " · 시험에 쓰는 중" : " · 눌러서 시험에 쓰기"), onclick: () => choose(i) },
+        h("span", { class: "cover", style: `--h1:${hue(p.name)};--h2:${(hue(p.name) + 60) % 360}` }, p.icon ? env.img(p.icon) : h("span", { class: "ph" }, ic("user")), i === sel() ? h("span", { class: "kindtag" }, "사용 중") : null),
+        h("b", { class: "ell" }, p.name || "(이름 없음)"), h("span", { class: "stats ell" }, String(p.personaPrompt ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || "설명 없음"));
+      const add = h("button", { class: "newtile", type: "button", onclick: () => { list.push({ name: "새 페르소나", icon: "", personaPrompt: "", id: globalThis.crypto.randomUUID() }); choose(list.length - 1); } }, h("span", { class: "cover" }, ic("plus"), h("b", {}, "새 페르소나")));
+      const cur = list[sel()];
+      const edit = cur ? card(null,
+        h("div", { class: "sp-ct" }, h("b", {}, cur.name || "(이름 없음)"), h("small", { class: "mu" }, "시험에 쓰는 중"), h("span", { class: "grow" }), env.openPersona ? B("페르소나 화면에서 자세히", () => { close(); env.openPersona(sel()); }, "flat", "edit") : null),
+        env.f("이름", cur, "name", { then: () => { env.per(); for (const b of document.querySelectorAll(".sp-per .tile.on b, .setpage .sp-ct b")) b.textContent = cur.name || "(이름 없음)"; } }), env.f("설명", cur, "personaPrompt", { area: 1, then: env.per })) : null;
+      return [h("p", { class: "mu" }, "시험 대화에서 내가 될 페르소나를 골라요. 카드를 누르면 바로 바뀌어요. 작품 목록의 페르소나와 같은 것이에요."),
+        h("div", { class: "tiles sp-per" }, ...list.map(tile), add), edit];
+    }
   };
   paint(); document.body.append(page); addEventListener("keydown", esc);
   return Promise.resolve();

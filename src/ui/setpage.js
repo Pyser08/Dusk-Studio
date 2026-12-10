@@ -3,7 +3,7 @@ import { h, B, I, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
 import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, isCopilot, vertexKey, normalizeRisu64 } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
-import { readPrefix, savePrefix } from "./prefix.js";
+import { readPrefix, savePrefix, newPreset, newItem, activePreset, prefixText, moveItem } from "./prefix.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
 
 const TABS = [["conn", "AI 연결"], ["model", "메인·보조 모델"], ["risu64", "Risu64 후킹"], ["refs", "참고 자료"], ["prefix", "맨 앞 지침"], ["me", "시험할 때의 나"], ["comfy", "로컬 그림"]];
@@ -236,15 +236,34 @@ export function openSettings(env, tab = "conn") {
       ];
     },
     // 맨 앞 지침: 모든 AI 작업 요청의 맨 앞에 넣는 내 지침 (prefix.js · host.js callLLM)
+    // 프리셋을 골라 통째로 넣었다 빼고, 프리셋 안의 칸은 추가·켜고 끄기·순서 바꾸기
     prefix: () => {
-      const p = readPrefix(), count = h("small", { class: "mu" }), put = () => { savePrefix(p); count.textContent = `${p.text.trim().length.toLocaleString("ko-KR")}자${p.on && p.text.trim() ? " · 넣는 중" : p.text.trim() ? " · 꺼 둠" : ""}`; };
+      const P = readPrefix(), stat = h("small", { class: "mu" });
+      const put = () => { savePrefix(P); const t = prefixText(P); stat.textContent = t ? `지금 넣는 글 ${t.length.toLocaleString("ko-KR")}자` : P.active ? "켠 칸에 내용이 없어서 넣지 않아요" : "꺼 둠 — 아무것도 넣지 않아요"; };
+      const redo = () => { put(); paint(); };
+      const cur = activePreset(P);
+      const pick = h("select", { "aria-label": "쓸 프리셋", onchange: (e) => { P.active = e.target.value; redo(); } },
+        h("option", { value: "", selected: !P.active }, "끔 (넣지 않음)"), ...P.presets.map((p) => h("option", { value: p.id, selected: p.id === P.active }, p.name || "이름 없는 프리셋")));
+      const addPreset = (from) => { const p = from ? { ...structuredClone(from), id: newPreset().id, name: (from.name || "프리셋") + " 복사" } : newPreset("새 프리셋"); if (from) p.items = p.items.map((x) => ({ ...x, id: newItem().id })); P.presets.push(p); P.active = p.id; redo(); };
+      const nameRow = cur ? h("div", { class: "sp-pf-h" }, h("small", { class: "mu" }, "이름"), h("input", { type: "text", value: cur.name, "aria-label": "프리셋 이름", oninput: (e) => { cur.name = e.target.value; put(); const o = [...pick.options].find((x) => x.value === cur.id); if (o) o.textContent = cur.name || "이름 없는 프리셋"; } }), I("trash", "프리셋 지우기", async () => { if (!(await sure(`‘${cur.name || "이 프리셋"}’ 프리셋을 지울까요?`))) return; P.presets = P.presets.filter((p) => p !== cur); P.active = ""; redo(); })) : null;
+      const head = card("프리셋",
+        h("div", { class: "sp-pf-h" }, pick, B("새 프리셋", () => addPreset(null), "", "plus"), cur ? B("복제", () => addPreset(cur), "", "copy") : null),
+        nameRow, stat);
+      if (!cur) { put(); return [h("p", { class: "mu" }, "여기 쓴 지침을 AI에게 일을 시킬 때마다 요청의 맨 앞(다른 모든 지침보다 먼저)에 넣어요. AI 제작·부분 수정·블럭·설정 검사·수정안 설명 등 모든 AI 작업에, 메인·보조 모델 모두 들어가요. 시험 대화(롤플레이)에는 들어가지 않아요."), head, P.presets.length ? null : h("p", { class: "mu small" }, "‘새 프리셋’으로 지침 묶음을 만들어 보세요. 프리셋을 여러 개 두고 골라 쓰거나, ‘끔’으로 통째로 뺄 수 있어요.")]; }
+      const items = cur.items;
+      const row = (x, i) => h("section", { class: "sp-card sp-pf" + (x.on ? "" : " off") },
+        h("div", { class: "sp-pf-h" },
+          h("label", { class: "ck" }, h("input", { type: "checkbox", checked: x.on, "aria-label": (x.name || `칸 ${i + 1}`) + " 넣기", onchange: (e) => { x.on = e.target.checked; redo(); } }), h("small", { class: "mu" }, `${i + 1}`)),
+          h("input", { type: "text", value: x.name, placeholder: `칸 ${i + 1} 이름 (예: 말투, 금지 사항)`, "aria-label": `칸 ${i + 1} 이름`, oninput: (e) => { x.name = e.target.value; put(); } }),
+          I("up", "위로", () => { if (moveItem(items, i, -1)) redo(); }), I("down", "아래로", () => { if (moveItem(items, i, 1)) redo(); }),
+          I("trash", "칸 지우기", async () => { if (x.text.trim() && !(await sure(`‘${x.name || `칸 ${i + 1}`}’ 칸을 지울까요?`))) return; items.splice(i, 1); redo(); })),
+        h("textarea", { rows: 5, value: x.text, spellcheck: false, placeholder: "AI에게 맨 앞에 알려 줄 지침", "aria-label": `칸 ${i + 1} 내용`, oninput: (e) => { x.text = e.target.value; put(); } }));
       put();
-      return [h("p", { class: "mu" }, "여기 쓴 지침을 AI에게 일을 시킬 때마다 요청의 맨 앞(다른 모든 지침보다 먼저)에 넣어요. AI 제작·부분 수정·블럭·설정 검사·수정안 설명 등 모든 AI 작업에, 메인·보조 모델 모두 들어가요. 시험 대화(롤플레이)에는 들어가지 않아요."),
-        card("맨 앞 지침",
-          h("label", { class: "ck" }, h("input", { type: "checkbox", checked: p.on, onchange: (e) => { p.on = e.target.checked; put(); } }), "AI 작업마다 맨 앞에 넣기"),
-          h("textarea", { rows: 12, value: p.text, spellcheck: false, placeholder: "예: 답은 늘 한국어로. 설정을 새로 지어내기 전에 먼저 물어봐. 문체는 담백하게.", "aria-label": "맨 앞 지침 내용", oninput: (e) => { p.text = e.target.value; put(); } }),
-          count,
-          h("p", { class: "mu small" }, "앱이 붙이는 작업 지침보다 먼저 읽혀요. 답 형식(JSON 등)을 바꾸라는 지침은 앱이 답을 못 읽게 만들 수 있어요."))];
+      return [h("p", { class: "mu" }, "고른 프리셋에서 켠 칸을 위에서부터 차례로 이어 붙여, AI 작업 요청의 맨 앞(다른 모든 지침보다 먼저)에 넣어요. 메인·보조 모델 모두 들어가고, 시험 대화(롤플레이)에는 들어가지 않아요."),
+        head,
+        ...items.map(row),
+        h("div", { class: "row tight" }, B("칸 추가", () => { items.push(newItem()); redo(); }, "", "plus")),
+        h("p", { class: "mu small" }, "앱이 붙이는 작업 지침보다 먼저 읽혀요. 답 형식(JSON 등)을 바꾸라는 지침은 앱이 답을 못 읽게 만들 수 있어요.")];
     },
     refs: () => {
       const off = new Set(readJson(LS_OFF, [])), mine = readJson(LS_REFS, []);

@@ -11,11 +11,12 @@ import { buildGenerateBody, MODELS, RESOLUTIONS, SAMPLER_KO, QUALITY_KO, UC_KO, 
 import { createSdStudio } from "../../vendor/atelier/src/data/sdstudio.js";
 import { addDefaultChar, assetNameFor } from "./sdseed.js";
 import { isStopError } from "../../vendor/atelier/src/engine/aistop.js";
+import * as BK from "./sdbulk.js";
 
 const EMOTIONS = [["default", ""], ["smile", "smile"], ["happy", "happy, smile, open mouth"], ["laughing", "laughing, closed eyes"], ["angry", "angry, v-shaped eyebrows"], ["sad", "sad, frown"], ["crying", "crying, tears"], ["surprised", "surprised, open mouth, wide-eyed"], ["shy", "shy, blush, looking away"], ["embarrassed", "embarrassed, blush, sweat"], ["confused", "confused, head tilt"], ["thinking", "thinking, hand on own chin"], ["sleepy", "sleepy, half-closed eyes"], ["smug", "smug, smirk"], ["scared", "scared, trembling"], ["disgusted", "disgusted"], ["determined", "determined, clenched hand"], ["bored", "bored, half-closed eyes"], ["excited", "excited, sparkle"], ["love", "heart-shaped pupils, blush"]];
 
 // 대상(봇·모듈)마다 하나: { key, target, proj, cid, q }
-const S = { sd: null, api: null, cur: null, urls: new Map(), loading: null };
+const S = { sd: null, api: null, cur: null, urls: new Map(), loading: null, off: new Set(), find: "" }; // off: '씬 한번에'에서 뺀 캐릭터 id
 const targetOf = (env) => (env.kind === "module" ? { kind: "module", id: env.o.id } : { kind: "character", id: env.o.chaId, index: env.index });
 const keyOf = (t) => `${t.kind}:${t.id}`;
 
@@ -64,6 +65,7 @@ export async function drawSd(env) {
   const bar = h("div", { class: "mapbar" }, h("b", { class: "ell" }, env.o.name || "이름 없음"), env.viewSw(),
     h("span", { class: "mu small" }, q ? `그리는 중 ${q.done}/${q.total}${q.err ? " · " + q.err : ""}` : sum.jobs ? `예약 ${sum.jobs}장` : "예약 없음"),
     h("span", { class: "grow" }),
+    proj.chars.length > 1 ? B("씬 한번에", () => env.open("sdall", "all"), "flat") : null,
     B("그림 설정", () => env.open("sdset", "set"), "flat", "gear"),
     q ? B("멈춤", () => q.ctl.abort(), "flat bad") : B(sum.jobs ? `생성 ${sum.jobs}장` : "생성", () => run(cur, env), sum.jobs ? "pri" : "flat"));
   const main = h("div", { class: "sdm" },
@@ -109,7 +111,7 @@ async function run(cur, env, onlySid = null) {
 
 // ---- 오른쪽 패널 ----
 // p.t: "sdscene"(p.i = 씬 id) | "sdchar"(캐릭터 id) | "sdset"
-export function sdTitle(p) { const cur = S.cur; if (!cur) return ""; if (p.t === "sdset") return "그림 설정"; if (p.t === "sdchar") return P.charOf(cur.proj, p.i)?.name ?? ""; const c = P.charOf(cur.proj, cur.cid); return c?.scenes.find((s) => s.id === p.i)?.name ?? ""; }
+export function sdTitle(p) { const cur = S.cur; if (!cur) return ""; if (p.t === "sdset") return "그림 설정"; if (p.t === "sdall") return "씬 한번에 관리"; if (p.t === "sdchar") return P.charOf(cur.proj, p.i)?.name ?? ""; const c = P.charOf(cur.proj, cur.cid); return c?.scenes.find((s) => s.id === p.i)?.name ?? ""; }
 export function sdSheet(p, env) {
   const cur = S.cur; if (!cur) return null;
   const lab = (t, el, hint) => h("label", { class: "f" }, h("span", {}, t), el, hint ? h("small", { class: "mu" }, hint) : null);
@@ -133,6 +135,7 @@ export function sdSheet(p, env) {
       sec("시드", lab("방식", choose(s.seed.mode, [["random", "매번 새로"], ["fixed", "고정"], ["chain", "시작 값에서 이어서"]], (v) => setS({ seed: { ...s.seed, mode: v } }, true))), s.seed.mode !== "random" ? lab("시드 값", inp(s.seed.value, (v) => setS({ seed: { ...cur.proj.settings.seed, value: v } }), "", "number")) : null),
       h("p", { class: "mu small" }, "바이브·레퍼런스·캐릭터별 위치 프롬프트·조각 모음은 아직 이 화면에 없어요. 예전에 정해 둔 값은 그대로 쓰여요.")];
   }
+  if (p.t === "sdall") return bulkSheet(cur, env, { lab, area, inp, sec });
   if (p.t === "sdchar") {
     const c = P.charOf(cur.proj, p.i); if (!c) return null;
     return [lab("이름", inp(c.name, (v) => quiet(P.updateChar(cur.proj, c.id, { name: v })))), lab("영문 이름", inp(c.en, (v) => quiet(P.updateChar(cur.proj, c.id, { en: v })), "파일 이름에 써요")),
@@ -154,5 +157,43 @@ export function sdSheet(p, env) {
       h("button", { class: "sdim", title: "크게 보기", onclick: () => big(im.path) }, img(im.path)),
       h("figcaption", {}, h("button", { class: "i" + (im.fav ? " pri" : ""), title: im.fav ? "즐겨찾기 빼기" : "즐겨찾기", "aria-label": "즐겨찾기", onclick: () => set(cur, P.setImage(cur.proj, c.id, sc.id, im.path, { fav: !im.fav }), env) }, im.fav ? "★" : "☆"),
         h("button", { class: "b flat small", onclick: (e) => env.menu(e.currentTarget, [...slotsFor.map(([k, t]) => ({ t: t + "로 넣기", on: () => put(im, k) })), { t: "대표 그림으로", on: () => set(cur, P.updateScene(cur.proj, c.id, sc.id, { cover: im.path }), env) }, "-", { t: "목록에서 지우기", icon: "trash", bad: true, on: () => set(cur, P.removeImages(cur.proj, c.id, sc.id, [im.path]), env) }]) }, im.sent ? `넣음: ${im.sent}` : "넣기…"))))) : h("p", { class: "mu small" }, "아직 그림이 없어요. '+ 예약' 뒤 위의 '생성', 또는 '지금 그리기'."))];
+}
+// ---- 씬 한번에: 모든(고른) 캐릭터에 씬 추가 · 같은 이름 씬을 모아 예약·이름·프롬프트·지우기 ----
+function bulkSheet(cur, env, { lab, area, inp, sec }) {
+  const proj = cur.proj, chars = proj.chars, picked = () => chars.filter((c) => !S.off.has(c.id)).map((c) => c.id);
+  const cnt = h("small", { class: "mu" }), recount = () => { cnt.textContent = `${picked().length}/${chars.length}명 · 같은 이름 씬이 이미 있는 캐릭터는 건너뛰어요.`; }; recount();
+  const go = (next, msg) => { set(cur, next, env); if (msg) toast(msg); };
+  const who = h("div", { class: "sdbw" }, chars.map((c) => h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !S.off.has(c.id), onchange: (e) => { e.target.checked ? S.off.delete(c.id) : S.off.add(c.id); recount(); } }), c.name || "(이름 없음)")));
+  const nm = { v: "" }, pr = { v: "" };
+  const added = (r, what) => (r.added ? `${what}: ${r.added}개 넣었어요` + (r.skipped ? ` (이미 있어 ${r.skipped}개 건너뜀)` : "") : "고른 캐릭터에 이미 다 있어요");
+  const addOne = () => { if (!nm.v.trim()) return toast("씬 이름을 써 주세요", { bad: true }); const cids = picked(); if (!cids.length) return toast("캐릭터를 하나 이상 골라 주세요", { bad: true }); const r = BK.addSceneAll(cur.proj, { name: nm.v, prompt: pr.v }, cids); go(r.project, added(r, `‘${nm.v.trim()}’`)); };
+  const rows = BK.sceneTable(proj), total = rows.reduce((n, r) => n + r.reserve, 0);
+  const row = (r) => h("div", { class: "sdbk" },
+    h("div", { class: "sdbk-h" }, h("b", { class: "ell grow", title: r.name }, r.name),
+      h("span", { class: "mu small" }, `${r.have}/${chars.length}명`),
+      I("x", "모두 예약 하나 빼기", () => go(BK.reserveAll(cur.proj, r.key, { add: -1 })), r.reserve ? "" : "hid"),
+      h("button", { class: "rsv" + (r.reserve ? " on" : ""), title: "이 씬이 있는 캐릭터 모두 1장씩 예약", onclick: () => go(BK.reserveAll(cur.proj, r.key, { add: 1 })) }, r.reserve ? `예약 ${r.reserve}` : "+ 모두 예약"),
+      I("more", "이 씬 한번에 고치기", (e) => env.menu(e.currentTarget, [
+        { t: "이름 모두 바꾸기", icon: "edit", on: async () => { const n = await ask("새 씬 이름 (같은 이름 씬 모두)", r.name); if (n && n.trim()) go(BK.renameAll(cur.proj, r.key, n), `${r.have}개 씬 이름을 바꿨어요`); } },
+        r.missing.length ? { t: `빠진 캐릭터에 채우기 (${r.missing.length}명)`, icon: "plus", on: () => { const x = BK.fillMissing(cur.proj, r.key); go(x.project, `${x.added}명에게 ‘${r.name}’을 넣었어요`); } } : null,
+        r.have > 1 ? { t: "이 캐릭터의 프롬프트를 모두에게", icon: "copy", sub: r.cells.filter((x) => x.sc).map((x) => ({ t: x.c.name || "(이름 없음)", on: () => go(BK.copyPromptAll(cur.proj, r.key, x.c.id), `‘${x.c.name}’의 ‘${r.name}’ 프롬프트로 맞췄어요`) })) } : null,
+        "-",
+        { t: `모두 지우기 (${r.have}개)`, icon: "trash", bad: true, on: async () => { if (!(await sure(`모든 캐릭터에서 씬 ‘${r.name}’ ${r.have}개를 지울까요?${r.images ? ` 그림 목록 ${r.images}장도 빠져요(봇에 넣은 그림은 남아요).` : ""}`))) return; go(BK.removeAll(cur.proj, r.key), `‘${r.name}’ ${r.have}개를 지웠어요`); } }]))),
+    r.missing.length ? h("small", { class: "mu" }, "없음: " + r.missing.map((c) => c.name || "(이름 없음)").join(", ")) : null);
+  const list = h("div", { class: "sdbl" }), LIMIT = 80;
+  const fill = () => { const q = S.find.trim().toLowerCase(), hit = q ? rows.filter((r) => r.key.includes(q)) : rows;
+    list.replaceChildren(...(rows.length ? [] : [h("p", { class: "mu small" }, "아직 씬이 없어요.")]), ...(rows.length && !hit.length ? [h("p", { class: "mu small" }, "찾는 씬이 없어요.")] : []), ...hit.slice(0, LIMIT).map(row),
+      ...(hit.length > LIMIT ? [h("p", { class: "mu small" }, `${hit.length - LIMIT}가지 더 있어요. 이름으로 찾아 좁혀 보세요.`)] : [])); };
+  fill();
+  return [
+    sec("모든 캐릭터에 씬 추가",
+      h("div", { class: "f" }, h("span", {}, "넣을 캐릭터"), who, cnt),
+      lab("씬 이름", inp("", (v) => { nm.v = v; }, "예: sleep (감정 이미지 이름이 돼요)")),
+      lab("씬 프롬프트", area("", (v) => { pr.v = v; }, "예: sleeping, closed eyes (비워도 돼요)")),
+      h("div", { class: "row tight" }, B("추가", addOne, "pri", "plus"), B("감정 세트 모두에게", () => { const cids = picked(); if (!cids.length) return toast("캐릭터를 하나 이상 골라 주세요", { bad: true }); const r = BK.addScenesAll(cur.proj, EMOTIONS.map(([name, prompt]) => ({ name, prompt })), cids); go(r.project, added(r, "감정 씬")); }, "flat"))),
+    sec(`씬 ${rows.length}가지 한번에 관리`,
+      h("div", { class: "row tight sdrow" }, h("span", { class: "mu small grow" }, total ? `같은 이름 씬끼리 묶었어요 · 예약 합계 ${total}장` : "같은 이름 씬끼리 묶었어요(대소문자 무시)."), total ? B("예약 모두 0", () => go(BK.clearReserves(cur.proj), "예약을 모두 비웠어요"), "flat") : null),
+      rows.length > 8 ? h("input", { type: "search", value: S.find, placeholder: `씬 이름 찾기 (${rows.length}가지)`, "aria-label": "씬 이름 찾기", oninput: (e) => { S.find = e.target.value; fill(); } }) : null,
+      list)];
 }
 async function big(path) { const u = await thumb(path), d = h("dialog", { class: "sdbig", onclick: () => { d.close(); d.remove(); } }, h("img", { src: u, alt: "" })); document.body.append(d); d.showModal(); }

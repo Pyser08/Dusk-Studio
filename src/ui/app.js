@@ -10,6 +10,7 @@ import { hasFields, migrateFields, fieldsPanel, fieldsPromptView, fieldsBlock, s
 import { personBlock, withBlock, stripBlock } from "./person.js";
 import { setPersonRender } from "../../vendor/atelier/src/dev/aibuild/duskdesign.js";
 import { useStudioExtras } from "./aiextras.js";
+import { withProgress } from "./progress.js";
 import { sendToSd } from "./sdlink.js";
 import { startTour, touring, TOURS } from "./tour.js";
 import { bigPrompt, watchTranslateKey } from "./promptbox.js";
@@ -72,14 +73,18 @@ function applyApi() { const a = secrets.api, d = db(), m = dbFields(a, "main", E
 const pick = (accept, multi) => new Promise((res) => { const i = h("input", { type: "file", accept, multiple: !!multi, onchange: () => res([...i.files]), oncancel: () => res([]) }); i.click(); });
 const F = (kind) => (kind === "module" ? { lore: "lorebook", regex: "regex", trig: "trigger" } : { lore: "globalLore", regex: "customscript", trig: "triggerscript" });
 const per = () => { const p = db().personas?.[db().selectedPersona]; if (p) { db().username = p.name; db().personaPrompt = p.personaPrompt; } };
-async function importFile(given) { E().checkCharOrder();  const x = given instanceof File ? given : (await pick(ALL_KINDS ? ".png,.charx,.json,.jpg,.jpeg,.risum,.js" : ".png,.charx,.json,.jpg,.jpeg"))[0]; if (!x) return;
+// 받는 동안 진행 창(progress.js): 봇·모듈·페르소나·플러그인 모두. 끝나면 저장까지 기다렸다 닫는다
+const flushSave = () => new Promise((r) => setTimeout(r, 450)).then(() => saving).catch(() => {});
+async function importFile(given) { const x = given instanceof File ? given : (await pick(ALL_KINDS ? ".png,.charx,.json,.jpg,.jpeg,.risum,.js" : ".png,.charx,.json,.jpg,.jpeg"))[0]; if (!x) return;
+  return withProgress(`‘${x.name}’ 가져오는 중`, (step) => importOne(x, step), { engine: E() }); }
+async function importOne(x, step) { E().checkCharOrder(); step(`파일 읽는 중… (${(x.size / 1048576).toFixed(1)}MB)`);
   if (!(ALL_KINDS ? /\.(png|charx|json|jpe?g|risum|js)$/i : /\.(png|charx|json|jpe?g)$/i).test(x.name)) throw new Error(`「${x.name}」은(는) 가져올 수 없는 파일이에요. 봇(png·charx·json)${ALL_KINDS ? "·모듈(risum)·페르소나(png)·플러그인(js)" : ""}만 받아요.`);
   if (x.size > 512 * 1024 * 1024) throw new Error("파일이 너무 커요(512MB 넘음).");
   const data = new Uint8Array(await x.arrayBuffer());
   // 플러그인(.js)·페르소나(리스 페르소나 PNG)도 같은 문으로 받는다
-  if (ALL_KINDS && /\.js$/i.test(x.name)) { const text = new TextDecoder().decode(data); if (!/^\s*\/\/@(name|api)\b/m.test(text.slice(0, 4096))) throw new Error("리스 플러그인 파일이 아니에요(맨 위에 //@name 머리말이 없어요)."); const pl = { ...newPlugin(db().plugins ?? []), ...toPluginObject(text), script: text }; delete pl.da_meta; (db().plugins ??= []).push(pl); enter("plugin", db().plugins.length - 1); dirty(); toast("플러그인을 가져왔어요"); return; }
-  if (ALL_KINDS && /\.png$/i.test(x.name)) { const ps = await E().readPersonaPng?.(data).catch(() => null); if (ps) { (db().personas ??= []).push(ps); enter("persona", db().personas.length - 1); dirty(); toast("페르소나를 가져왔어요"); return; } }
-  if (/\.risum$/i.test(x.name)) { const m = await E().readModule(Buffer.from(data)); m.id ||= E().v4(); (db().modules ??= []).push(m); S.kind = "module"; S.i = db().modules.length - 1; } else { const watch = setInterval(async () => { if (!E().characterUpdateDialog.request || S.asking) return; S.asking = true; const v = await box('같은 봇이 이미 있어요', '따로 새 봇으로 추가할까요?', [['새로 추가', 'new'], ['취소', 'cancel']]); E().chooseCharacterUpdate(v ?? 'cancel'); S.asking = false; }, 150); const n0 = db().characters.length; try { await E().importCharacterProcess({ name: x.name, data }); } finally { clearInterval(watch); E().alertStore.set({ type: 'none', msg: '' }); } if (db().characters.length === n0) return false; S.kind = "bot"; S.i = db().characters.length - 1; E().checkCharOrder(); choose(); } enter(S.kind, S.i); dirty(); toast('가져왔어요'); }
+  if (ALL_KINDS && /\.js$/i.test(x.name)) { const text = new TextDecoder().decode(data); if (!/^\s*\/\/@(name|api)\b/m.test(text.slice(0, 4096))) throw new Error("리스 플러그인 파일이 아니에요(맨 위에 //@name 머리말이 없어요)."); const pl = { ...newPlugin(db().plugins ?? []), ...toPluginObject(text), script: text }; delete pl.da_meta; (db().plugins ??= []).push(pl); enter("plugin", db().plugins.length - 1); dirty(); await flushSave(); toast("플러그인을 가져왔어요"); return; }
+  if (ALL_KINDS && /\.png$/i.test(x.name)) { const ps = await E().readPersonaPng?.(data).catch(() => null); if (ps) { (db().personas ??= []).push(ps); enter("persona", db().personas.length - 1); dirty(); await flushSave(); toast("페르소나를 가져왔어요"); return; } }
+  if (/\.risum$/i.test(x.name)) { step("모듈 읽는 중…", null); const m = await E().readModule(Buffer.from(data)); m.id ||= E().v4(); (db().modules ??= []).push(m); S.kind = "module"; S.i = db().modules.length - 1; } else { const watch = setInterval(async () => { if (!E().characterUpdateDialog.request || S.asking) return; S.asking = true; const v = await box('같은 봇이 이미 있어요', '따로 새 봇으로 추가할까요?', [['새로 추가', 'new'], ['취소', 'cancel']]); E().chooseCharacterUpdate(v ?? 'cancel'); S.asking = false; }, 150); const n0 = db().characters.length; try { await E().importCharacterProcess({ name: x.name, data }); } finally { clearInterval(watch); E().alertStore.set({ type: 'none', msg: '' }); } if (db().characters.length === n0) return false; S.kind = "bot"; S.i = db().characters.length - 1; E().checkCharOrder(); choose(); } enter(S.kind, S.i); dirty(); step("저장하는 중…", null); await flushSave(); toast('가져왔어요'); }
 async function exportFile(type) { const o = cur(); if (!o) return; syncRules(o, K()); await write(); if (S.kind === "module") await E().exportModuleLegacy(snap(o)); else { const w = new (E().VirtualWriter)(); await E().exportCharacterCard(snap(o), type, { spec: "v3", ...(type === "json" ? {} : { writer: w }) }); if (type !== "json") await E().downloadFile((o.name || "bot").replace(/[<>:"/\\|?*.,]/g, "") + "." + type, w.buf.buffer); } E().alertStore.set({ type: "none", msg: "" }); }
 // 오른쪽 위 '내보내기': 지금 연 것(봇·모듈·페르소나·플러그인)에 맞는 형식
 function exportMenu(at) { const o = cur(); if (!o) return; const items = S.kind === "bot" ? ["charx", "PNG", "JSON"].map((t) => ({ t: t + "로 내보내기", icon: "out", on: () => exportFile(t.toLowerCase()) }))
@@ -110,7 +115,8 @@ function dropZones() {
     S.dropBusy = true; Promise.resolve().then(go).catch(fail).finally(() => { S.dropBusy = false; }); });
 }
 // 파일을 작품으로 읽기만(목록에 남기지 않음) → { obj, kind }
-async function readWork(x) {
+const readWork = (x) => withProgress(`‘${x.name}’ 읽는 중`, (step) => (step("합칠 파일 읽는 중…"), readWorkRaw(x)), { engine: E() });
+async function readWorkRaw(x) {
   const data = new Uint8Array(await x.arrayBuffer());
   if (/\.risum$/i.test(x.name)) return { obj: await E().readModule(Buffer.from(data)), kind: "module" };
   if (!/\.(png|charx|json|jpe?g)$/i.test(x.name)) throw new Error("봇(png·charx·json)이나 모듈(risum) 파일만 합칠 수 있어요.");
@@ -120,13 +126,13 @@ async function readWork(x) {
   try { await E().importCharacterProcess({ name: x.name, data }); }
   catch (e) { throw new Error("봇 파일을 읽지 못했어요: " + String(e?.message ?? e)); }
   finally { clearInterval(watch); E().alertStore.set({ type: "none", msg: "" });
-    const extra = db().characters.length - n0, got = extra > 0 ? db().characters.splice(n0, extra) : []; readWork.last = got[0] ?? null;
+    const extra = db().characters.length - n0, got = extra > 0 ? db().characters.splice(n0, extra) : []; readWorkRaw.last = got[0] ?? null;
     S.i = keep; try { E().checkCharOrder(); if (sel != null) E().selectedCharID.set(sel); } catch {} }
-  const obj = readWork.last; readWork.last = null; if (!obj) throw new Error("봇 파일을 읽지 못했어요(같은 봇이라 건너뛰었거나 형식이 달라요).");
+  const obj = readWorkRaw.last; readWorkRaw.last = null; if (!obj) throw new Error("봇 파일을 읽지 못했어요(같은 봇이라 건너뛰었거나 형식이 달라요).");
   return { obj, kind: "bot" };
 }
 async function mergeFile(x) {
-  const o = cur(); if (!o) return; const src = await readWork(x), plan = planMerge(o, S.kind, src.obj, src.kind), what = planSummary(plan), what0 = S.kind === "module" ? "모듈" : "봇";
+  const o = cur(); if (!o) return; const src = await readWork(x); if (!src) return; const plan = planMerge(o, S.kind, src.obj, src.kind), what = planSummary(plan), what0 = S.kind === "module" ? "모듈" : "봇";
   if (!what.length) return box("합칠 게 없어요", ["가져온 파일의 항목이 이미 다 들어 있어요.", ...plan.notes].join("\n"));
   // 합치기 전 모순 검사: 지금 것 + 들어올 로어북. 양쪽에 걸친 충돌만 보여 준다
   let conf = [], note = "";
@@ -304,7 +310,8 @@ function cardEl(c) { const key = c.t + c.i, el = h("div", { class: "cd" + (c.wid
 function secBody(id, all) { if (id === "art") { const o = cur(), g = isM() ? [["assets", "그림"]] : [["emotionImages", "표정"], ["additionalAssets", "그림"]], q = S.q.toLowerCase(); return g.map(([k, t]) => [h("h3", {}, t, B("추가", () => addArt(k), "flat", "plus")), h("div", { class: "arts" }, (o[k] ??= []).map((x, i) => (q && !x[0].toLowerCase().includes(q)) ? null : h("div", { class: "as" }, img(x[1]), h("input", { value: x[0], "aria-label": "그림 이름", oninput: (e) => { x[0] = e.target.value; dirty(); } }), I("trash", "그림 빼기", () => change("그림을 뺐어요", () => o[k].splice(i, 1))))), o[k].length ? null : h("p", { class: "mu" }, "그림 파일을 여기에 끌어 놓아도 돼요."))]); }
   if (id !== "lore") return h("div", { class: "cds" }, all.map(cardEl)); const folders = all.filter((c) => c.folder), known = new Set(folders.map((c) => c.key)), free = all.filter((c) => !c.folder && !known.has(c.in)); const zone = (key, el) => { el.ondragover = (e) => { if (S.drag?.t === "lore" && !S.drag.folder) e.preventDefault(); }; el.ondrop = (e) => { const d = S.drag; S.drag = null; if (d?.t === "lore" && !d.folder) { e.preventDefault(); change("폴더를 옮겼어요", () => { listOf("lore")[d.i].folder = key; }); } }; return el; };
   return [free.length || !folders.length ? zone("", h("div", { class: "cds" }, free.map(cardEl), free.length || S.q ? null : h("button", { class: "cd new", onclick: () => addTo.lore() }, ic("plus"), "첫 로어북 만들기"))) : null, folders.map((d) => zone(d.key, h("div", {}, h("h3", {}, ic("folder"), d.title, I("plus", d.title + "에 추가", () => addTo.lore({ folder: d.key })), I("edit", d.title + " 이름 바꾸기", async () => { const n = await ask("폴더 이름", d.title); if (n) change("이름을 바꿨어요", () => { d.obj.comment = n; }); }), I("trash", d.title + " 폴더만 지우기", () => dropCard(d))), h("div", { class: "cds" }, all.filter((c) => !c.folder && c.in === d.key).map(cardEl)))))]; }
-async function addArt(k, files) { const o = cur(), list = files ?? (await pick("", true)); if (!list.length) return; const got = []; for (const x of list) got.push([x.name.replace(/\.[^.]+$/, ""), await E().saveAsset(new Uint8Array(await x.arrayBuffer()), "", x.name), x.name.split(".").pop()]); change(`그림 ${got.length}개를 넣었어요`, () => (o[k] ??= []).push(...got.map((g) => (k === "emotionImages" ? g.slice(0, 2) : g)))); }
+async function addArt(k, files) { const o = cur(), list = files ?? (await pick("", true)); if (!list.length) return; const got = [];
+  const ok = await withProgress(list.length > 1 ? `그림 ${list.length}개 넣는 중` : `‘${list[0].name}’ 넣는 중`, async (step) => { for (const [i, x] of list.entries()) { step(`${x.name} (${i + 1}/${list.length})`, (i / list.length) * 100); got.push([x.name.replace(/\.[^.]+$/, ""), await E().saveAsset(new Uint8Array(await x.arrayBuffer()), "", x.name), x.name.split(".").pop()]); } return true; }); if (!ok) return; change(`그림 ${got.length}개를 넣었어요`, () => (o[k] ??= []).push(...got.map((g) => (k === "emotionImages" ? g.slice(0, 2) : g)))); }
 async function studio() { await sdOpen(); return sdApp; }
 // 오른쪽 가장자리 탭: SD 스튜디오, 그 아래 Comfy공방(설치돼 있을 때만)
 function drawDrop() { if (!$.drop) {
@@ -782,7 +789,7 @@ function layout() { const enterTo = (fn) => (e) => { if (e.key === "Enter" && !e
 (async () => {
   globalThis.__duskStorage = { get: (k) => duskHost.get(k), set: (k, v) => duskHost.set(k, new Uint8Array(v)), del: (k) => duskHost.del(k), keys: (p) => duskHost.keys(p) };
   await loadSecrets(); applyRefs(); try { setCliRuntime(await globalThis.duskCli?.runtime()); } catch (e) { console.warn("CLI", e); } await import(/* @vite-ignore */ new URL("/engine/engine.js", location.href).href);
-  const raw = await duskHost.get("db.json"); const fresh = !raw; E().setDatabase(raw ? JSON.parse(new TextDecoder().decode(raw)) : { characters: [] }); db().modules ??= []; if (fresh || !db().personas?.length) { db().personas = [{ name: "나", icon: "", personaPrompt: "", id: E().v4() }]; db().selectedPersona = 0; } db().characterOrder ??= []; E().checkCharOrder(); per(); applyApi();
+  const raw = await duskHost.get("db.json"); const fresh = !raw; E().setDatabase({ ...(raw ? JSON.parse(new TextDecoder().decode(raw)) : { characters: [] }), language: "ko" });   // 엔진 알림(가져오기 진행 등)을 한국어로 — setDatabase가 이 값으로 언어를 정함 db().modules ??= []; if (fresh || !db().personas?.length) { db().personas = [{ name: "나", icon: "", personaPrompt: "", id: E().v4() }]; db().selectedPersona = 0; } db().characterOrder ??= []; E().checkCharOrder(); per(); applyApi();
   const f0 = globalThis.fetch.bind(globalThis), note = (b) => { try { const j = JSON.parse(typeof b === "string" ? b : new TextDecoder().decode(b)), m = j.messages ?? j.contents; if (!m) return; S.sent.unshift({ at: new Date().toLocaleTimeString("ko-KR"), n: m.length, text: (j.system ? "── system(본문 밖)\n" + (typeof j.system === "string" ? j.system : JSON.stringify(j.system, null, 1)) + "\n\n" : "") + m.map((x) => `── ${x.role}\n` + (typeof x.content === "string" ? x.content : JSON.stringify(x.content ?? x.parts, null, 1))).join("\n\n") }); S.sent.length = Math.min(S.sent.length, 10); if (S.pane === "req") drawTest(); } catch { /* 모델 요청이 아님 */ } };
   globalThis.fetch = async (u, o = {}) => { const url = typeof u === "string" ? u : u instanceof URL ? u.href : null; if (url === "/proxy2") { if (o.body) note(o.body); return f0(u, o); }
     if (url && /^https?:/.test(url)) { if (o.body) note(o.body); const m = (o.method ?? "GET").toUpperCase(); return f0("/proxy2", { method: m, signal: o.signal, body: ["GET", "HEAD"].includes(m) ? undefined : o.body, headers: { "risu-url": encodeURIComponent(url), "risu-header": encodeURIComponent(JSON.stringify(Object.fromEntries(new Headers(o.headers ?? {})))) } }); }

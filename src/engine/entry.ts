@@ -21,7 +21,8 @@ import { bodyIntercepterStore } from 'src/ts/stores.svelte';
 import { LLMFormat } from 'src/ts/model/modellist';
 import { v4 } from 'uuid';
 import { characterUpdateDialog, chooseCharacterUpdate } from 'src/ts/characterUpdateFlow.svelte';
-import { checkImportRecovery, retryImportRollback } from 'src/ts/importSession';
+import { checkImportRecovery, retryImportRollback, importSession, cancelImport } from 'src/ts/importSession';
+import { changeLanguage } from 'src/lang';
 import { exportUserPersona } from 'src/ts/persona';
 import { PngChunk } from 'src/ts/pngChunk';
 import { reencodeImage } from 'src/ts/process/files/inlays';
@@ -39,4 +40,6 @@ async function readPersonaPng(data: Uint8Array) {
 }
 // 리스바드 전용 장기기억(NARRATIVE)은 봇 제작·시험에 쓰지 않고 RisuAI에도 없으므로 원본 스위치로 끈다
 localStorage.setItem('risubard.experimentalNarrativeContext', 'false');
-(globalThis as any).duskEngine = { endGeneration, chatGenKey, registerAbort, DBState, selectedCharID, alertStore, get, setDatabase, getDatabase, risuChatParser, processScript, processScriptFull, loadLoreBookV3Prompt, getModules, getModuleToggles, getModuleLorebooks, getModuleTriggers, getModuleRegexScripts, readModule, runTrigger, runLuaEditTrigger, runScripted, sendChat, requestChatData, requestChatDataMain, parseToggleSyntax, getChatVar, setChatVar, getGlobalChatVar, createBlankChar, importCharacterProcess, exportCharacterCard, ParseMarkdown, runLuaButtonTrigger, exportModuleLegacy, saveAsset, readImage, getFileSrc, downloadFile, VirtualWriter, checkCharOrder, checkImportRecovery, retryImportRollback, exportUserPersona, readPersonaPng, characterUpdateDialog, chooseCharacterUpdate, bodyIntercepterStore, LLMFormat, v4, previewFormated: () => previewFormated, snap: (x: any) => JSON.parse(JSON.stringify(x ?? null)) };
+// 엔진 알림(가져오기 진행·오류 등)을 한국어로 — 기본은 영어라 'Finish the current installation…'처럼 떴다
+changeLanguage('ko');
+(globalThis as any).duskEngine = { endGeneration, chatGenKey, registerAbort, DBState, selectedCharID, alertStore, get, setDatabase, getDatabase, risuChatParser, processScript, processScriptFull, loadLoreBookV3Prompt, getModules, getModuleToggles, getModuleLorebooks, getModuleTriggers, getModuleRegexScripts, readModule, runTrigger, runLuaEditTrigger, runScripted, sendChat, requestChatData, requestChatDataMain, parseToggleSyntax, getChatVar, setChatVar, getGlobalChatVar, createBlankChar, importCharacterProcess, exportCharacterCard, ParseMarkdown, runLuaButtonTrigger, exportModuleLegacy, saveAsset, readImage, getFileSrc, downloadFile, VirtualWriter, checkCharOrder, checkImportRecovery, retryImportRollback, importSession, cancelImport, exportUserPersona, readPersonaPng, characterUpdateDialog, chooseCharacterUpdate, bodyIntercepterStore, LLMFormat, v4, previewFormated: () => previewFormated, snap: (x: any) => JSON.parse(JSON.stringify(x ?? null)) };

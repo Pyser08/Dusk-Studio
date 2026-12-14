@@ -15,10 +15,10 @@ try {
   let w0 = await drag(".bpal", "right", 120); ok("블럭 팔레트 넓히기", Math.abs((await width(".bpal")) - (w0 + 120)) < 6, `${w0} → ${await width(".bpal")}`);
   await p.evaluate(() => __dusk.draw()); ok("다시 그려도 팔레트 폭 유지", Math.abs((await width(".bpal")) - (w0 + 120)) < 6);
   await p.locator(".bpal .pi", { hasText: "턴 시작에" }).first().click();
-  await p.locator(".sheet.side").waitFor();
+  await p.locator(".sheet.side").waitFor(); await new Promise((r) => setTimeout(r, 450)); // 들어오는 움직임이 끝난 뒤
   w0 = await drag(".sheet.side", "left", -150); ok("노드 패널 넓히기", Math.abs((await width(".sheet.side")) - (w0 + 150)) < 6, `${w0} → ${await width(".sheet.side")}`);
   shots && await p.screenshot({ path: path.join(shots, "sizer-map.png") });
-  await p.locator("header").getByRole("button", { name: "시험" }).click(); await p.locator(".test").waitFor();
+  await p.locator(".fab").getByRole("button", { name: "시험" }).click(); await p.locator(".test").waitFor(); await new Promise((r) => setTimeout(r, 450));
   w0 = await drag(".test", "left", -100); ok("시험 대화 넓히기", Math.abs((await width(".test")) - (w0 + 100)) < 6, `${w0} → ${await width(".test")}`);
   const r = await p.locator(".test").boundingBox(); await p.mouse.dblclick(r.x + 3, r.y + r.height / 2); ok("가장자리 두 번 누르면 기본 폭", Math.abs((await width(".test")) - 400) < 6, String(await width(".test")));
 } catch (e) { bad++; console.log("✘ 오류", e.message); } finally { await app.close(); }

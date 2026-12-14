@@ -59,13 +59,13 @@ export function pluginMap(ctx) {
     const snip = snippetOf(ed.code.value, info), key = aiKey(info, snip), saved = localStorage.getItem(key);
     const aiBox = h("div", { class: "plx-ai", hidden: !saved }, saved ? h("p", {}, saved) : "");
     const ask = ctx.ai && info.kind !== "API" ? h("button", { class: "b flat sm", title: "이 부분 코드만 AI에게 보내 쉬운 말로 풀어 달라고 해요", onclick: async (e) => {
-      const b = e.currentTarget; b.disabled = true; b.textContent = "AI가 읽는 중…"; aiBox.hidden = false; aiBox.replaceChildren(h("p", { class: "mu" }, "잠시만요…"));
-      try { const t = String(await ctx.ai(explainMessages(info, snip)) ?? "").trim(); if (!t) throw new Error("AI가 빈 답을 줬어요"); localStorage.setItem(key, t); aiBox.replaceChildren(h("p", {}, t)); b.textContent = "AI 설명 다시"; }
+      const b = e.currentTarget; b.disabled = true; b.textContent = "AI가 읽는 중…"; aiBox.hidden = false; aiBox.classList.add("on"); const live = h("p", { class: "pre" }, ""); aiBox.replaceChildren(h("div", { class: "lh" }, h("span", { class: "pulse" }), h("b", {}, "AI가 쓰는 중")), live);
+      try { const t = String(await ctx.ai(explainMessages(info, snip), { onText: (t) => { live.textContent = t; } }) ?? "").trim(); if (!t) throw new Error("AI가 빈 답을 줬어요"); localStorage.setItem(key, t); aiBox.replaceChildren(h("p", {}, t)); b.textContent = "AI 설명 다시"; }
       catch (err) { aiBox.replaceChildren(h("p", { class: "bad" }, "AI 설명을 받지 못했어요: " + (err?.message ?? err))); b.textContent = "AI로 쉽게 설명"; }
-      finally { b.disabled = false; } } }, saved ? "AI 설명 다시" : "AI로 쉽게 설명") : null;
+      finally { b.disabled = false; aiBox.classList.remove("on"); } } }, saved ? "AI 설명 다시" : "AI로 쉽게 설명") : null;
     const item = (x) => x.ref && (pos.has(x.ref) || x.ref.startsWith("fn:")) ? h("li", {}, h("button", { class: "plx-ref", title: "지도에서 이 칸으로", onclick: () => pick(x.ref) }, x.t)) : h("li", {}, x.t);
     card.replaceChildren(
-      h("div", { class: "plx-h" }, h("small", { class: "plx-k" }, info.kind), h("b", {}, info.title), info.sub ? h("small", { class: "mu" }, info.sub) : "", h("span", { class: "grow" }), ask ?? "",
+      h("div", { class: "plx-h" }, h("small", { class: "plx-k" }, info.kind), h("b", {}, info.title), info.sub ? h("small", { class: "mu" }, info.sub) : "", h("span", { class: "grow" }), ask ? h("span", { class: "mdl" }, ...(ctx.modelPick?.("sub") ?? [])) : "", ask ?? "",
         info.kind !== "시작" ? h("button", { class: "b flat sm", title: "고른 칸 풀고 플러그인 전체 설명 보기", onclick: () => { sel = null; ctx.setSel?.(null); mark(); explain(); ed.setMark?.(null); } }, "전체") : ""),
       h("p", { class: "plx-lead" }, info.lead), aiBox,
       ...info.sections.map((x) => h("div", { class: "plx-s" }, h("h4", {}, x.h), h("ul", {}, ...x.items.map(item)))),

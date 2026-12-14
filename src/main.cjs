@@ -7,12 +7,15 @@ const kvDir = () => path.join(app.getPath("userData"), "kv"), secretFile = () =>
 const MIME = { ".js": "text/javascript", ".html": "text/html; charset=utf-8", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp" };
 const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src * data: blob:; media-src * data: blob:; font-src * data:; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*; object-src 'none'; base-uri 'none'";
 // 엔진의 /proxy2: 모델·NAI 요청을 메인 프로세스가 대신 보낸다(CORS 없음). 앱 화면에서 온 것만 받는다.
+// 화면이 요청을 끊어도 이 통로(protocol)는 메인에 알려 주지 않는다 → 화면이 번호를 붙여 보내고, 멈추면 proxy:abort로 직접 끊는다
+const inflight = new Map();
 async function proxy(req) {
   if (req.headers.get("origin") && req.headers.get("origin") !== ORIGIN) return new Response("", { status: 403 });
   const url = decodeURIComponent(req.headers.get("risu-url") ?? ""), headers = JSON.parse(decodeURIComponent(req.headers.get("risu-header") ?? "%7B%7D"));
   if (!/^https?:\/\//.test(url)) return new Response("주소가 올바르지 않아요", { status: 400 });
   const body = ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.from(await req.arrayBuffer());
-  try { const r = await net.fetch(url, { method: req.method, headers, body, bypassCustomProtocolHandlers: true, signal: req.signal }); const h = new Headers(r.headers); for (const k of ["content-encoding", "content-length", "transfer-encoding", "set-cookie"]) h.delete(k); return new Response(r.body, { status: r.status, headers: h }); }
+  const id = req.headers.get("x-dusk-req"), ac = new AbortController(); if (id) { inflight.set(id, ac); if (inflight.size > 200) inflight.delete(inflight.keys().next().value); }
+  try { const r = await net.fetch(url, { method: req.method, headers, body, bypassCustomProtocolHandlers: true, signal: ac.signal }); const h = new Headers(r.headers); for (const k of ["content-encoding", "content-length", "transfer-encoding", "set-cookie"]) h.delete(k); return new Response(r.body, { status: r.status, headers: h }); }
   catch (e) { return new Response(JSON.stringify({ error: { message: String(e?.message ?? e) } }), { status: 502, headers: { "content-type": "application/json" } }); }
 }
 function serve(req) {
@@ -27,6 +30,7 @@ const own = (e) => { if (!e.senderFrame?.url.startsWith(ORIGIN + "/") || e.sende
 const file = (k) => { if (typeof k !== "string" || !k || k.length > 110) throw new Error("저장 이름이 올바르지 않아요"); return path.join(kvDir(), Buffer.from(k).toString("hex")); };
 const atomic = (f, d) => { fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 }); fs.writeFileSync(f + ".tmp", d, { mode: 0o600 }); fs.renameSync(f + ".tmp", f); };
 const on = (n, f) => ipcMain.handle(n, (e, ...a) => { own(e); return f(...a); });
+on("proxy:abort", (id) => { inflight.get(String(id))?.abort(); inflight.delete(String(id)); });
 on("kv:get", (k) => (fs.existsSync(file(k)) ? new Uint8Array(fs.readFileSync(file(k))) : null));
 on("kv:set", (k, v) => atomic(file(k), Buffer.from(v)));
 on("kv:del", (k) => fs.rmSync(file(k), { force: true }));
@@ -35,7 +39,7 @@ on("secret:load", () => { if (!fs.existsSync(secretFile())) return {}; try { ret
 on("secret:save", (o) => { if (!safeStorage.isEncryptionAvailable()) return false; atomic(secretFile(), safeStorage.encryptString(JSON.stringify(o))); return true; });
 // ---- 구독 CLI(Claude Code·Codex)를 모델처럼: 이 컴퓨터 안 OpenAI 호환 주소 ----
 const cliMod = require("./cli.cjs"), cli = cliMod.createCliServer();
-on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token }; });
+on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token, codexModels: cliMod.codexModels() }; });
 on("cli:state", async () => { await cli.ready; const [claude, codex] = await Promise.all([cliMod.status("claude-cli"), cliMod.status("codex-cli")]); return { url: cli.url, token: cli.token, claude, codex }; });
 on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ role: "user", content: "연결 시험이에요. '연결됨'이라고만 답해 주세요." }])).text);
 // ---- GitHub Copilot 로그인(기기 코드). 받은 GitHub 토큰은 화면이 암호화 저장소에 넣는다 ----

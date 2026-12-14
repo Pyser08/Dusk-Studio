@@ -178,10 +178,15 @@ const PERSON_TEXT = ['age', 'gender', 'look', 'speech', 'summary', 'coreTraits',
 export const PERSON_AXES = ['relationalInitiative', 'expressionDirectness', 'emotionalExpressiveness', 'guardedness', 'impulsivity', 'relationshipPersistence', 'selfAssurance', 'perceptiveness', 'playfulness', 'warmth'];
 export const OUTFIT_KEYS = ['head', 'face', 'outer', 'top', 'bra', 'bottom', 'panties', 'legs', 'feet'];
 // AI에게 보여 줄 인물 정보 (빈 칸·보통(50) 축은 뺀다)
+// SOP 시트를 쓰는 인물(da_person.sop): 나이·외모·성격 칸 대신 시트 요약을 보여 주고, 바꿀 말은 sopAsk로 받아 앱이 시트에 반영한다
+const sheetOn = (p) => p?.sop?.on !== false && !!clean(p?.sop?.text);
+const SHEET_FREE = ['callUser', 'relUser', 'firstUser'];
+const sheetBrief = (p) => clean(p.sop.text).split('\n').filter((l) => /^- (?!Tendencies:)/.test(l)).map((l) => (l.length > 110 ? l.slice(0, 110) + '…' : l)).join('\n').slice(0, 2400);
 function personView(p) {
   if (!p) return undefined;
-  const o = {};
-  for (const k of PERSON_TEXT) if (clean(p[k])) o[k] = clean(p[k]);
+  const o = {}, sheet = sheetOn(p);
+  if (sheet) o.sop = '(SOP 시트 요약)\n' + sheetBrief(p);
+  for (const k of PERSON_TEXT) if (clean(p[k]) && (!sheet || SHEET_FREE.includes(k))) o[k] = clean(p[k]);
   const ax = {}; for (const k of PERSON_AXES) { const v = Number(p.axes?.[k]); if (Number.isFinite(v) && v !== 50) ax[k] = v; }
   if (Object.keys(ax).length) o.axes = ax;
   const of = {}; for (const [k, v] of Object.entries(p.outfit?.parts ?? {})) if (clean(v?.s)) of[k] = clean(v.s);
@@ -193,7 +198,9 @@ function personView(p) {
 function mergePerson(prev, d, err, name) {
   const p = JSON.parse(JSON.stringify(prev ?? {}));
   if (!d || typeof d !== 'object' || Array.isArray(d)) { err(`항목 '${name}'의 person은 객체예요`); return p; }
-  for (const k of PERSON_TEXT) if (d[k] !== undefined) { if (clean(d[k])) p[k] = clean(d[k]); else delete p[k]; }
+  const sheet = sheetOn(p), ask = [clean(d.sop)];
+  for (const k of PERSON_TEXT) if (d[k] !== undefined) { if (sheet && !SHEET_FREE.includes(k)) { if (clean(d[k])) ask.push(`${k}: ${clean(d[k])}`); continue; } if (clean(d[k])) p[k] = clean(d[k]); else delete p[k]; }
+  if (ask.some(Boolean)) p.sopAsk = ask.filter(Boolean).join('\n').slice(0, 4000);
   if (d.axes !== undefined) {
     p.axes = { ...(p.axes ?? {}) };
     for (const [k, v] of Object.entries(d.axes ?? {})) { if (!PERSON_AXES.includes(k)) { err(`항목 '${name}': 모르는 성향 축 '${k}' (${PERSON_AXES.join(', ')})`); continue; } const n = Math.round(Number(v)); if (!Number.isFinite(n)) continue; p.axes[k] = Math.max(0, Math.min(100, n)); }
@@ -268,6 +275,7 @@ remove: 지울 기존 항목 ref 목록.
 [인물 정보 person] kind=person 항목에만. 앱의 '인물 정보' 탭에 들어가고 본문 끝에 자동으로 요약돼 AI 롤플레이에 쓰인다(본문에 같은 내용을 또 쓰지 않는다).
 - 글 칸(모두 선택): age 나이, gender 성별, look 외모, speech 말투, summary 한 줄 요약, coreTraits 핵심 성격, values 가치관, emotionExpression 감정 표현, defenseResponse 방어 반응, intimacyStyle 친밀해지는 방식, callUser 사용자 호칭, relUser 사용자와의 관계, firstUser 첫 만남.
 - axes 성향 10축 0~100(50=보통, 낮을수록 왼쪽·높을수록 오른쪽): relationalInitiative 관계 주도성(따라감↔이끎), expressionDirectness 표현 직접성(돌려 말함↔직설), emotionalExpressiveness 감정 표출성(감춤↔드러냄), guardedness 경계 성향(쉽게 믿음↔경계), impulsivity 충동성(숙고↔즉흥), relationshipPersistence 관계 지속성(가볍게↔끝까지), selfAssurance 자신감(자기를 낮춤↔자신만만), perceptiveness 눈치(둔함↔눈치 빠름), playfulness 장난기(진지↔장난), warmth 다정함(무심↔다정). 내용에 뚜렷한 축만 쓴다(애매하면 쓰지 않음). 뚜렷하면 20 이하·80 이상처럼 분명하게.
+- sop (글): 현재 구조의 person.sop에 'SOP 시트 요약'이 보이는 인물만. 나이·외모·성격·말투를 바꿀 때 위 글 칸 대신 '어떻게 바꿀지'를 말로 적으면 앱이 시트에 반영한다. 시트 전체를 다시 쓰지 않는다.
 - outfit 부위별 간단한 복장(한국어 짧게): head 머리, face 얼굴, outer 겉옷, top 상의, bra 속옷(위), bottom 하의, panties 속옷(아래), legs 다리, feet 신발. accessories 장신구.
 - 새 인물을 만들거나 인물 내용을 크게 고칠 때는 person도 같이 채운다. 사용자가 "더 다정하게", "교복 입혀" 처럼 말하면 해당 축·복장만 고친다. 쓴 칸만 바뀌고 ""는 그 칸을 지운다.
 

@@ -19,7 +19,12 @@ Dusk Atelier의 스탠드얼론(Electron) 판. 봇·모듈·페르소나·플러
 - **시험 창**: 리스처럼(배경 HTML, 아바타, 첫 메시지 ‹ ›, 버튼 Lua). `sendChat` 뒤 `endGeneration`(빠뜨리면 두 번째부터 막힘 — 고침).
 - **AI 제작 중계·검토** `src/ui/live.js`·`review.js`: 스트리밍 표시, 항목별 줄 diff, 보조 모델로 변경 설명, 바로 적용.
 - **외부 에이전트(MCP)** `src/mcp/*`: 127.0.0.1·토큰, Claude Code(HTTP)·Claude 앱/Codex(stdio 중계 bridge.cjs). 수정안만, 적용은 사용자.
-- **페르소나**(아틀리에 페르소나 빌더 양식)·**플러그인**(아틀리에 템플릿·검사·내려받기) `src/ui/works.js`.
+- **페르소나**(SOP 양식 전용, 예전 글은 열 때 옮김 `src/ui/persona.js`)·**플러그인**(아틀리에 템플릿·검사·내려받기) `src/ui/works.js`.
+- **AI 공통 기준**(사용자 결정 12-14): 모든 AI 기능에 작업 중 표시·멈추기(`src/ui/aibusy.js`, `labeled()`)·스트리밍(`onText`)·모델 고르기(`modelPick`). 예외: API 연결의 시험 대화는 일괄로 받음(스트리밍 안 되는 중계 서버 때문), Codex CLI는 조각을 안 줌.
+- **인물 노드 SOP**(12-14) `src/ui/personsop.js`: 시트는 `da_person.sop = {on, text, …}`, 프롬프트에는 `person.js personBlock`이 예전 칸 대신 넣음. 전체 켜기는 앱 저장소 `dusk.sopall.<작품>`. AI 설계는 `person.sop`(말로 된 부탁 → `sopAsk`)만 쓰고, 적용 뒤 `sopAfter`가 시트를 쓴다. 성인 항목은 그 인물의 나이가 18살 이상으로 적혔을 때만(`strictAdult`). 시험 `tests/nodesop.mjs`.
+- **움직임**(12-15) `src/ui/motion.js` 한곳. 화면을 통째로 다시 그리는 앱이라 CSS 등장 애니메이션을 새로 붙이지 말 것(글 쓸 때마다 튄다). 새로 뜨는 창은 `NEW`, hidden이 풀리는 것은 `SHOW`, 화면·패널 전환은 `startMotion`의 상태 비교, 지도 노드는 `shot`→`settle`. `scale`·`translate` 속성만 쓴다. 시험 `tests/motion.mjs`.
+- **인물만 보기**(12-14) `src/ui/peoplemap.js`: 지도 위쪽 단추. `fanOf`(이어진 것)·`fanLayout`(둘레 자리)은 순수, 자리는 transform만 써서 저장된 배치·접힘을 안 바꾼다(`ppl`이면 배치 복사본 사용, 끌기 막음). 상태 `S.mapPpl`·`S.mapFan`, 시험 `tests/people.mjs`.
+- **키워드 색**(12-14) `src/ui/keyword.js`: `hl()`=시트 글의 머리말·따옴표·{{…}}, `reviewText()`=검토 항목(칸 이름 한국어·인용 번역). 화면에만. 인물 시트 지도는 `S.sopNode`·`drawSopNode`(app.js), 페르소나·시트 지도에서는 `dirty()`가 화면을 다시 안 그린다.
 - **SD 스튜디오 서랍**(2026-12-04 사용자 요청으로 복구): 오른쪽 물방울 → 화면 3/4 서랍, 아틀리에 SD 스튜디오 화면 그대로(host.js openStudio). 앱 화면판 `src/ui/sdview.js`는 남아 있지만 보기 전환에서 뺐다.
 - **옆 패널**: 늘 오른쪽 1/3(`max(380px,33%)`), 접는 칸(details) 없이 다 펼침.
 
@@ -46,7 +51,7 @@ Dusk Atelier의 스탠드얼론(Electron) 판. 봇·모듈·페르소나·플러
 - [x] **앱 용어 알아듣기** — 됨(2026-12-05): APP-TERMS.md를 지금 화면에 맞게 고침(블럭·자동 규칙·꾸러미·노드 안 연결 줄), `tools/app-terms-check.mjs`로 빠진 말 검사(npm test), AI 조각 core.app-terms로 늘 붙음, MCP get_guide.
 - [ ] Dusk Atelier 플러그인 편집기에도 기믹 설정 화면 + 키워드 없는 규칙 항목 alwaysActive 처리(원본 문서 '남은 일').
 - [ ] 그림 보기 남은 것: 실제 NovelAI 생성은 토큰이 없어 미확인, 바이브·레퍼런스·캐릭터 위치 프롬프트·조각 모음·폴더·세트·비교·가져오기/백업 화면, webp 변환, 봇 안 사본(botdata.writeSnap), 페르소나용.
-- [ ] 페르소나 AI 만들기(아틀리에 초안→검토→다듬기).
+- [x] 페르소나 SOP 양식 + AI 초안→검토→수정 (`src/ui/persona.js`·`src/ui/sop.js`, 원문 `src/ui/sop/text.js`, 시험 `tests/sop.mjs`). SOP 원작자 허락 받음(12-15 사용자 확인).
 - [ ] 봇빌더 v1.2.6 응답 형식 이식(블록·살리기·분할·캐시) — 변경 설명을 본 응답에 합쳐 호출 하나로.
 - [ ] 노드 위치를 카드에 같이 저장할지(지금은 앱 저장소만).
 - [ ] MCP 연결 문구의 bridge 경로는 개발 폴더 기준 — 설치판으로 묶을 때 바꿔야 함.

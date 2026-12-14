@@ -5,6 +5,7 @@ import { readValues, compose, fieldKey, freeKey } from "./personabuilder.js";
 
 export var SOP_ID = "sop";
 
+// SOP(Sort Of Persona) Lite · 원작 Rashalight · CC BY-NC-SA 4.0 (허락받아 넣음, 앱의 AGPL과 별개 → NOTICE.md)
 // ── 기본 규칙 = 사용자 제공 SOP 원문 그대로 (SOP: Sort Of Persona · Lite Operating Profile) ──
 // 1단계 지침(Instruction…)과 양식(### 섹션, - 항목: 힌트)을 모두 이 원문에서 뽑는다. 원문을 바꾸면 둘 다 따라간다.
 export var SOP_RAW = `# SOP: Sort Of Persona

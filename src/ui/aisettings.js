@@ -19,12 +19,14 @@ export function vertexKey(json) {
 const vertexBase = (c) => (cliRt.url ?? "http://127.0.0.1:9/v1").replace(/\/v1$/, "") + "/vertex/" + (String(c.region || "").trim() || "global");
 // 구독 CLI: 메인 프로세스가 연 이 컴퓨터 안 OpenAI 호환 주소로 보낸다(키 대신 실행마다 바뀌는 토큰)
 export const CLI = {
-  "claude-cli": { label: "Claude Code (구독)", models: ["sonnet", "opus", "haiku"], efforts: ["low", "medium", "high", "xhigh", "max"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
+  "claude-cli": { label: "Claude Code (구독)", models: ["sonnet", "opus", "haiku", "fable"], efforts: ["low", "medium", "high", "xhigh", "max"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
   "codex-cli": { label: "Codex (구독)", models: ["gpt-5-codex", "gpt-5"], efforts: ["low", "medium", "high"], hint: "ChatGPT 구독으로 써요. 터미널에서 codex를 실행해 한 번 로그인해 두세요." },
 };
 export const isCli = (c) => !!CLI[c?.kind];
 let cliRt = { url: null, token: "" };
-export const setCliRuntime = (r) => { cliRt = { url: r?.url ?? null, token: r?.token ?? "" }; };
+export const setCliRuntime = (r) => { cliRt = { url: r?.url ?? null, token: r?.token ?? "" };
+  // Codex 모델은 계정마다 다르다: CLI가 저장해 둔 목록이 있으면 그걸로
+  if (r?.codexModels?.length) { const c = CLI["codex-cli"], all = new Set(r.codexModels.flatMap((m) => m.efforts)); c.models = r.codexModels.map((m) => m.id); c.efforts = ["low", "medium", "high", "xhigh", "max"].filter((x) => all.has(x)); } };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const FILTER_LANGS = ["korean", "english", "japanese", "chinese", "other"];
@@ -118,7 +120,9 @@ export function normalizeAi(a = {}) {
 export const newConn = (kind) => { if (CLI[kind]) return { id: uid(), kind, name: CLI[kind].label, format: "openai", baseUrl: "", key: "" }; const k = kindOf(kind); if (kind === "vertex") return { id: uid(), kind, name: k.label, format: "openai", baseUrl: "", key: "", region: "global" }; return { id: uid(), kind, name: k.label, format: k.format, baseUrl: "", key: "" }; };
 export const connOf = (a, id) => a.conns.find((c) => c.id === id);
 export const ready = (a) => { const c = connOf(a, a.main.conn); return !!(c && (a.main.model || isCli(c))); };
-const nameOf = (a, s) => s.model || (isCli(connOf(a, s.conn)) ? CLI[connOf(a, s.conn).kind].label.replace(/ \(구독\)$/, "") : "");
+// 그 일에 실제로 쓰이는 칸: 보조를 따로 정하지 않았으면 메인
+export const slotOf = (a, which) => (which === "sub" && connOf(a, a.sub.conn) && (a.sub.model || isCli(connOf(a, a.sub.conn))) ? a.sub : a.main);
+export const nameOf = (a, s) => s.model || (isCli(connOf(a, s.conn)) ? CLI[connOf(a, s.conn).kind].label.replace(/ \(구독\)$/, "") : "");
 export const label = (a) => (ready(a) ? nameOf(a, a.main) + (a.sub.conn && nameOf(a, a.sub) ? " · 보조 " + nameOf(a, a.sub) : "") : "");
 
 // 요청 주소: OpenAI 호환은 …/chat/completions, Anthropic은 …/messages
@@ -136,7 +140,7 @@ export function requestUrl(c) {
 }
 // 한 쪽(main/sub) 설정을 RisuBard db 칸으로
 export function dbFields(a, which, F) {
-  const s = which === "sub" && connOf(a, a.sub.conn) && (a.sub.model || isCli(connOf(a, a.sub.conn))) ? a.sub : a.main, c = connOf(a, s.conn);
+  const s = slotOf(a, which), c = connOf(a, s.conn);
   if (!c) return null;
   // Base64 계열(Risu64 후킹·Gemini/Vertex Base64)은 API로 보낼 때만. 구독 CLI 에이전트(Claude Code·Codex)로 보낼 땐 끈다
   const enc = isCli(c) ? { duskGeminiBase64: false, duskRisu64: { ...normalizeRisu64(a.risu64), enabled: false } } : { duskGeminiBase64: !!a.geminiBase64, duskRisu64: structuredClone(normalizeRisu64(a.risu64)) };

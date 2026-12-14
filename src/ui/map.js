@@ -3,6 +3,8 @@
 //   실선 화살표  : 연쇄(rule.chain) — 켜지면 대상도 확률로 같이 켠다
 //   점선         : 조건(rule.cond with/without) — 다른 항목이 켜졌는지/안 켜졌는지 본다
 //   가는 선      : 변수 읽기·쓰기 — 고른 노드의 것만 그린다(전부 그리면 읽을 수 없다)
+import { peopleView } from "./peoplemap.js";
+import { shot, settle } from "./motion.js";
 import { h, ic } from "./lib.js";
 import { shares, syncRegions } from "./mapedit.js";
 import { personAff } from "../../vendor/atelier/src/engine/lorerules.js";
@@ -295,7 +297,7 @@ const KIND = { person: "인물", setting: "설정", place: "장소", system: "�
 const STATE = { active: "이번에 활성화", always: "언제나 활성화", idle: "활성화 키 대기", off: "꺼 둠" };
 // ctx: { o, k, open(t,i), sel: 노드 id, fold: Set(폴더 id, 접힌 것), view: {x,y,z}, active: Set(로어북 i), why: Map(i→이유), redraw() }
 export function mapEl(ctx) {
-  const M = mapModel(ctx.o, ctx.k), fold = ctx.fold, sel = ctx.sel;
+  const M = mapModel(ctx.o, ctx.k), ppl = !!ctx.people, fold = ppl ? new Set() : ctx.fold, sel = ctx.sel; let PV = null; // ppl = 인물만 보기(접힌 폴더 안 인물도 보이게 잠깐 다 펼친다)
   if (ctx.autoFold && !ctx.fold.size && M.total > 250) for (const f of M.folders.values()) fold.add(f.id);
   for (const n of M.nodes) if (ctx.active?.has(n.i) && n.state !== "off") n.state = "active";
   const near = new Set(sel ? M.edges.filter((e) => e.from === sel || e.to === sel).flatMap((e) => [e.from, e.to]) : []);
@@ -432,7 +434,7 @@ export function mapEl(ctx) {
   const inner = h("div", { class: "mapin" }, svg,
     lane("world", "로어북", M.total, "book", [...M.top.map((f) => box(f)), ...M.free.map(node), ...sysNodes(), ...packBoxes(), ...Object.entries(mk).filter(([nm, m]) => m === "new" && !M.nodes.some((x) => x.name === nm) && !M.regex.some((x) => x.name === nm)).map(([nm]) => h("div", { class: "nd ghost m-new", "data-key": "g:" + nm }, h("span", { class: "dot" }), h("span", { class: "nm" }, nm), h("span", { class: "pm" }, "새로"), h("span", { class: "sub" }, "수정안을 적용하면 생겨요")))], "wide"),
     h("div", { class: "lanes" },  M.regex.length ? lane("regex", "정규식", M.regex.length, "brush", M.regex.map(node)) : null, M.act.length ? lane("act", "트리거", null, "bolt", M.act.map(node)) : null, lane("vars", "변수", M.vars.length, "var", M.vars.length ? M.vars.map(varNode) : h("p", { class: "mu" }, "쓰는 변수가 없어요"))));
-  const vp = ctx.view, el = h("div", { class: "map" + (sel ? " focus" : ""), tabIndex: 0, "aria-label": "지도", onclick: (e) => { const fb = e.target.closest?.(".fb[data-key]"), ln = !fb && e.target.closest?.(".lane>h3")?.parentElement; for (const x of inner.querySelectorAll(".gsel")) x.classList.remove("gsel"); if (fb && !e.target.closest(".nd,.rowb,button")) { e.stopPropagation(); fb.classList.add("gsel"); if (fb.dataset.key.startsWith("f:")) setPick([fb.dataset.key]); return; } if (ln) { e.stopPropagation(); ln.classList.add("gsel"); return; } if (picked.size) setPick([]); ctx.pick(null); } }, inner,
+  const vp = ctx.view, el = h("div", { class: "map" + (ppl ? " ppl" : sel ? " focus" : ""), tabIndex: 0, "aria-label": "지도", onclick: (e) => { const fb = e.target.closest?.(".fb[data-key]"), ln = !fb && e.target.closest?.(".lane>h3")?.parentElement; for (const x of inner.querySelectorAll(".gsel")) x.classList.remove("gsel"); if (fb && !e.target.closest(".nd,.rowb,button")) { e.stopPropagation(); fb.classList.add("gsel"); if (fb.dataset.key.startsWith("f:")) setPick([fb.dataset.key]); return; } if (ln) { e.stopPropagation(); ln.classList.add("gsel"); return; } if (picked.size) setPick([]); if (PV?.on()) { PV.shut(); if (!ctx.opened) return; } ctx.pick(null); } }, inner,
     h("div", { class: "legend" }, ...["active", "always", "idle", "off"].map((s) => h("span", { class: "s-" + s }, h("i", { class: "dot" }), STATE[s])), h("span", { title: "Dusk 기능: 앞 로어북이 켜지면 뒤 로어북도 (확률로) 켜요" }, h("i", { class: "ln chain" }), "연쇄"), h("span", { title: "Dusk 기능: 다른 로어북이 켜졌을 때만 / 안 켜졌을 때만" }, h("i", { class: "ln cond" }), "조건"),
       ...(M.blocks.length || M.toggles.length ? [h("span", { class: "lgsep" }), ...["prompt", "set", "hide", "call"].filter((k2) => M.blocks.some((n) => bkOf(n.b) === k2)).map((k2) => h("span", { class: "bk-" + k2, title: "블럭 색: " + BK[k2] }, h("i", { class: "bkdot" }), BK[k2])), M.toggles.length ? h("span", { class: "bk-tog", title: "토글" }, h("i", { class: "bkdot" }), "토글") : null] : [])),
     h("div", { class: "mtools", onclick: (e) => e.stopPropagation(), onpointerdown: (e) => e.stopPropagation() },
@@ -441,16 +443,17 @@ export function mapEl(ctx) {
       h("button", { class: "mt", onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); ctx.menu(r.left, r.bottom, SYS.map(([w, t, sub]) => ({ t: `${t} — ${sub}`, icon: "plus", on: () => ctx.act("blk:new", { part: { when: w === "tag" ? { t: "tag", name: "" } : { t: w } } }) }))); } }, "+ 자동 규칙"),
       h("button", { class: "mt", onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); ctx.menu(r.left, r.bottom, PACKS.filter((p) => p.ready).map((p) => ({ t: p.name, on: () => ctx.act("blk:packedit", { pack: p.id }) }))); } }, "+ 꾸러미"),
       h("span", { class: "mthint" }, "노드 위 점을 끌면 연쇄 · 노드를 누르면 오른쪽에서 고쳐요")),
-    h("div", { class: "zoom" }, h("button", { "aria-label": "축소", onclick: (e) => { e.stopPropagation(); zoomBy(1 / 1.2); } }, "−"), h("button", { "aria-label": "원래 크기", onclick: (e) => { e.stopPropagation(); vp.x = vp.y = 0; vp.z = 1; apply(); } }, Math.round(vp.z * 100) + "%"), h("button", { "aria-label": "확대", onclick: (e) => { e.stopPropagation(); zoomBy(1.2); } }, "+"), h("button", { class: "fit", onclick: (e) => { e.stopPropagation(); fit(); } }, "전체 보기")));
+    h("div", { class: "zoom" }, h("button", { "aria-label": "축소", onclick: (e) => { e.stopPropagation(); glide(); zoomBy(1 / 1.2); } }, "−"), h("button", { "aria-label": "원래 크기", onclick: (e) => { e.stopPropagation(); glide(); vp.x = vp.y = 0; vp.z = 1; apply(); } }, Math.round(vp.z * 100) + "%"), h("button", { "aria-label": "확대", onclick: (e) => { e.stopPropagation(); glide(); zoomBy(1.2); } }, "+"), h("button", { class: "fit", onclick: (e) => { e.stopPropagation(); if (PV) return PV.view(); glide(); fit(); } }, "전체 보기")));
   // 화면에 다 들어오게: 판 크기를 재서 배율을 맞춘다(키우지는 않는다)
   const fit = () => { const r = el.getBoundingClientRect(); let w = 0, hh = 0; for (const x of inner.querySelectorAll("[data-key]")) { if (x.parentElement.closest("[data-box]")) continue; w = Math.max(w, x.offsetLeft + x.offsetWidth); hh = Math.max(hh, x.offsetTop + x.offsetHeight); } w = w || inner.scrollWidth; hh = hh || inner.scrollHeight; vp.z = Math.max(0.2, Math.min(1, (r.width - 20) / w, (r.height - 20 - FIT_T - FIT_B) / hh)); vp.x = Math.max(10, (r.width - w * vp.z) / 2); vp.y = 10 + FIT_T; apply(); requestAnimationFrame(wire); };
   // 많이 줄이면(60% 미만) 노드는 이름만 크게 보인다 — 화면에서 글자가 늘 11px쯤 되게
   const apply = () => { inner.style.transform = `translate(${vp.x}px,${vp.y}px) scale(${vp.z})`; el.classList.toggle("far", vp.z < 0.6); el.style.setProperty("--farfs", Math.min(56, 11 / vp.z) + "px"); el.style.backgroundSize = `${GRID * vp.z}px ${GRID * vp.z}px`; el.style.backgroundPosition = `${vp.x}px ${vp.y}px`; const z = el.querySelector(".zoom button:nth-child(2)"); if (z) z.textContent = Math.round(vp.z * 100) + "%"; };
+  const glide = () => { inner.classList.add("glide"); clearTimeout(inner.gt); inner.gt = setTimeout(() => inner.classList.remove("glide"), 520); };   // 단추로 움직일 때만 미끄러지듯
   const zoomBy = (f, cx, cy) => { const r = el.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const z = Math.min(2.5, Math.max(0.2, vp.z * f)); vp.x = cx - ((cx - vp.x) * z) / vp.z; vp.y = cy - ((cy - vp.y) * z) / vp.z; vp.z = z; apply(); };
   // 마우스 휠은 한 칸이 120 단위(wheelDelta)이고 가로 움직임이 없다 → 확대·축소. 트랙패드는 잘게 오고 가로도 온다 → 이동.
   // 트랙패드 핀치는 브라우저가 ctrlKey를 붙여 보낸다 → 확대·축소.
   const isMouseWheel = (e) => e.deltaMode === 1 || (e.deltaX === 0 && e.wheelDeltaY && Math.abs(e.wheelDeltaY) % 120 === 0);
-  el.onwheel = (e) => { e.preventDefault(); const r = el.getBoundingClientRect();
+  el.onwheel = (e) => { e.preventDefault(); inner.classList.remove("glide"); const r = el.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY / 120), e.clientX - r.left, e.clientY - r.top);
     else if (isMouseWheel(e) && !e.shiftKey) zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
     else { vp.x -= e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX; vp.y -= e.shiftKey && !e.deltaX ? 0 : e.deltaY; apply(); } };
@@ -482,7 +485,8 @@ export function mapEl(ctx) {
   apply();
   // 선 긋기: 노드가 접힌 폴더 안이면 그 폴더 상자에 붙인다
   const wire = () => {
-    const pos = new Map(), base = inner.getBoundingClientRect(), z = vp.z;
+    if (PV?.on()) return PV.lines();
+    const pos = new Map(), base = inner.getBoundingClientRect(), z = base.width / inner.offsetWidth || vp.z; // 확대가 미끄러지는 중이어도 맞게
     for (const d of inner.querySelectorAll("[data-id]")) { const r = d.getBoundingClientRect(); pos.set(d.dataset.id, { x: (r.left - base.left) / z, y: (r.top - base.top) / z, w: r.width / z, h: r.height / z }); }
     const where = (id) => { if (pos.has(id)) return pos.get(id); const n = M.nodes.find((x) => x.id === id); let f = n && M.folders.get(n.parent); while (f) { if (pos.has(f.id) && fold.has(f.id)) return pos.get(f.id); f = M.folders.get(f.parent); } return null; };
     svg.setAttribute("width", inner.scrollWidth); svg.setAttribute("height", inner.scrollHeight);
@@ -549,7 +553,7 @@ export function mapEl(ctx) {
     const num = (v, set) => h("label", { class: "pp", title: "숫자 또는 수식 (예: aff_히나 / 3)" }, h("input", { type: "text", value: v ?? 100, onchange: (ev) => set(ev.target.value) }), isNaN(Number(v ?? 100)) ? "" : "%");
     const save = (ab, ba) => { ctx.link(A.i, B.i, { ab, ba }); ctx.afterLink = { from: e.from, to: e.to }; ctx.redraw(); };
     const opt = (d, label, t) => h("button", { class: dir === d ? "on" : "", title: t, onclick: () => save(d === "ba" ? null : pab ?? pba ?? 100, d === "ab" ? null : pba ?? pab ?? 100) }, label);
-    pop = h("div", { class: "epop", role: "dialog", "aria-label": "연쇄 옵션", onclick: (ev) => ev.stopPropagation(), onpointerdown: (ev) => ev.stopPropagation() },
+    pop = h("div", { class: "epop" + (ctx.afterLink ? " still" : ""), role: "dialog", "aria-label": "연쇄 옵션", onclick: (ev) => ev.stopPropagation(), onpointerdown: (ev) => ev.stopPropagation() },
       h("div", { class: "seg" }, opt("ab", `${A.name} → ${B.name}`, "앞이 켜지면 뒤도 켠다"), opt("ba", "←", `${B.name}이(가) 켜지면 ${A.name}도`), opt("both", "⇄ 쌍방", "어느 쪽이 켜져도 다른 쪽을 켠다")),
       h("div", { class: "row2" }, dir !== "ba" ? h("span", { class: "mu" }, "→ 확률", num(pab, (v) => save(v, pba))) : null, dir !== "ab" ? h("span", { class: "mu" }, "← 확률", num(pba, (v) => save(pab, v))) : null, h("button", { class: "b flat bad", onclick: () => { ctx.link(A.i, B.i, { ab: null, ba: null }); ctx.redraw(); } }, "끊기")),
       dir !== "ba" ? h("label", { class: "pk dly", title: "앞 노드가 켜지고 몇 턴 뒤에 켤까요 (0이면 바로)" }, "⏳ 몇 턴 뒤", h("input", { type: "number", min: 0, value: chainOf(A.x, B.x)?.delay ?? 0, onchange: (ev) => ctx.act("delay", { a: keyOfNode(A), b: keyOfNode(B), n: +ev.target.value || 0 }) }), h("span", { class: "mu small" }, "0이면 바로")) : null,
@@ -559,7 +563,7 @@ export function mapEl(ctx) {
   el.addEventListener("pointerdown", (ev) => { closePop(); if (!ev.target.closest?.(".hit")) { selEdge = null; for (const p of svg.querySelectorAll(".w.esel")) p.classList.remove("esel"); } });
   // ---- 자유 배치 ----
   // 처음엔 흐름 배치로 그린 뒤 위치를 재서 저장하고, 그 뒤로는 저장한 자리(부모 상자 기준)에 그린다.
-  const L = ctx.layout ?? {}, kids = (box) => [...box.querySelectorAll("[data-key]")].filter((x) => x.parentElement.closest("[data-box]") === (box === inner ? null : box) && x !== box);
+  const L = ppl ? structuredClone(ctx.layout ?? {}) : ctx.layout ?? {}, kids = (box) => [...box.querySelectorAll("[data-key]")].filter((x) => x.parentElement.closest("[data-box]") === (box === inner ? null : box) && x !== box);
   const parentKey = (x) => x.parentElement.closest("[data-box]")?.dataset.key ?? "";
   function freeLayout() {
     const all = [...inner.querySelectorAll("[data-key]")], auto = autoLayout(M, fold); let changed = false;
@@ -619,7 +623,7 @@ export function mapEl(ctx) {
   // 끌기·크기: 노드는 몸통, 상자는 머리(폴더 머리·열 제목), 크기는 오른쪽 아래 모서리
   inner.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target.closest(".pt")) return; const rz = e.target.closest(".rz");
-    if (e.target.closest(".fold")) return; const it = rz ? rz.parentElement : e.target.closest(".nd[data-key]") ?? e.target.closest(".fh,.lane>h3")?.closest("[data-key]"); if (!it || it.classList.contains("ghost")) return;
+    if (e.target.closest(".fold")) return; if (ppl) { if (e.target.closest(".nd[data-key]")) e.stopPropagation(); return; } const it = rz ? rz.parentElement : e.target.closest(".nd[data-key]") ?? e.target.closest(".fh,.lane>h3")?.closest("[data-key]"); if (!it || it.classList.contains("ghost")) return;
     e.stopPropagation(); closePop(); const k = it.dataset.key, v = L[k]; if (!v) return; const sx = e.clientX, sy = e.clientY, o = { ...v }; let moved = false;
     // 고른 것 중 하나를 끌면 고른 것 전부를 같이 옮긴다 (각자 자기 상자 안에서, 상자는 안 바꾼다)
     const group = !rz && picked.has(k) && picked.size > 1 ? [...picked].filter((q) => q !== k && L[q]).map((q) => ({ q, el: inner.querySelector(`[data-key="${CSS.escape(q)}"]`), o: { ...L[q] } })).filter((g) => g.el) : [];
@@ -641,7 +645,7 @@ export function mapEl(ctx) {
         const fid = tgt.dataset.key.startsWith("f:") ? tgt.dataset.key.slice(2) : null, n = M.nodes.find((x) => keyOfNode(x) === k), f = [...M.folders.values()].find((x) => "f:" + x.fid === k);
         ctx.moved = [k]; ctx.saveLayout?.(); if (n || f) return ctx.reparent?.(n ? n.i : f.i, fid);
       }
-      if (rz) ctx.fixed = [k]; else ctx.moved = [k, ...group.map((g) => g.q)]; ctx.saveLayout?.(); freeLayout(); wire(); }; // 크기를 키웠으면 주변이 비키고, 옮겼으면 옮긴 것이 빈칸으로
+      if (rz) ctx.fixed = [k]; else ctx.moved = [k, ...group.map((g) => g.q)]; ctx.saveLayout?.(); const was = shot(inner); freeLayout(); wire(); settle(inner, was, wire); }; // 크기를 키웠으면 주변이 비키고, 옮겼으면 옮긴 것이 빈칸으로
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   });
   // 인물 노드 찾기: 포인터가 인물 노드 위이거나 그 오른쪽 옆(붙은 노드 자리)이면 그 인물
@@ -713,8 +717,9 @@ export function mapEl(ctx) {
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "g" && lore.length) { e.preventDefault(); const r = pbar.getBoundingClientRect(); groupMenu(r.left + 40, r.bottom + 4); }
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); setPick([...inner.querySelectorAll('[data-key^="n:"],[data-key^="f:"]')].map((x) => x.dataset.key)); }
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && lore.length) { e.preventDefault(); ctx.act("dupmany", { keys: lore }); }
+    else if (e.key === "Escape" && PV?.on()) { e.preventDefault(); PV.shut(); }
     else if (e.key === "Escape" && picked.size) { e.preventDefault(); setPick([]); }
-    else if (e.key.startsWith("Arrow") && lore.length && !e.metaKey && !e.ctrlKey) { e.preventDefault(); const st = GRID * (e.shiftKey ? 4 : 1), dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
+    else if (e.key.startsWith("Arrow") && !ppl && lore.length && !e.metaKey && !e.ctrlKey) { e.preventDefault(); const st = GRID * (e.shiftKey ? 4 : 1), dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
       for (const q of lore) { const v = L[q], x = inner.querySelector(`[data-key="${CSS.escape(q)}"]`); if (!v || !x) continue; v.x = Math.max(0, v.x + dx); v.y = Math.max(GRID, v.y + dy); x.style.left = v.x + "px"; x.style.top = v.y + "px"; }
       ctx.moved = lore; ctx.saveLayout?.(); freeLayout(); wire(); } });
   el.addEventListener("pointerdown", () => el.focus({ preventScroll: true }));
@@ -727,7 +732,10 @@ export function mapEl(ctx) {
   const reveal = (key) => { const x = key && inner.querySelector(`[data-key="${CSS.escape(key)}"]`); if (!x) return; const r = el.getBoundingClientRect(), q = x.getBoundingClientRect(), pad = 30; if (q.left >= r.left + pad && q.right <= r.right - pad && q.top >= r.top + pad && q.bottom <= r.bottom - pad) return; vp.x += r.left + r.width / 2 - (q.left + q.width / 2); vp.y += r.top + Math.min(r.height / 2, q.height / 2 + 80) - (q.top + q.height / 2) + (q.height > r.height - 2 * pad ? 0 : 0); apply(); };
   // 안내(튜토리얼)에서 한 곳을 보여 줄 때: 그것이 지도 창에 다 들어오게 확대(최대 100%)한 뒤 가운데로
   const zoomTo = (key) => { const x = inner.querySelector(`[data-key="${CSS.escape(key)}"]`); if (!x) return; const r = el.getBoundingClientRect(), w = x.offsetWidth + 60, hh = x.offsetHeight + 60; vp.z = Math.max(0.25, Math.min(1, (r.width - 40) / w, (r.height - 40 - FIT_T - FIT_B) / hh)); apply(); const q = x.getBoundingClientRect(); vp.x += r.left + r.width / 2 - (q.left + q.width / 2); vp.y += r.top + FIT_T + (r.height - FIT_T - FIT_B) / 2 - (q.top + q.height / 2); apply(); };
-  requestAnimationFrame(() => { freeLayout(); requestAnimationFrame(() => { if (ctx.packed) { ctx.packed = false; fit(); } if (ctx.focus) { if (ctx.focusFit) zoomTo(ctx.focus); reveal(ctx.focus); const fx = inner.querySelector(`[data-key="${CSS.escape(ctx.focus)}"]`); if (fx) { fx.classList.add("flash"); setTimeout(() => fx.classList.remove("flash"), 1600); } ctx.clearFocus?.(); } wire(); const al = ctx.afterLink; if (al) { const e = M.edges.find((x) => x.kind === "chain" && ((x.from === al.from && x.to === al.to) || (x.from === al.to && x.to === al.from))), m = e && mids.get(e.from + ">" + e.to); if (m) popEdge(e, m[0], m[1]); else ctx.afterLink = null; } }); });
+  // 인물만 보기: 처음 켤 때와 패널이 열려 지도 폭이 바뀔 때 다시 맞춘다
+  if (ppl) PV = peopleView({ el, inner, svg, vp, M, keyOf: (id) => keyOfNode(M.nodes.find((n) => n.id === id)), apply, wire: () => wire(), set: (k2) => ctx.setFan?.(k2), hint: (t) => { const x = el.querySelector(".mthint"); if (x) x.textContent = t; }, fitT: FIT_T + 34, fitB: FIT_B });
+  const startPeople = () => { const n = ctx.fan && M.nodes.find((x) => keyOfNode(x) === ctx.fan), w = Math.round(el.getBoundingClientRect().width), keep = ctx.fanW === w ? { ...vp } : null; if (n) PV.open(n.id, false); else PV.people(false); PV.hint(); if (keep) { Object.assign(vp, keep); apply(); } ctx.setFanW?.(w); };
+  requestAnimationFrame(() => { freeLayout(); requestAnimationFrame(() => { if (ctx.packed) { ctx.packed = false; fit(); } if (ctx.focus) { if (ctx.focusFit) zoomTo(ctx.focus); reveal(ctx.focus); const fx = inner.querySelector(`[data-key="${CSS.escape(ctx.focus)}"]`); if (fx) { fx.classList.add("flash"); setTimeout(() => fx.classList.remove("flash"), 1600); } ctx.clearFocus?.(); } if (ppl) startPeople(); wire(); if (!ppl) settle(inner, ctx.was, wire); const al = ctx.afterLink; if (al) { const e = M.edges.find((x) => x.kind === "chain" && ((x.from === al.from && x.to === al.to) || (x.from === al.to && x.to === al.from))), m = e && mids.get(e.from + ">" + e.to); if (m) popEdge(e, m[0], m[1]); else ctx.afterLink = null; } }); });
   el.rewire = wire;
   el.addEventListener("mouseover", (e) => { const r = e.target.closest?.(".ref"); for (const x of inner.querySelectorAll(".glowref")) x.classList.remove("glowref"); if (r) inner.querySelector(`[data-id="${CSS.escape(r.dataset.ref)}"]`)?.classList.add("glowref"); });
   inner.addEventListener("click", (e) => { const r = e.target.closest(".ref"); if (!r) return; e.stopPropagation(); const id = r.dataset.ref, n = M.nodes.find((x) => x.id === id); if (n) return ctx.pick(n); if (id.startsWith("v:")) return ctx.pick({ id, t: "var" }); });

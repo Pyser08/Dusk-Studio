@@ -21,7 +21,14 @@ export const APP_FEATURES = `[앱 고유 기능 — 필요한 상황에서만 �
 const few = (a) => (a.length > 3 ? a.slice(0, 3).join("/") + "/…" : a.join("/"));
 const SHOW = { pick: (s) => `[${few(s.args)}]`, tier: (s) => `[${s.args[0]}→${s.args.at(-1)}]`, multi: (s) => `[여러: ${few(s.args)}]`, bar: (s) => `[${s.args[0]}~${s.args[1]}]`, stars: () => "[1~5]", num: (s) => `[숫자 ${s.args[0] ?? ""}]`, tags: () => "[쉼표 목록]" };
 export const worldsCatalog = () => "[세계관 노드 틀 — {{// dusk:world=세계관.틀}}(예: 판타지.종족) 뒤에 \"칸 이름: 값\" 줄로. *는 인물에 붙일 수 있음, (그룹)은 소속·지역 그룹 틀. [가/나/…]는 보기, [낮은~높은]은 막대 0~100]\n" + WORLDS.map((w) => `${w.name}: ` + w.nodes.map((t) => { const sp = specsOf({ extentions: { da_wnode: w.id + "." + t.id } }); return `${t.name}${canAttach(w.id + "." + t.id) ? "*" : ""}${t.base.startsWith("g:") ? "(그룹)" : ""}${sp.length ? "{" + sp.map((s) => s.label + (SHOW[s.type]?.(s) ?? "")).join(", ") + "}" : ""}`; }).join(" ")).join("\n");
+// ‘전체 인물 SOP 켜기’(app.js): 켜진 작품에서만 붙는 글
+let sopAll = () => false; export const setSopAll = (f) => { sopAll = f; };
+const SOP_ALL = `[전체 인물 SOP 켜짐 — 새 인물은 앱이 SOP 시트로 따로 쓴다]
+- 새 kind=person 항목을 만들 때 person.sop에 그 인물의 개념을 3~6문장으로 적어라: 나이, 성별, 하는 일, 겉모습의 특징, 성격의 중심과 모순, 말투, 다른 인물·{{user}}와의 관계. 앱이 이것으로 자세한 시트를 쓴다.
+- person의 age·gender·look·speech·summary 같은 글 칸은 쓰지 마라. outfit·callUser·relUser·firstUser는 써도 된다.
+- 본문 content에는 세계관 속 위치나 사건처럼 시트에 안 들어갈 사실만 1~3문장으로 짧게 쓴다.`;
 addFragments([
+  { id: "core.sop-all", title: "전체 인물 SOP", always: true, text: () => (sopAll() ? SOP_ALL : "") },
   { id: "core.app-features", title: "앱 고유 기능 쓰는 때", always: true, text: () => APP_FEATURES },
   { id: "terms.worlds", title: "세계관 노드 틀 목록", tasks: ["lorebook", "workshop"], hit: /세계관|종족|마법|능력|이능|문파|무공|직업|클래스|지역|대륙|왕국|세력|몬스터|유물|종교|단서|용의자|위협|노드 틀|붙여|붙이/, text: worldsCatalog },
   { id: "core.app-terms", title: "앱 용어", always: true, text: appTermsText },

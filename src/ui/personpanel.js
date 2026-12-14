@@ -59,6 +59,7 @@ export function personPanel(x, rv, dirty, opt = {}) {
     return h("span", { class: "cbatch" }, b, n, h("small", { class: "mu" }, "장씩")); }
   const paintO = () => wrapO.replaceChildren(outfitCard());
 
+  if (opt.sop) return h("div", { class: "rp person" }, opt.sop, card("신상", null, field(["en", "영어 이름 (이미지 커맨드용)", 0, "예: alice — <img=\"alice.happy.clear\">"])), (paintO(), wrapO), card("{{user}}와의 관계", null, ...FIELDS.rel.map(field)));
   return h("div", { class: "rp person" },
     h("p", { class: "mu small" }, "장기기억 플러그인의 인물 위키 칸이에요. 적은 내용은 프롬프트 끝에 자동으로 붙어 AI에게 들어가요(시험 대화에서 바로 확인돼요). 빈 칸은 넣지 않아요."),
     card("신상", null, field(["en", "영어 이름 (이미지 커맨드용)", 0, "예: alice — <img=\"alice.happy.clear\">"]), ...FIELDS.id.map(field)),

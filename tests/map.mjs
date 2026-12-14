@@ -452,3 +452,13 @@ test("AI 안내: 앱 고유 기능 조각은 늘, 세계관 틀 목록은 관련
   const c = worldsCatalog(); assert.match(c, /종족\*\{종족 이름/); assert.match(c, /왕국·세력\(그룹\)/);
   assert.match(c, /여는 시간\[24시간\/낮 장사/);
 });
+test("인물에 이어진 것 모으기와 둘레 자리", async () => {
+  const { fanOf, fanLayout } = await import("../src/ui/peoplemap.js");
+  const P = (rid, name, parent, rule) => { const x = L(rid, name, parent, rule, rid === "a" ? "{{getvar::호감}}" : ""); x.extentions.da_kind = "person"; return x; }, R = L("r", "둘 사이"); R.extentions.da_rel = { a: "a", b: "b", type: "친구" };
+  const D = L("d", "외투"); D.extentions.da_attach = "a";
+  const M = mapModel({ globalLore: [P("a", "미라", null, { chain: [{ rid: "c" }] }), P("b", "하루"), L("c", "등대"), R, D, L("z", "상관없음")] }, k), f = fanOf(M, "l0");
+  assert.deepEqual(f.map((x) => [x.id, x.kind, x.label, x.via]), [["l4", "attach", "붙음", undefined], ["l3", "rel", "친구", undefined], ["l1", "rel", "", "l3"], ["l2", "chain", "켜면", undefined], ["v:호감", "var", "읽음", undefined]]);
+  assert.deepEqual(fanOf(M, "l5"), []);
+  const c = { x: 0, y: 0, w: 240, h: 120 }, items = Array.from({ length: 14 }, (_, i) => ({ id: "n" + i, w: 240, h: 90 + (i % 3) * 60, via: i === 13 ? "n0" : undefined })), at = fanLayout(c, items), all = [c, ...items.map((x) => ({ ...x, ...at[x.id] }))];
+  for (const a of all) for (const b of all) if (a !== b) assert.ok(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h, "겹침");
+});

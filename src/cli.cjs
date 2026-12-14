@@ -29,15 +29,17 @@ function which(kind) {
   });
 }
 
-function run(bin, args, input, cwd) {
+// onLine: 한 줄씩 올 때마다. signal: 화면에서 멈추면 CLI도 끈다
+function run(bin, args, input, cwd, { onLine, signal } = {}) {
   return new Promise((res, rej) => {
     const p = spawn(bin, args, { cwd, env: cleanEnv(), windowsHide: true, shell: process.platform === "win32" && /\.cmd$/i.test(bin) });
-    let out = "", err = "";
+    let out = "", err = "", rest = ""; p.stdout.setEncoding("utf8"); p.stderr.setEncoding("utf8");   // 한글이 조각 경계에서 깨지지 않게
+    const stop = () => { p.kill(); rej(new Error("멈췄어요")); }; if (signal?.aborted) return stop(); signal?.addEventListener("abort", stop, { once: true });
     const t = setTimeout(() => { p.kill(); rej(new Error("CLI가 10분 안에 답하지 않았어요")); }, TIMEOUT);
-    p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
+    p.stdout.on("data", (d) => { out += d; if (!onLine) return; const ls = (rest + d).split("\n"); rest = ls.pop(); ls.forEach(onLine); }); p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => { clearTimeout(t); rej(e); });
-    p.on("close", (code) => { clearTimeout(t); res({ code, out, err }); });
-    p.stdin.end(input);
+    p.on("close", (code) => { clearTimeout(t); signal?.removeEventListener("abort", stop); if (onLine && rest) onLine(rest); res({ code, out, err }); });
+    p.stdin.on("error", () => {}); p.stdin.end(input);
   });
 }
 
@@ -58,25 +60,37 @@ function flatten(messages) {
   return { sys, prompt };
 }
 
-async function complete(kind, model, messages, effort = "") {
+// Codex가 이 컴퓨터에 저장해 둔 모델 목록(계정마다 다르고 자주 바뀐다). 없으면 null
+function codexModels() {
+  try { const j = JSON.parse(fs.readFileSync(path.join(process.env.CODEX_HOME || path.join(os.homedir(), ".codex"), "models_cache.json"), "utf8"));
+    const l = (j.models ?? []).filter((m) => m?.slug && m.visibility === "list").map((m) => ({ id: String(m.slug), efforts: (m.supported_reasoning_levels ?? []).map((e) => String(e?.effort ?? e)) })); return l.length ? l : null; } catch { return null; }
+}
+const codexEffort = (model, effort) => { const l = codexModels() ?? [], m = l.find((x) => x.id === model), can = m ? m.efforts : model ? [] : l.flatMap((x) => x.efforts); return can.includes(effort) ? effort : { xhigh: "high", max: "high" }[effort] ?? effort; };
+
+// onStart: 모델이 답하기 시작함(생각하는 중일 수 있다) / onText: 새로 온 글 조각. Codex는 조각을 안 줘서 다 쓴 뒤 한 번에 온다
+async function complete(kind, model, messages, effort = "", { onStart, onText, signal } = {}) {
   const bin = await which(kind);
   if (!bin) throw new Error(kind === "claude-cli" ? "Claude Code를 찾지 못했어요. 설치한 뒤 터미널에서 claude로 한 번 로그인해 주세요." : "Codex를 찾지 못했어요. 설치한 뒤 터미널에서 codex로 한 번 로그인해 주세요.");
   const { sys, prompt } = flatten(messages);
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-cli-"));
   try {
     if (kind === "claude-cli") {
-      const args = ["-p", "--output-format", "json", "--tools", "", "--no-session-persistence", ...(sys ? ["--system-prompt", sys] : []), ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : [])];
-      const r = await run(bin, args, prompt, cwd);
-      let j; try { j = JSON.parse(r.out); } catch { throw new Error((r.err || r.out || `Claude Code가 끝났어요 (코드 ${r.code})`).trim().slice(0, 400)); }
+      // --tools ""는 기본 도구만 끈다. 계정에 연결된 MCP 도구까지 딸려 가지 않게 --strict-mcp-config도 준다
+      const args = ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose", "--tools", "", "--strict-mcp-config", "--no-session-persistence", ...(sys ? ["--system-prompt", sys] : []), ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : [])];
+      let j = null, got = "";
+      const r = await run(bin, args, prompt, cwd, { signal, onLine: (l) => { let e; try { e = JSON.parse(l); } catch { return; } if (e?.type === "result") { j = e; return; } if (e?.type !== "stream_event" || e.parent_tool_use_id) return;
+        if (e.event?.type === "message_start") onStart?.(); const d = e.event?.type === "content_block_delta" && e.event.delta; if (d && d.type === "text_delta" && d.text) { got += d.text; onText?.(d.text); } } });
+      if (!j) { throw new Error((r.err || r.out || `Claude Code가 끝났어요 (코드 ${r.code})`).trim().slice(0, 400)); }
       if (j.is_error) throw new Error(/log ?in/i.test(String(j.result)) ? "Claude Code에 로그인돼 있지 않아요. 터미널에서 claude를 실행해 로그인해 주세요." : String(j.result ?? "Claude Code 오류").slice(0, 400));
-      return { text: String(j.result ?? ""), usage: j.usage };
+      if (!got && j.result) onText?.(String(j.result));
+      return { text: got || String(j.result ?? ""), usage: j.usage };
     }
     const last = path.join(cwd, "last.txt");
-    const args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--output-last-message", last, ...(model ? ["-m", model] : []), ...(effort ? ["-c", `model_reasoning_effort="${{ xhigh: "high", max: "high" }[effort] ?? effort}"`] : []), "-"];
-    const r = await run(bin, args, (sys ? `[지시]\n${sys}\n\n` : "") + prompt, cwd);
+    const args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--output-last-message", last, ...(model ? ["-m", model] : []), ...(effort ? ["-c", `model_reasoning_effort="${codexEffort(model, effort)}"`] : []), "-"];
+    const r = await run(bin, args, (sys ? `[지시]\n${sys}\n\n` : "") + prompt, cwd, { signal });
     const text = fs.existsSync(last) ? fs.readFileSync(last, "utf8") : "";
     if (r.code !== 0 && !text) throw new Error((/log ?in|auth/i.test(r.err) ? "Codex에 로그인돼 있지 않아요. 터미널에서 codex를 실행해 로그인해 주세요.\n" : "") + (r.err || r.out).trim().slice(-400));
-    return { text };
+    onText?.(text); return { text };
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 }
 
@@ -97,21 +111,19 @@ function createCliServer() {
       let body; try { body = JSON.parse(b); } catch { return send(res, 400, { error: { message: "JSON이 아니에요" } }); }
       const [kind, model = "", effort = ""] = String(body.model ?? "").split("|");
       if (!BIN[kind]) return send(res, 400, { error: { message: "모르는 CLI: " + kind } });
+      const id = "dusk-" + crypto.randomUUID(), created = Math.floor(Date.now() / 1000), ac = new AbortController(); res.on("close", () => { if (!res.writableEnded) ac.abort(); });   // 받는 쪽이 끊으면 CLI도 끈다
+      // 머리말은 모델이 답을 시작한 뒤에 보낸다: 로그인 안 됨 같은 오류를 그 전에 502로 알릴 수 있게
+      const head = () => { if (!res.headersSent) res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" }), res.flushHeaders(); };
+      const chunk = (delta, finish_reason = null) => { head(); res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model, choices: [{ index: 0, delta, finish_reason }] })}\n\n`); };
       try {
-        const { text } = await complete(kind, model.trim(), body.messages ?? [], /^(low|medium|high|xhigh|max)$/.test(effort) ? effort : "");
-        const id = "dusk-" + crypto.randomUUID(), created = Math.floor(Date.now() / 1000);
-        if (body.stream) {
-          res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-          res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model, choices: [{ index: 0, delta: { role: "assistant", content: text }, finish_reason: null }] })}\n\n`);
-          res.write(`data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: body.model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`);
-          return res.end("data: [DONE]\n\n");
-        }
+        const { text } = await complete(kind, model.trim(), body.messages ?? [], /^(low|medium|high|xhigh|max)$/.test(effort) ? effort : "", { signal: ac.signal, ...(body.stream ? { onStart: head, onText: (t) => chunk({ role: "assistant", content: t }) } : {}) });
+        if (body.stream) { chunk({}, "stop"); return res.end("data: [DONE]\n\n"); }
         send(res, 200, { id, object: "chat.completion", created, model: body.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: text } }] });
-      } catch (e) { send(res, 502, { error: { message: String(e?.message ?? e) } }); }
+      } catch (e) { if (ac.signal.aborted) return; if (res.headersSent) { console.error("CLI 스트림이 끊김:", e?.message); return res.destroy(); } send(res, 502, { error: { message: String(e?.message ?? e) } }); }
     });
   });
   const ready = new Promise((r) => srv.listen(0, "127.0.0.1", () => { port = srv.address().port; r(); }));
   return { ready, token, get url() { return port ? `http://127.0.0.1:${port}/v1` : null; }, close: () => srv.close() };
 }
 
-module.exports = { createCliServer, status, complete, flatten };
+module.exports = { createCliServer, status, complete, flatten, codexModels };

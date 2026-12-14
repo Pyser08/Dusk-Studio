@@ -1,6 +1,6 @@
 // 모듈·페르소나·플러그인 e2e (DUSK_ALL 없이 기본으로 켜져 있어야 한다)
 //   모듈: 홈에서 ‘모듈’ 고르고 말로 만들기 → 모듈에 로어북이 들어감 → 시험 봇에 켜면 미리보기 ‘AI가 받는 글’에 보임
-//   페르소나: ‘AI로 채우기’ → 양식 칸이 채워짐 / 플러그인: 화면·검사·더 보기 메뉴 / ⌘K에 세 종류가 다 나옴
+//   페르소나: 아래 AI 입력줄로 초안·고치기·검토, 예전 글은 SOP로 / 플러그인: 화면·검사·더 보기 메뉴 / ⌘K에 세 종류가 다 나옴
 import { createRequire } from "node:module"; import fs from "node:fs"; import http from "node:http"; import os from "node:os"; import path from "node:path";
 const R = createRequire(import.meta.url); let pw; try { pw = R("playwright"); } catch { pw = createRequire("/opt/npm-tools/node_modules/")("playwright"); }
 const root = path.resolve(import.meta.dirname, ".."), dd = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-kinds-")), shots = process.env.SHOTS;
@@ -77,41 +77,78 @@ try {
   await btn("홈").click();
   // 페르소나: AI로 채우기
   await btn("페르소나").click();
-  answer = "### Basic Info\n* Name: Mira\n* Age: 27\n* Sex: female\n### Personality\n* Core traits: blunt, kind underneath";
+  answer = "Reading Note: x\n\n### Basic Information\n- Name: Mira\n- Age / Gender: female\n### Core Identity\n- Core Premise: Mira is, above all else, blunt.\n### Optional Module: Sexuality\n- During Sex: LEAK";
   ok("페르소나에는 SD 탭 없음", await p.locator(".stab.sd").isHidden());
-  await p.getByLabel("페르소나 콘셉트").fill("무뚝뚝한 우편배달부"); const n0 = got.length; await btn("AI로 채우기").click();
-  ok("페르소나 AI로 채우기", await until(() => db(() => { const t = duskEngine.DBState.db.personas.at(-1).personaPrompt; return t.includes("* Name: Mira") && t.includes("* Sex: female") && t.includes("* Core traits: blunt"); })), await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt));
-  ok("페르소나 요청에 콘셉트", got.slice(n0).some((b) => b.includes("우편배달부")));
+  const ai = () => p.locator(".pdock").getByLabel("AI에게 시키기"), sendP = () => p.locator(".pdock").getByRole("button", { name: "AI에게 보내기" }).click();
+  ok("AI 입력줄이 지도 아래", await p.locator(".pdock .cmp").evaluate((e) => { const a = e.getBoundingClientRect(), m = document.querySelector(".pm-map").getBoundingClientRect(); return a.bottom <= m.bottom && m.bottom - a.bottom < 40 && a.left >= m.left && a.right <= m.right; })); ok("필요 없는 스위치 없음", (await p.locator(".pm-panel input[type=checkbox]").count()) === 1);
+  // 번역은 가짜 구글로: 줄마다 앞에 표시. 무엇을 보냈는지도 적어 둔다
+  await db(() => { const f = globalThis.fetch; globalThis.__tr = []; globalThis.fetch = (u, o) => { if (!String(u).includes("translate.googleapis")) return f(u, o); const q = new URL(u).searchParams, t = q.get("q"); globalThis.__tr.push(t); return Promise.resolve(new Response(JSON.stringify([t.split(/(?<=\n)/).map((x) => [(q.get("tl") === "ko" ? "번역·" : "EN·") + x])]))); }; });
+  await ai().fill("무뚝뚝한 우편배달부"); const n0 = got.length; await sendP();
+  ok("페르소나 초안(나이가 없으면 성적 칸은 버림)", await until(() => db(() => { const t = duskEngine.DBState.db.personas.at(-1).personaPrompt; return t.startsWith("Reading Note: Core Premise anchors") && t.includes("- Name: Mira") && t.includes("- Age / Gender: female") && t.includes("blunt") && !t.includes("LEAK"); })), await db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt));
+  ok("페르소나 요청에 콘셉트·SOP 지침, 성인 항목은 없음", got.slice(n0).some((b) => b.includes("우편배달부") && b.includes("broad first-draft SOP sheet") && !b.includes("During Sex") && !b.includes("Penis")));
   const PT = () => db(() => duskEngine.DBState.db.personas.at(-1).personaPrompt);
+  await p.locator(".pdock .talk").getByRole("button", { name: "닫기" }).click();
   // 지도(기본 보기)
-  ok("페르소나는 지도로 열림 + 섹션 노드", (await p.locator(".pm-map").count()) === 1 && (await p.locator(".pm-s").count()) >= 8, await p.locator(".pm-s").count());
-  ok("노드에 채운 칸 수·요약", /3\/6/.test(await p.locator(".pm-s[data-key='Basic Info']").innerText()) && (await p.locator(".pm-s[data-key='Basic Info'] .pm-sum").innerText()).includes("Mira"), await p.locator(".pm-s[data-key='Basic Info']").innerText());
+  ok("페르소나는 지도로 열림 + 섹션 노드", (await p.locator(".pm-map").count()) === 1 && (await p.locator(".pm-s").count()) === 13, await p.locator(".pm-s").count());
+  ok("노드에 채운 칸 수·요약", /2\/9/.test(await p.locator(".pm-s[data-key='Basic Information']").innerText()) && (await p.locator(".pm-s[data-key='Basic Information'] .pm-sum").innerText()).includes("Mira"), await p.locator(".pm-s[data-key='Basic Information']").innerText());
   ok("빈 섹션은 흐리게", (await p.locator(".pm-s.pm-empty").count()) > 0);
   await btn("성향 열기").click();
   { const tr = p.getByRole("slider", { name: "다정함" }); await tr.focus(); for (let i = 0; i < 8; i++) await p.keyboard.press("ArrowRight");
-    ok("성향 막대 → 성격 칸 끝 한 줄", await until(() => PT().then((t) => /\* Tendencies: .*다정함/.test(t))), await PT()); }
+    ok("성향 막대 → 핵심 정체성 끝 한 줄", await until(() => PT().then((t) => /- Tendencies: .*다정함/.test(t))), await PT()); }
   ok("성향 노드에 바로 반영", (await p.locator(".pm-s[data-key='__tend'] .pm-sum").innerText()).includes("다정함"));
   await btn("기본 정보 열기").click();
   ok("노드 → 패널에 그 카드", (await p.locator(".pm-panel .pa-card").count()) === 1 && (await p.locator(".pm-panel").innerText()).includes("기본 정보"));
-  await p.locator(".pm-panel").getByRole("button", { name: "여성" }).click();
-  ok("성별 빠른 선택", await until(() => PT().then((t) => t.includes("* Sex: 여성"))));
+  await p.locator(".pm-panel").getByLabel("사는 곳").fill("등대 옆"); ok("칸 → 글", await until(() => PT().then((t) => t.includes("- Residence: 등대 옆"))));
   await p.evaluate(() => document.activeElement?.blur()); await shot("kinds-persona-map");
   await p.getByLabel("기본 정보 글에 넣기").uncheck();
-  ok("섹션 끄기 → 글에서 빠짐", await until(() => PT().then((t) => !t.includes("* Name: Mira") && t.includes("* Core traits: blunt"))), await PT());
-  ok("꺼진 노드 표시", (await p.locator(".pm-s.pm-off[data-key='Basic Info']").count()) === 1);
+  ok("섹션 끄기 → 글에서 빠짐", await until(() => PT().then((t) => !t.includes("- Name: Mira") && t.includes("- Core Premise: Mira"))), await PT());
+  ok("꺼진 노드 표시", (await p.locator(".pm-s.pm-off[data-key='Basic Information']").count()) === 1);
   await p.getByLabel("기본 정보 글에 넣기").check();
-  ok("다시 켜면 값 그대로", await until(() => PT().then((t) => t.includes("* Name: Mira") && t.includes("* Sex: 여성"))), await PT());
+  ok("다시 켜면 값 그대로", await until(() => PT().then((t) => t.includes("- Name: Mira") && t.includes("- Residence: 등대 옆"))), await PT());
   { for (let i = 0; i < 5; i++) await p.locator(".pm-left").getByRole("button", { name: "축소" }).click();
-    const st = await p.locator(".pm-s[data-key='Basic Info']").evaluate((e) => [e.closest(".pm-map").classList.contains("far"), getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector(".pm-far")).display]);
+    const st = await p.locator(".pm-s[data-key='Basic Information']").evaluate((e) => [e.closest(".pm-map").classList.contains("far"), getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector(".pm-far")).display]);
     ok("줄이면 섹션이 색 칸으로", st[0] && st[1] !== "rgb(255, 255, 255)" && st[2] === "block", st); await p.locator(".pm-left").getByRole("button", { name: "전체 보기" }).click(); }
+  // 자동번역: 노드 요약·칸 아래. 저장 글은 그대로, 한국어로 적으면 영어로 넣기
+  ok("노드 요약이 한국어로", await until(() => p.locator(".pm-s[data-key='Core Identity'] .pm-sum").innerText().then((t) => t.startsWith("번역·Mira"))));
+  await btn("핵심 정체성 열기").click(); ok("칸 아래 번역", await until(() => p.locator(".pm-panel .pa-tr").first().innerText().then((t) => t.includes("번역·Mira is")))); ok("저장 글은 원문 그대로", !(await PT()).includes("번역·")); await shot("kinds-persona-tr");
+  await p.locator(".pm-panel").getByLabel("신념").fill("약속은 지킨다"); await p.getByRole("button", { name: "영어로 넣기" }).click(); ok("한국어 칸 → 영어로 넣기", await until(() => PT().then((t) => t.includes("- Beliefs: EN·약속은 지킨다")))); await p.locator(".pm-panel").getByLabel("신념").fill("");
+  { await btn("자동번역").click(); await p.waitForTimeout(400); const n = await db(() => globalThis.__tr.length); await p.locator(".pm-panel").getByLabel("신념").fill("New belief"); await p.waitForTimeout(1200); ok("끄면 번역 줄도, 보내는 것도 없음", !(await p.locator(".pa-tr:visible").count()) && (await db(() => globalThis.__tr.length)) === n); await p.locator(".pm-panel").getByLabel("신념").fill(""); await btn("자동번역").click(); }
+  // 고른 섹션만 말로 고치기
+  await btn("기본 정보 열기").click(); ok("섹션을 고르면 입력줄도 그 섹션", (await p.locator(".pdock .scope").innerText()).includes("기본 정보"));
+  answer = "### Basic Information\n- Age / Gender: 27 | female\n- Residence: (remove)\n### Core Identity\n- Core Premise: OUTSIDE"; { const n = got.length; await ai().fill("27살로 하고 사는 곳은 빼 줘"); await ai().press("Enter");
+    ok("말로 고치기: 바꿀 칸만, 고른 섹션만", await until(() => PT().then((t) => t.includes("- Age / Gender: 27 | female") && !t.includes("Residence") && t.includes("blunt") && !t.includes("OUTSIDE"))), await PT()); ok("요청에 지금 글과 바라는 점", got.slice(n).some((b) => b.includes("사는 곳은 빼") && b.includes("Current sheet"))); }
+  ok("바뀐 칸이 전후로 보임", (await p.locator(".pdock .df").count()) === 2); await shot("kinds-persona-edit");
+  ok("성인 나이가 되면 성인 섹션이 저절로", (await p.locator(".pm-s[data-key='Optional Module: Sexuality']").count()) === 1);
+  ok("노드가 안 겹침", await p.locator(".pm-s").evaluateAll((l) => { const r = l.map((e) => e.getBoundingClientRect()); return r.every((a, i) => r.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }));
+  await p.locator(".pdock .talk").getByRole("button", { name: "닫기" }).click(); await btn("전체 보기").click(); ok("노드가 입력줄에 안 가림", await p.locator(".pm-s").evaluateAll((l) => Math.max(...l.map((e) => e.getBoundingClientRect().bottom)) <= document.querySelector(".pdock .cmp").getBoundingClientRect().top)); await shot("kinds-persona-sop");
+  // 검토(OOC 1) → 고르기 → 수정(OOC 2) → 되돌리기
+  await p.locator(".pm-c").click(); const before = await PT();
+  answer = "## CUT\n1. Basic Information > Name — 장면에 안 쓰임 → 빼기\n## CLARIFY\n2. Core Identity > Core Premise — blunt가 막연함 → 행동으로\n\n가장 영향이 큰 항목: 2";
+  await btn("1차 검토").click(); ok("검토 항목이 목록으로, 처음엔 아무것도 안 골라짐", await until(async () => (await p.locator(".pa-rvi").count()) === 2 && (await p.locator(".pa-rvi input:checked").count()) === 0)); ok("검토만으로는 글이 안 바뀜", (await PT()) === before);
+  await btn("효과 큰 것만 고르기").click(); ok("효과 큰 것만", (await p.locator(".pa-rvi input:checked").count()) === 1); await shot("kinds-persona-review");
+  answer = "### Basic Information\n- Name: Mira"; await btn("2차 검토 · 고른 대로 수정").click(); ok("끊긴 답은 안 넣음", await until(() => p.locator(".pdock .talk").innerText().then((t) => t.includes("끊긴")))); ok("글 그대로", (await PT()) === before);
+  answer = "### Basic Information\n- Name: Mira\n- Age / Gender: 27 | female\n### Core Identity\n- Core Premise: Mira is, above all else, someone who answers in three words."; const n1 = got.length; await ai().fill("짧게만"); await btn("2차 검토 · 고른 대로 수정").click();
+  ok("고른 것과 바라는 점만 요청", await until(async () => got.slice(n1).some((b) => b.includes("approved findings:\\n2. [CLARIFY]") && b.includes("짧게만"))), got.slice(n1).join("").slice(-900));
+  ok("수정 반영 + 성향 줄·Reading Note 유지", await until(() => PT().then((t) => t.includes("three words") && /- Tendencies:/.test(t) && t.startsWith("Reading Note:"))), await PT());
+  await btn("바꾸기 전으로").click(); ok("바꾸기 전으로", await until(() => PT().then((t) => t === before)), await PT());
+  // 나이가 18살 미만이면 성인 항목이 막힘
+  await btn("기본 정보 열기").click(); { const a = p.locator(".pm-panel").getByLabel("나이 · 성별"); await a.fill("17살"); await a.blur(); } ok("18살 미만이면 성인 섹션이 사라짐", await until(async () => (await p.locator(".pm-s[data-key='Optional Module: Sexuality']").count()) === 0));
+  { const a = p.locator(".pm-panel").getByLabel("나이 · 성별"); await a.fill("27 | female"); await a.blur(); }
   // 카드 보기로 바꾸면 기억
   await p.locator(".pmwrap .seg").getByRole("button", { name: "카드" }).click();
-  ok("카드 보기 + 채운 칸 수", (await p.locator(".pa-cards .pa-card").count()) >= 6 && /채운 칸 [1-9]/.test(await p.locator(".pa-meter").innerText()), await p.locator(".pa-meter").innerText());
+  ok("카드 보기 + 채운 칸 수", (await p.locator(".pdock .cmp").isVisible()) && (await p.locator(".pa-cards .pa-card").count()) >= 6 && /채운 칸 [1-9]/.test(await p.locator(".pa-meter").innerText()), await p.locator(".pa-meter").innerText());
   await p.locator(".pa-card .pg-grid").evaluate((e) => { document.activeElement?.blur(); e.closest(".pa-card").scrollIntoView({ block: "center" }); }); await shot("kinds-persona-gauge");
-  await p.locator(".board").evaluate((e) => (e.scrollTop = 0));
+  await p.locator(".pa-scroll").evaluate((e) => (e.scrollTop = 0));
   await p.locator("header").getByRole("button", { name: "더 보기" }).click();
   ok("페르소나 더 보기에 봇 내보내기 없음", !(await p.locator(".menu").innerText()).includes("charx"), await p.locator(".menu").innerText()); await p.keyboard.press("Escape");
   await shot("kinds-persona");
+  // 예전 양식 페르소나: 열면 SOP로 옮겨짐. 양식 없이 쓴 글은 AI로 옮기기
+  await db(() => { duskEngine.DBState.db.personas.unshift({ id: "oldp", name: "옛", icon: "", personaPrompt: "### Reference Rules\n\nrules\n\n### Basic Info\n* Name: Old\n* Age: 30\n* Sex: male\n\n### Personality\n* Desire: leave\n* Fear: alone", da_hold: { "Background::History": "HELD" }, da_off: { Background: true } }, { id: "freep", name: "글", icon: "", personaPrompt: "그냥 쓴 글: 서른 살 목수" }); });
+  await btn("홈").click(); await p.locator(".tiles .tile.per").first().click(); const at0 = (i) => db((i) => duskEngine.DBState.db.personas[i], i);
+  ok("예전 글 → SOP 칸(열면 저절로)", await until(() => at0(0).then((o) => o.personaPrompt.includes("- Age / Gender: 30 | male") && o.personaPrompt.includes("- Internal Drive: Want: leave | Fear: alone"))), await at0(0)); { const o = await at0(0); ok("꺼 둔 섹션은 꺼진 채로·원래 글 남음", !o.personaPrompt.includes("HELD") && JSON.stringify(o.da_hold).includes("HELD") && o.da_formless.includes("### Basic Info"), o); } await shot("kinds-persona-old");
+  await btn("홈").click(); await p.locator(".tiles .tile.per").nth(1).click(); answer = "### Basic Information\n- Name: Carpenter"; await btn("AI로 옮기기").click(); ok("양식 없는 글 → AI로 옮기기", await until(() => at0(1).then((o) => o.personaPrompt.includes("- Name: Carpenter") && o.da_formless.includes("목수"))), await at0(1));
+  await btn("바꾸기 전으로").click(); ok("옮기기도 되돌림", await until(() => at0(1).then((o) => o.personaPrompt === "그냥 쓴 글: 서른 살 목수")));
+  await db(() => { duskEngine.DBState.db.personas.splice(0, 2); });
   await btn("홈").click(); await p.locator(".tiles .tile.per").last().click();
   ok("마지막 보기(카드) 기억", await until(() => p.locator(".pa-cards").count()), await p.locator(".board").innerText().then((t) => t.slice(0, 200)));
   await btn("홈").click();
@@ -136,8 +173,8 @@ try {
   await shot("kinds-plugin-map");
   await p.locator(".pl-code").fill(orig + "\nfunction broken() {\n  const s = 1;\n");
   ok("안 읽히는 코드 → 알림 + 읽은 만큼", await until(() => p.locator(".plm-err").isVisible()) && (await p.locator(".plm-err").innerText()).includes("닫히지 않았어요") && (await N("fn:loadSettings").count()) === 1, await p.locator(".plm-err").innerText().catch(() => ""));
-  // 전체 테스트(느릴 때)에서 한 번 안 먹은 적이 있어 3초 뒤 한 번 더 눌러 본다
-  for (let k = 0; k < 2 && !(await selLine()).includes("function broken"); k++) { await p.locator(".plm-err").getByRole("button", { name: "그 줄로" }).click(); await until(() => selLine().then((t) => t.includes("function broken")), 3000); }
+  // 예전엔 고친 0.45초 뒤 편집기를 새로 만들어 커서가 맨 끝으로 튕겼다 → 한 번만 누르고, 1초 뒤에도 그 자리인지 본다
+  await p.locator(".plm-err").getByRole("button", { name: "그 줄로" }).click(); await new Promise((r) => setTimeout(r, 1000));
   ok("알림 → 그 줄로", await until(() => selLine().then((t) => t.includes("function broken"))), [await selLine(), await p.locator(".plm-err").innerText(), await p.locator(".pl-code").count(), await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))]);
   await p.locator(".pl-code").fill(orig);
   ok("고치면 알림 사라짐", await until(() => p.locator(".plm-err").isHidden()));
@@ -153,7 +190,7 @@ try {
   // ⌘K: 세 종류가 다 나오고, 플러그인 화면에선 봇 전용 명령이 없다
   await p.keyboard.press("ControlOrMeta+k"); await p.locator(".pal input").fill("");
   const pal = await p.locator(".pal").innerText();
-  ok("⌘K에 모듈·페르소나·플러그인", ["새 모듈", "새 페르소나", "내 플러그인"].every((x) => pal.includes(x)) && !pal.includes("로어북 추가"), pal);
+  ok("⌘K에 모듈·페르소나·플러그인", ["새 모듈", "Mira", "내 플러그인"].every((x) => pal.includes(x)) && !pal.includes("로어북 추가"), pal);
   await p.keyboard.press("Escape");
   await btn("홈").click(); await p.locator(".shelf .seg").getByRole("button", { name: "페르소나" }).click();
   ok("홈 거르기: 페르소나만", (await p.locator(".tiles .tile").count()) === (await db(() => duskEngine.DBState.db.personas.length)) && (await p.locator(".tiles .tile.per").count()) > 0);

@@ -31,16 +31,26 @@ export function axisLine(p) {
   for (const a of AXES) { const n = p?.axes?.[a]; if (!Number.isFinite(n) || (n > 40 && n <= 60)) continue; out.push(`${AXIS_LABEL[a]}: ${peopleAxisBandDescription(a, n)}`); }
   return out;
 }
+// SOP 시트(personsop.js): 켜져 있고 글이 있으면 예전 칸 대신 들어간다. 성향 줄은 늘 막대에서 새로 만든다
+export const sheetOn = (p) => p?.sop?.on !== false && !!v(p?.sop?.text);
+const sheetText = (p) => v(p.sop.text).replace(/^- Tendencies:.*\n?/m, "").trim();
+const sopVal = (p, l) => new RegExp(`^- ${l.replace(/[/&]/g, "\\$&")}: (.*)$`, "m").exec(p.sop.text)?.[1].trim() ?? "";
+// 그림 태그용: 시트가 있으면 나이·외모를 시트에서
+export const drawInfo = (p) => !sheetOn(p) ? p : { ...p, age: "", gender: sopVal(p, "Age / Gender"), look: ["Physique", "Face & Hair", "Skin", "Attire"].map((l) => sopVal(p, l)).filter(Boolean).join(" | ") };
+const pairOf = (p) => (l, k) => (v(p?.[k]) ? `${l}: ${v(p[k])}` : "");
+const userLines = (p) => { const pair = pairOf(p); return [pair("{{user}} 호칭", "callUser"), pair("{{user}}와의 관계", "relUser"), pair("{{user}} 첫인상", "firstUser")]; };
+// 시트 초안의 자료로 쓰는 예전 칸
+export const oldLines = (p) => { const pair = pairOf(p); return [pair("나이", "age"), pair("성별", "gender"), pair("외모", "look"), pair("말투", "speech"), pair("성격", "summary"), pair("핵심 기질", "coreTraits"), pair("중요 가치", "values"), outfitLine(p), pair("감정 표현", "emotionExpression"), pair("방어 반응", "defenseResponse"), pair("친밀 표현", "intimacyStyle"), ...userLines(p)].filter(Boolean); };
 export function personBlock(name, p) {
   if (!p) return "";
-  const pair = (l, k) => (v(p[k]) ? `${l}: ${v(p[k])}` : "");
-  const lines = [
+  const pair = pairOf(p);
+  const lines = sheetOn(p) ? [sheetText(p) + "\n", ...axisLine(p).map((x) => "성향 — " + x), outfitLine(p), ...userLines(p)].filter(Boolean) : [
     [pair("나이", "age"), pair("성별", "gender")].filter(Boolean).join(" / "),
     pair("외모", "look"), pair("말투", "speech"), pair("성격", "summary"),
     [pair("핵심 기질", "coreTraits"), pair("중요 가치", "values")].filter(Boolean).join(" / "),
     ...axisLine(p).map((x) => "성향 — " + x), outfitLine(p),
     pair("감정 표현", "emotionExpression"), pair("방어 반응", "defenseResponse"), pair("친밀 표현", "intimacyStyle"),
-    pair("{{user}} 호칭", "callUser"), pair("{{user}}와의 관계", "relUser"), pair("{{user}} 첫인상", "firstUser")
+    ...userLines(p)
   ].filter(Boolean);
   if (!lines.length) return "";
   return `${OPEN}\n[${name || "{{char}}"} — 인물 정보. 성격은 말로 설명하지 말고 행동·말투로 보여 줘라]\n${lines.join("\n")}\n${CLOSE}`;

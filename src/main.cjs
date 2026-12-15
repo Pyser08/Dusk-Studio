@@ -41,6 +41,7 @@ on("secret:save", (o) => { if (!safeStorage.isEncryptionAvailable()) return fals
 const cliMod = require("./cli.cjs"), cli = cliMod.createCliServer();
 on("cli:runtime", async () => { await cli.ready; return { url: cli.url, token: cli.token, codexModels: cliMod.codexModels() }; });
 on("cli:state", async () => { await cli.ready; const [claude, codex] = await Promise.all([cliMod.status("claude-cli"), cliMod.status("codex-cli")]); return { url: cli.url, token: cli.token, claude, codex }; });
+on("cli:install", (kind) => cliMod.install(kind, (l) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send("cli:install-line", kind, l); }));
 on("cli:test", async (kind, model) => (await cliMod.complete(kind, model, [{ role: "user", content: "연결 시험이에요. '연결됨'이라고만 답해 주세요." }])).text);
 // ---- GitHub Copilot 로그인(기기 코드). 받은 GitHub 토큰은 화면이 암호화 저장소에 넣는다 ----
 const copilot = require("./copilot.cjs");

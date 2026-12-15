@@ -21,8 +21,8 @@ export function vertexKey(json) {
 const vertexBase = (c) => (cliRt.url ?? "http://127.0.0.1:9/v1").replace(/\/v1$/, "") + "/vertex/" + (String(c.region || "").trim() || "global");
 // 구독 CLI: 메인 프로세스가 연 이 컴퓨터 안 OpenAI 호환 주소로 보낸다(키 대신 실행마다 바뀌는 토큰)
 export const CLI = {
-  "claude-cli": { label: "Claude Code (구독)", models: ["sonnet", "opus", "haiku", "fable"], efforts: ["low", "medium", "high", "xhigh", "max"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
-  "codex-cli": { label: "Codex (구독)", models: ["gpt-5-codex", "gpt-5"], efforts: ["low", "medium", "high"], hint: "ChatGPT 구독으로 써요. 터미널에서 codex를 실행해 한 번 로그인해 두세요." },
+  "claude-cli": { label: "Claude Code (구독)", bin: "claude", models: ["sonnet", "opus", "haiku", "fable"], efforts: ["low", "medium", "high", "xhigh", "max"], hint: "Claude Pro·Max 구독으로 써요. 터미널에서 claude를 실행해 한 번 로그인해 두세요." },
+  "codex-cli": { label: "Codex (구독)", bin: "codex", models: ["gpt-5-codex", "gpt-5"], efforts: ["low", "medium", "high"], hint: "ChatGPT 구독으로 써요. 터미널에서 codex를 실행해 한 번 로그인해 두세요." },
 };
 export const isCli = (c) => !!CLI[c?.kind];
 let cliRt = { url: null, token: "" };

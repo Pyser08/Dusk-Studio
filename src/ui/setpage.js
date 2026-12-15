@@ -39,10 +39,13 @@ export function openSettings(env, tab = "conn") {
   // 구독 CLI 연결: 키 없음. 설치·버전을 보여 주고 한 번 시험해 볼 수 있다
   const cliCard = (c) => {
     const info = CLI[c.kind], st0 = h("small", { class: "mu" }, "확인 중…"), out = h("small", { class: "mu" });
-    globalThis.duskCli?.state().then((r) => { const x = r[c.kind === "claude-cli" ? "claude" : "codex"]; st0.textContent = x?.found ? `찾음 · ${x.version || x.path}` : "이 컴퓨터에서 찾지 못했어요 — 설치한 뒤 앱을 다시 켜 주세요."; st0.classList.toggle("bad", !x?.found); }).catch((e) => { st0.textContent = String(e.message ?? e); });
+    const shown = (x) => { st0.textContent = x?.found ? `찾음 · ${x.version || x.path}` + (x.app ? ` (${x.app}에 든 것을 써요)` : "") : "이 컴퓨터에서 찾지 못했어요."; st0.classList.toggle("bad", !x?.found); inst.hidden = !!x?.found; };
+    // 없으면 공식 설치 스크립트로 깐다. 설치 뒤에는 터미널에서 한 번 로그인해야 한다
+    const instOut = h("small", { class: "mu" }), instB = B("설치하기", async () => { const b = instB; b.disabled = true; instOut.textContent = "설치 중… (1~2분 걸릴 수 있어요)"; try { const x = await globalThis.duskCli.install(c.kind, (l) => { instOut.textContent = "설치 중 · " + l.slice(0, 120); }); shown(x); instOut.textContent = `설치했어요. 터미널에서 ${info.bin}를 한 번 실행해 로그인해 주세요.`; } catch (err) { instOut.textContent = ""; fail(err); } finally { b.disabled = false; } }, "pri", "down"), inst = h("div", { class: "row tight", hidden: true }, instB, instOut);
+    globalThis.duskCli?.state().then((r) => shown(r[c.kind === "claude-cli" ? "claude" : "codex"])).catch((e) => { st0.textContent = String(e.message ?? e); });
     return card(null,
       h("div", { class: "sp-ct" }, h("b", {}, c.name), h("small", { class: "mu" }, "구독 · 키 없음"), h("span", { class: "grow" }), I("trash", "연결 지우기", async () => { if (!(await sure(`‘${c.name}’ 연결을 지울까요?`))) return; a.conns = a.conns.filter((x) => x !== c); for (const w of ["main", "sub"]) if (a[w].conn === c.id) a[w] = { conn: "", model: "" }; save(); paint(); })),
-      h("p", { class: "mu small" }, info.hint + " 요청마다 CLI를 실행하므로 API보다 첫 답이 몇 초 느려요."), st0,
+      h("p", { class: "mu small" }, info.hint + " 요청마다 CLI를 실행하므로 API보다 첫 답이 몇 초 느려요."), st0, inst,
       h("div", { class: "row tight" }, B("연결 시험", async () => { out.textContent = "시험 중… (처음엔 10초쯤 걸려요)"; try { const t = await globalThis.duskCli.test(c.kind, a.main.conn === c.id ? a.main.model : ""); out.textContent = "답: " + String(t).trim().slice(0, 80); } catch (e) { out.textContent = ""; fail(e); } }, "flat", "check"), out));
   };
   // Vertex AI: 서비스 계정 JSON(키 대신)과 지역. JSON은 붙여 넣는 즉시 키 칸 값으로 바꿔 보안 저장소에만 둔다

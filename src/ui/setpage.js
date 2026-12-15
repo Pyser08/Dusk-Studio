@@ -1,7 +1,7 @@
 // 설정 화면(따로 한 화면): 왼쪽 메뉴 · 오른쪽 내용. AI 연결 / 메인·보조 모델 / 참고 자료 / 맨 앞 지침 / 페르소나
 import { h, B, I, ic, toast, fail, sure, menu } from "./lib.js";
 import { comfyPane } from "./comfyui.js";
-import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, isCopilot, vertexKey, normalizeRisu64 } from "./aisettings.js";
+import { USABLE, newConn, connOf, listModels, CLI, isCli, isVertex, isCopilot, vertexKey, normalizeRisu64, DEFAULT_MAX_CONTEXT, DEFAULT_MAX_RESPONSE } from "./aisettings.js";
 import { kindOf } from "../../vendor/atelier/src/engine/provider/catalog.js";
 import { readPrefix, savePrefix, newPreset, newItem, activePreset, prefixText, moveItem, exportPresets, parsePresets, addPresets } from "./prefix.js";
 import { listFragments, getFragment, addFragments, removeFragments, setDisabled } from "../../vendor/atelier/src/dev/aibuild/fragments/index.js";
@@ -95,7 +95,7 @@ export function openSettings(env, tab = "conn") {
         pickRow("sub", "보조 모델", "수정안 설명(무엇을·왜) 같은 가벼운 일에 써요. 비워 두면 메인 모델을 써요."),
         card("Gemini/Vertex Base64 전송", h("p", { class: "mu small" }, "켜면 Gemini·Vertex로 보내는 앱의 LLM 요청 텍스트를 Base64로 감싸 전달하고 응답을 복원해요. 구독 CLI 에이전트로 보낼 때는 적용하지 않아요."),
           h("label", { class: "ck" }, h("input", { type: "checkbox", checked: !!a.geminiBase64, onchange: (e) => { a.geminiBase64 = e.target.checked; save(); } }), "모든 Gemini/Vertex 요청에 적용")),
-        card("길이", h("div", { class: "row" }, fld("최대 컨텍스트", inp(a, "maxContext", { type: "number" })), fld("최대 응답", inp(a, "maxResponse", { type: "number" }))))];
+        card("길이", h("p", { class: "mu small" }, "비워 두면 입력 128,000 · 출력 16,000토큰을 써요. 생각하는 모델(Gemini·추론 모델)은 생각도 출력 한도 안에서 쓰니, 답이 비거나 잘리면 출력 한도를 늘려 주세요."), h("div", { class: "row" }, fld("최대 컨텍스트 (입력 한도)", inp(a, "maxContext", { type: "number", ph: String(DEFAULT_MAX_CONTEXT), label: "최대 컨텍스트" })), fld("최대 응답 (출력 한도)", inp(a, "maxResponse", { type: "number", ph: String(DEFAULT_MAX_RESPONSE), label: "최대 응답" }))))];
     },
     risu64: () => {
       const r = a.risu64, f = r.filters, chars = env.db().characters ?? [];

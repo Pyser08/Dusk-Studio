@@ -7,6 +7,8 @@ import { KINDS, kindOf, baseUrlOf } from "../../vendor/atelier/src/engine/provid
 // GitHub Copilot도 메인 프로세스 중계(GitHub 토큰 → Copilot 임시 토큰)를 거친다. 기본 API 주소 https://api.githubcopilot.com
 export const USABLE_API = Object.entries(KINDS).filter(([k, v]) => ["openai", "anthropic", "gemini"].includes(v.format) || k === "vertex");
 export const isVertex = (c) => c?.kind === "vertex";
+// 길이 칸이 비었을 때 쓰는 앱 기본값 (엔진 기본 출력 300은 AI 제작 JSON에 너무 작다)
+export const DEFAULT_MAX_CONTEXT = 128000, DEFAULT_MAX_RESPONSE = 16000;
 export const isCopilot = (c) => c?.kind === "copilot";
 const copilotBase = () => (cliRt.url ?? "http://127.0.0.1:9/v1").replace(/\/v1$/, "") + "/copilot";
 // 서비스 계정 JSON → 키 칸 값(메인 중계가 풀어 쓴다). 브라우저·노드 둘 다

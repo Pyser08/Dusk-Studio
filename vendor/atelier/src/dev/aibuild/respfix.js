@@ -159,7 +159,11 @@ export function jsonSyntaxError(text) {
   const spans = jsonSpanList(text).filter((s) => !s.open);
   const broken = spans.map((s) => s.chunk).filter((c) => { try { JSON.parse(c); return false; } catch { return true; } });
   const cand = broken.find((c) => c.includes('"schemaVersion"')) ?? broken.sort((a, b) => b.length - a.length)[0];
-  if (!cand) return new Error('완전한 JSON 응답 객체를 찾지 못했어요. 응답이 잘렸거나 JSON 없이 답했는지 확인해 주세요.');
+  if (!cand) {
+    // 본문이 비어 오면 대개 출력 한도를 생각(thinking)에 다 쓴 경우다
+    if (!String(text ?? '').trim()) return new TruncatedResponseError('모델이 본문 없이 답을 끝냈어요. 출력 한도에 닿았을 수 있어요(생각하는 모델은 생각도 한도 안에서 써요). 설정 › 모델 › 길이에서 ‘최대 응답’을 늘려 주세요.');
+    return new Error('완전한 JSON 응답 객체를 찾지 못했어요. 응답이 잘렸거나 JSON 없이 답했는지 확인해 주세요. 계속 그러면 설정 › 모델 › 길이에서 ‘최대 응답’(출력 한도)을 늘려 보세요.');
+  }
   let reason = ''; try { JSON.parse(cand); } catch (e) { reason = e.message; }
   const atPos = /position (\d+)/.exec(reason), atLine = /line (\d+) column (\d+)/.exec(reason);
   const pos = atPos ? Number(atPos[1]) : atLine ? lineColumnOffset(cand, Number(atLine[1]), Number(atLine[2])) : findExtraCloser(cand);
